@@ -3,7 +3,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
 	test: {
 		name: 'unit',
-		passWithNoTests: true,
 		environment: 'node',
 		include: ['tests/**/*.spec.ts'],
 		coverage: {

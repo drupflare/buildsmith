@@ -8,6 +8,8 @@
 	"types": "./src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
+		"./composer": "./src/composer/constraint.ts",
+		"./git": "./src/git/refs.ts",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
