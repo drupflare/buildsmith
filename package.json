@@ -8,8 +8,14 @@
 	"types": "./src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
-		"./composer": "./src/composer/constraint.ts",
-		"./git": "./src/git/refs.ts",
+		"./composer": "./src/composer/index.ts",
+		"./git": "./src/git/index.ts",
+		"./cms/drupal": "./src/cms/drupal.ts",
+		"./cms/wordpress": "./src/cms/wordpress.ts",
+		"./npm": "./src/npm/metadata.ts",
+		"./pip": "./src/pip/metadata.ts",
+		"./utils/version": "./src/utils/version.ts",
+		"./utils/hash": "./src/utils/hash.ts",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {

@@ -10,74 +10,8 @@
 /** A constraint verdict; `unknown` means the input is outside the supported subset. */
 export type Satisfaction = 'yes' | 'no' | 'unknown';
 
-/** a version parsed into comparable parts; `stability` is anything after the numeric run */
-export type ParsedVersion = {
-	parts: number[];
-	stability: string;
-};
-
-/**
- * Parses a Composer version into numeric segments plus a trailing stability string.
- *
- * `v` prefixes are stripped (a lock file mixes both spellings). A `dev-` branch has no ordering, so
- * it parses to nothing and comparisons against it are `unknown`, not false. Only alpha, beta,
- * and RC prerelease suffixes are accepted; other suffixes return `undefined`.
- *
- * @param raw - The version to parse.
- * @returns The parsed version, or `undefined` if it is unsupported.
- * @since 1.0.0
- */
-export function parseVersion(raw: string): ParsedVersion | undefined {
-	const trimmed = String(raw ?? '').trim();
-	if (trimmed === '') return undefined;
-	if (trimmed.startsWith('dev-') || trimmed.endsWith('-dev')) return undefined;
-	const body = trimmed.replace(/^v/i, '');
-	const match = /^(\d+(?:\.\d+)*)(.*)$/.exec(body);
-	if (!match) return undefined;
-	// whitespace in the suffix means two glued tokens, not a stability flag (`1.0 dev-weird`)
-	if (!/^(?:-(?:alpha|beta|rc)\d*)?$/i.test(match[2] ?? '')) return undefined;
-	const parts = (match[1] as string).split('.').map((n) => Number(n));
-	if (parts.some((n) => !Number.isSafeInteger(n))) return undefined;
-	return { parts, stability: (match[2] ?? '').toLowerCase() };
-}
-
-/** rank of a stability suffix (a release outranks every pre-release, Composer's order) */
-function stabilityRank(stability: string): number {
-	if (stability === '') return 4;
-	if (stability.includes('rc')) return 3;
-	if (stability.includes('beta')) return 2;
-	if (stability.includes('alpha')) return 1;
-	if (stability.includes('dev')) return 0;
-	// a patch suffix like `-p1` or `+build` is not a pre-release
-	return 4;
-}
-
-/**
- * Compares versions numerically, then by supported stability and prerelease number.
- *
- * @param a - The first parsed version.
- * @param b - The second parsed version.
- * @returns A negative number, zero, or a positive number.
- * @since 1.0.0
- */
-export function compareVersions(a: ParsedVersion, b: ParsedVersion): number {
-	const len = Math.max(a.parts.length, b.parts.length);
-	for (let i = 0; i < len; i++) {
-		// a missing segment is 0, so 1.2 and 1.2.0 compare equal
-		const left = a.parts[i] ?? 0;
-		const right = b.parts[i] ?? 0;
-		if (left !== right) return left < right ? -1 : 1;
-	}
-	const sa = stabilityRank(a.stability);
-	const sb = stabilityRank(b.stability);
-	if (sa !== sb) return sa < sb ? -1 : 1;
-	if (sa < 4) {
-		const aNumber = BigInt(/\d+$/.exec(a.stability)?.[0] ?? 0);
-		const bNumber = BigInt(/\d+$/.exec(b.stability)?.[0] ?? 0);
-		if (aNumber !== bNumber) return aNumber < bNumber ? -1 : 1;
-	}
-	return 0;
-}
+import { compareVersions, parseVersion, type ParsedVersion } from '../utils/version';
+export { compareVersions, parseVersion, type ParsedVersion } from '../utils/version';
 
 /** the exclusive upper bound `^` implies: bump the left-most non-zero segment */
 function caretCeiling(v: ParsedVersion): number[] {
