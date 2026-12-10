@@ -1,13 +1,34 @@
-/** A supported public Git hosting service. */
-export type GitProvider = 'github' | 'gitlab';
+/// <reference lib="esnext.disposable" />
 
-/** A repository on GitHub.com or GitLab.com. */
+/** A supported Git hosting service. */
+export type GitProvider = 'github' | 'gitlab' | 'artifacts';
+
+/** Repository methods used by Buildsmith from a Cloudflare Artifacts binding. */
+export interface ArtifactsRepositoryHandle {
+	log(options?: { ref?: string; limit?: number; offset?: number }): Promise<{ hash: string }[]>;
+	readFile(options: { ref: string; path: string }): Promise<Blob | null>;
+	info(): Promise<{ remote: string }>;
+	[Symbol.dispose](): void;
+}
+
+/** A Cloudflare Artifacts namespace binding. The binding selects the namespace. */
+export interface ArtifactsBinding {
+	get(name: string): Promise<ArtifactsRepositoryHandle>;
+}
+
+/** A Git repository and its provider-specific connection settings. */
 export interface GitRepository {
 	provider: GitProvider;
 	/** Repository path, including owner or nested groups. */
 	repo: string;
 	/** Token for the requested operation, if the repository is private. */
 	token?: string;
+	/** Artifacts namespace binding, required for binding-backed operations. */
+	binding?: ArtifactsBinding;
+	/** Cloudflare account ID for Artifacts REST requests. */
+	accountId?: string;
+	/** Artifacts namespace for REST requests; the binding already selects its namespace. */
+	namespace?: string;
 }
 
 /** A file to add or replace, or a path to delete. */
@@ -41,7 +62,8 @@ function headers(token?: string): Record<string, string> {
 }
 
 /**
- * Resolves a branch or tag to a commit ID through GitHub or GitLab.
+ * Resolves a branch or tag to a commit ID through GitHub, GitLab, or Cloudflare Artifacts.
+ * Artifacts accepts a Workers binding or an account ID, namespace, and Cloudflare API token.
  *
  * @param repository - Provider, repository path and optional token.
  * @param ref - Branch, tag, or commit accepted by the provider.
@@ -55,12 +77,44 @@ export async function resolveRef(
 	ref: string,
 	fetcher: typeof fetch = fetch
 ): Promise<string> {
+	if (!ref || /[\u0000-\u001f\u007f]/.test(ref)) throw new TypeError('Invalid Git ref');
+	if (repository.provider === 'artifacts') {
+		let history: { hash?: unknown }[];
+		if (repository.binding) {
+			const handle = await repository.binding.get(repository.repo);
+			try {
+				history = await handle.log({ ref, limit: 1 });
+			} finally {
+				handle[Symbol.dispose]();
+			}
+		} else {
+			const url = artifactsRestUrl(repository, 'log');
+			url.searchParams.set('ref', ref);
+			url.searchParams.set('limit', '1');
+			const response = await fetcher(url.toString(), {
+				headers: headers(repository.token),
+				redirect: 'error'
+			});
+			if (!response.ok)
+				throw new GitProviderError(
+					'Git provider could not resolve the ref',
+					response.status
+				);
+			const body = (await response.json()) as { success?: boolean; result?: unknown };
+			if (!body?.success || !Array.isArray(body.result))
+				throw new GitProviderError('Artifacts returned an invalid response');
+			history = body.result;
+		}
+		const hash = history[0]?.hash;
+		if (typeof hash !== 'string' || !/^[0-9a-f]{40}$/i.test(hash))
+			throw new GitProviderError('Artifacts could not resolve the ref');
+		return hash.toLowerCase();
+	}
 	const path = repositoryPath(repository.repo);
 	if (repository.provider !== 'github' && repository.provider !== 'gitlab')
 		throw new TypeError('Unsupported Git provider');
 	if (repository.provider === 'github' && repository.repo.split('/').length !== 2)
 		throw new TypeError('Invalid GitHub repository path');
-	if (!ref || /[\u0000-\u001f\u007f]/.test(ref)) throw new TypeError('Invalid Git ref');
 	const url =
 		repository.provider === 'github'
 			? `https://api.github.com/repos/${path}/commits/${encodeURIComponent(ref)}`
@@ -73,6 +127,110 @@ export async function resolveRef(
 	if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/i.test(sha))
 		throw new GitProviderError('Git provider returned an invalid commit ID');
 	return sha.toLowerCase();
+}
+
+function artifactsRestUrl(repository: GitRepository, endpoint: string): URL {
+	if (
+		!repository.accountId ||
+		!/^[a-f0-9]{32}$/i.test(repository.accountId) ||
+		!repository.namespace ||
+		!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,61}[a-zA-Z0-9._]$/.test(repository.namespace) ||
+		!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(repository.repo) ||
+		repository.repo === '.' ||
+		repository.repo === '..' ||
+		!repository.token
+	) {
+		throw new TypeError(
+			'Artifacts REST requires an account ID, namespace, repository name, and API token'
+		);
+	}
+	return new URL(
+		`https://api.cloudflare.com/client/v4/accounts/${repository.accountId}/artifacts/namespaces/${encodeURIComponent(repository.namespace)}/repos/${encodeURIComponent(repository.repo)}${endpoint ? `/${endpoint}` : ''}`
+	);
+}
+
+/**
+ * Reads a file using an Artifacts binding or the Cloudflare REST API. The binding returns null for
+ * a missing file or ref; REST reports a 404, which can also mean the repository is missing.
+ * The returned Blob retains raw bytes and provides text and stream access.
+ *
+ * @param repository - Artifacts repository and binding or REST settings.
+ * @param ref - Branch, tag, or commit ID.
+ * @param path - Repository-relative file path.
+ * @param fetcher - Optional fetch implementation for REST access.
+ * @returns File contents, or null if absent.
+ * @since 1.0.0
+ */
+export async function readArtifactsFile(
+	repository: GitRepository,
+	ref: string,
+	path: string,
+	fetcher: typeof fetch = fetch
+): Promise<Blob | null> {
+	if (
+		repository.provider !== 'artifacts' ||
+		!ref ||
+		/[\u0000-\u001f\u007f]/.test(ref) ||
+		!path ||
+		path.startsWith('/') ||
+		path.includes('\\') ||
+		/[\u0000-\u001f\u007f]/.test(path) ||
+		path.split('/').some((p) => !p || p === '.' || p === '..')
+	)
+		throw new TypeError('Invalid Artifacts file request');
+	if (repository.binding) {
+		const handle = await repository.binding.get(repository.repo);
+		try {
+			return await handle.readFile({ ref, path });
+		} finally {
+			handle[Symbol.dispose]();
+		}
+	}
+	const url = artifactsRestUrl(repository, 'file');
+	url.searchParams.set('ref', ref);
+	url.searchParams.set('path', path);
+	const response = await fetcher(url.toString(), {
+		headers: headers(repository.token),
+		redirect: 'error'
+	});
+	if (!response.ok)
+		throw new GitProviderError('Artifacts could not read the file', response.status);
+	return response.blob();
+}
+
+/**
+ * Gets the exact Git remote returned by an Artifacts binding or REST API. The binding handle is
+ * disposed after the lookup. Git requests require a separate repository-scoped token.
+ *
+ * @param repository - Artifacts repository with a namespace binding or REST settings.
+ * @param fetcher - Optional fetch implementation for REST access.
+ * @returns The provider-returned Git remote.
+ * @since 1.0.0
+ */
+export async function artifactsRemote(
+	repository: GitRepository,
+	fetcher: typeof fetch = fetch
+): Promise<string> {
+	if (repository.provider !== 'artifacts')
+		throw new TypeError('An Artifacts repository is required');
+	if (repository.binding) {
+		const handle = await repository.binding.get(repository.repo);
+		try {
+			return (await handle.info()).remote;
+		} finally {
+			handle[Symbol.dispose]();
+		}
+	}
+	const response = await fetcher(artifactsRestUrl(repository, '').toString(), {
+		headers: headers(repository.token),
+		redirect: 'error'
+	});
+	if (!response.ok)
+		throw new GitProviderError('Artifacts could not retrieve the repository', response.status);
+	const body = (await response.json()) as { success?: boolean; result?: { remote?: unknown } };
+	if (!body?.success || typeof body.result?.remote !== 'string' || !body.result.remote)
+		throw new GitProviderError('Artifacts returned an invalid remote');
+	return body.result.remote;
 }
 
 /**
@@ -173,6 +331,8 @@ export async function commitGitHub(
  * @since 1.0.0
  */
 export function snapshotArchiveUrl(repository: GitRepository, commit: string): string {
+	if (repository.provider === 'artifacts')
+		throw new TypeError('Artifacts does not provide snapshot archive URLs');
 	const path = repositoryPath(repository.repo);
 	if (!/^[0-9a-f]{40}$/i.test(commit)) throw new TypeError('Invalid commit ID');
 	if (repository.provider === 'github') {
