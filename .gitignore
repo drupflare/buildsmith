@@ -1,0 +1,11 @@
+.remember
+node_modules/
+dist/
+coverage/
+*.lcov
+.vitest-cache/
+typedoc/
+package-lock.json
+*.log
+.DS_Store
+.idea/

@@ -1,0 +1,8 @@
+node_modules/
+coverage/
+bun.lock
+LICENSE
+.husky/
+.phpdoc/
+docs/
+typedoc/

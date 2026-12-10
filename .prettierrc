@@ -1,0 +1,26 @@
+{
+	"plugins": ["prettier-plugin-sh", "prettier-plugin-organize-imports"],
+	"printWidth": 100,
+	"singleQuote": true,
+	"semi": true,
+	"useTabs": true,
+	"tabWidth": 4,
+	"singleAttributePerLine": true,
+	"trailingComma": "none",
+	"endOfLine": "lf",
+	"overrides": [
+		{
+			"files": "*.{yml,yaml}",
+			"options": {
+				"useTabs": false,
+				"tabWidth": 2
+			}
+		},
+		{
+			"files": "*.jsonc",
+			"options": {
+				"parser": "json"
+			}
+		}
+	]
+}

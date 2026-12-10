@@ -1,0 +1,80 @@
+{
+	"name": "@drupflare/buildsmith",
+	"version": "1.0.0",
+	"type": "module",
+	"description": "Dependency resolution and Artifact management for Cloudflare Workers.",
+	"license": "AGPL-3.0-only",
+	"main": "./src/index.ts",
+	"types": "./src/index.ts",
+	"exports": {
+		".": "./src/index.ts",
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org",
+		"access": "public"
+	},
+	"sideEffects": false,
+	"files": [
+		"src",
+		"LICENSE",
+		"README.md"
+	],
+	"scripts": {
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:coverage": "vitest run --coverage",
+		"docs:build": "typedoc",
+		"docs:serve": "typedoc --watch",
+		"prettier": "prettier --write .",
+		"prettier:check": "prettier --check .",
+		"prepare": "husky"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20260811.1",
+		"@vitest/coverage-v8": "^4.1.0",
+		"husky": "^9.1.7",
+		"lint-staged": "^17.3.0",
+		"prettier": "^3.9.6",
+		"prettier-plugin-organize-imports": "^4.3.0",
+		"prettier-plugin-sh": "^0.20.2",
+		"typedoc": "^0.28.20",
+		"typescript": "^5.9.3",
+		"vitest": "^4.1.0"
+	},
+	"author": "Gregory Mitchell <me@gmitch215.xyz>",
+	"homepage": "https://github.com/drupflare/buildsmith",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/drupflare/buildsmith.git"
+	},
+	"bugs": {
+		"url": "https://github.com/drupflare/buildsmith/issues"
+	},
+	"keywords": [
+		"dependencies",
+		"artifacts",
+		"dependency-resolution",
+		"artifact-management",
+		"artifacts",
+		"git",
+		"gitlab",
+		"drupal",
+		"composer",
+		"pip",
+		"npm",
+		"gradle",
+		"maven",
+		"build",
+		"build-tools",
+		"dependency",
+		"cloudflare",
+		"workers",
+		"workerd",
+		"edge"
+	],
+	"lint-staged": {
+		"*.{ts,js,mjs,css,md,json,jsonc}": "prettier --write"
+	}
+}
