@@ -8,6 +8,10 @@ export interface ArtifactsRepositoryHandle {
 	log(options?: { ref?: string; limit?: number; offset?: number }): Promise<{ hash: string }[]>;
 	readFile(options: { ref: string; path: string }): Promise<Blob | null>;
 	info(): Promise<{ remote: string }>;
+	readCommit?(hash: string): Promise<{ treeHash: string } | null>;
+	readTree?(
+		hash: string
+	): Promise<{ name: string; hash: string; type: string; mode: string }[] | null>;
 	[Symbol.dispose](): void;
 }
 
