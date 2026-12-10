@@ -1,0 +1,10 @@
+{
+	"$schema": "https://typedoc.org/schema.json",
+	"entryPoints": ["src/index.ts"],
+	"out": "typedoc",
+	"name": "@drupflare/buildsmith",
+	"readme": "none",
+	"includeVersion": true,
+	"excludeInternal": true,
+	"excludePrivate": true
+}
