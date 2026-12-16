@@ -91,9 +91,11 @@ function resolve(lang: string | undefined): BundledLanguage | 'text' {
 	return LANGUAGES.includes(aliased) ? aliased : 'text';
 }
 
-/** Drops the leading title and tagline, which the template states itself. */
+/** Drops the leading header block or title and tagline, which the template states itself. */
 function withoutTitle(readme: string): string {
-	return readme.replace(/^#[^\n]*\n+(>[^\n]*\n+)?/, '');
+	return readme
+		.replace(/^<div[\s\S]*?\n<\/div>\s*\n+(---\s*\n+)?/, '')
+		.replace(/^#[^\n]*\n+(>[^\n]*\n+)?/, '');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
