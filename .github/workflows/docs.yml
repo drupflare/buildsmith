@@ -12,8 +12,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
     permissions:
       contents: write
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,5 +24,7 @@ jobs:
         with:
           bun-version: 'latest'
       - run: bun install --frozen-lockfile
+      - run: bun run docs:site
       - run: bun run docs:build
+      - run: bun run docs:check
       - run: bash typedoc.sh "${GITHUB_SHA::7}"

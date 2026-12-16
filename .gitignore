@@ -5,6 +5,7 @@ coverage/
 *.lcov
 .vitest-cache/
 typedoc/
+docs/index.html
 package-lock.json
 *.log
 .DS_Store

@@ -4,5 +4,9 @@ bun.lock
 LICENSE
 .husky/
 .phpdoc/
-docs/
+docs/*.png
+docs/*.webp
+docs/*.ico
+docs/index.html
+docs/consumer-census.md
 typedoc/

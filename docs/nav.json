@@ -1,0 +1,68 @@
+{
+	"groups": [
+		{
+			"title": "Start",
+			"pages": [
+				{
+					"title": "Overview",
+					"path": "README.md",
+					"description": "What Buildsmith does, install, and one working example."
+				},
+				{
+					"title": "Getting Started",
+					"path": "docs/getting-started.md",
+					"description": "Fetch a tree from a git remote and install a composer.lock."
+				}
+			]
+		},
+		{
+			"title": "Integrate",
+			"pages": [
+				{
+					"title": "All Adapters",
+					"path": "docs/adapters/README.md",
+					"description": "The modules that hold trees, read git and archives, and install Composer packages."
+				},
+				{ "title": "Memory Host", "path": "docs/adapters/memory-host.md" },
+				{ "title": "Git over HTTP", "path": "docs/adapters/git-http.md" },
+				{ "title": "Composer", "path": "docs/adapters/composer.md" },
+				{ "title": "Archives", "path": "docs/adapters/archives.md" }
+			]
+		},
+		{
+			"title": "Configure",
+			"pages": [
+				{
+					"title": "Configuration",
+					"path": "docs/configuration.md",
+					"description": "Budget, policy, target and host, with each field's default."
+				},
+				{
+					"title": "Plan and Receipt",
+					"path": "docs/plan-and-receipt.md",
+					"description": "The plan and receipt types, canonical JSON, and the error codes."
+				}
+			]
+		},
+		{
+			"title": "Reference",
+			"pages": [
+				{
+					"title": "API Reference",
+					"path": "api",
+					"description": "Every exported class, function, interface and type."
+				}
+			]
+		},
+		{
+			"title": "Trust",
+			"pages": [
+				{
+					"title": "Security",
+					"path": "docs/security.md",
+					"description": "Link safety, the host policy, archive and patch refusals, and error codes."
+				}
+			]
+		}
+	]
+}
