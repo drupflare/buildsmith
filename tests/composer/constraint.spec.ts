@@ -1,5 +1,28 @@
 import { compareVersions, parseVersion, satisfies } from '@drupflare/buildsmith/composer';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parseConstraint } from '../../src/composer/constraint';
+import { parseLock } from '../../src/composer/lock';
+import { normalizeVersion } from '../../src/composer/version';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const oracle = join(here, '../../../corpus-native/varbase/site');
+
+interface GrammarCase {
+	c: string;
+	v: string[];
+	lo?: [string, boolean];
+	hi?: [string, boolean];
+	sat?: number[];
+	err?: boolean;
+}
+
+// Verdicts and bounds from Composer 2.9.8's VersionParser and Constraint classes.
+const grammarCases = JSON.parse(
+	readFileSync(join(here, 'fixtures/constraint-composer.json'), 'utf8')
+) as GrammarCase[];
 
 describe('parsing, including the forms a lock file actually mixes', () => {
 	it('strips a v prefix, because Composer treats v1.2.3 and 1.2.3 as one version', () => {
@@ -126,15 +149,21 @@ describe('AND and OR, with AND taking precedence', () => {
 	});
 });
 
+describe('aliases, stability flags and branches', () => {
+	it('matches the branch an `as` alias names, not the alias version', () => {
+		expect(satisfies('1.0.0', 'dev-main as 1.0.0')).toBe('no');
+	});
+
+	it('applies an inline stability flag', () => {
+		expect(satisfies('1.0.0', '^1.0@dev')).toBe('yes');
+	});
+
+	it('answers no for a branch clause, because a branch excludes every number', () => {
+		expect(satisfies('1.5.0', '>=1.0 dev-weird')).toBe('no');
+	});
+});
+
 describe('and REFUSES to judge what it does not implement', () => {
-	it('returns unknown for an `as` alias', () => {
-		expect(satisfies('1.0.0', 'dev-main as 1.0.0')).toBe('unknown');
-	});
-
-	it('returns unknown for an inline stability flag', () => {
-		expect(satisfies('1.0.0', '^1.0@dev')).toBe('unknown');
-	});
-
 	it('returns unknown when the installed version cannot be parsed', () => {
 		expect(satisfies('dev-main', '^1.0')).toBe('unknown');
 	});
@@ -144,10 +173,9 @@ describe('and REFUSES to judge what it does not implement', () => {
 		expect(satisfies('1.0.0', '')).toBe('unknown');
 	});
 
-	it('poisons a satisfied AND group with an unknown clause', () => {
-		// the conservative direction: the unjudged clause could have excluded this version, so the
-		// answer is "ask a human", never "fine"
-		expect(satisfies('1.5.0', '>=1.0 dev-weird')).toBe('unknown');
+	it('poisons a satisfied AND group with an unreadable clause', () => {
+		// the unread clause could have excluded this version, so the answer is "ask a human"
+		expect(satisfies('1.5.0', '>=1.0 1.0-unknown')).toBe('unknown');
 	});
 
 	it('still answers `no` when a KNOWN clause excludes it, even beside an unknown', () => {
@@ -158,4 +186,67 @@ describe('and REFUSES to judge what it does not implement', () => {
 	it('prefers a yes from one OR branch over an unknown in another', () => {
 		expect(satisfies('11.4.5', '^11.3 || dev-main as 9')).toBe('yes');
 	});
+});
+
+describe('Composer 2.9.8 semver cases', () => {
+	it.each(grammarCases.map((c) => [c.c, c] as const))('%s', (text, c) => {
+		if (c.err) {
+			expect(() => parseConstraint(text)).toThrow();
+			return;
+		}
+		const parsed = parseConstraint(text);
+		expect(parsed.lowerBound()).toEqual({ version: c.lo![0], inclusive: c.lo![1] });
+		expect(parsed.upperBound()).toEqual({ version: c.hi![0], inclusive: c.hi![1] });
+		c.v.forEach((version, i) => {
+			expect(parsed.satisfiedBy(normalizeVersion(version)), version).toBe(c.sat![i] === 1);
+		});
+	});
+});
+
+describe('the oracle lock', () => {
+	it.skipIf(!existsSync(join(oracle, 'vendor/composer/installed.json')))(
+		'parses every requirement and rejects only the pairs Composer rejects',
+		() => {
+			const lock = parseLock(readFileSync(join(oracle, 'composer.lock'), 'utf8'));
+			const installed = JSON.parse(
+				readFileSync(join(oracle, 'vendor/composer/installed.json'), 'utf8')
+			) as { packages: { name: string; version_normalized: string }[] };
+			const locked = new Map(installed.packages.map((p) => [p.name, p.version_normalized]));
+			const all = [...lock.packages, ...lock.packagesDev];
+			const targets = (map: unknown) => Object.keys((map ?? {}) as Record<string, string>);
+			const replaced = new Set(
+				all.flatMap((pkg) => [...targets(pkg.raw.replace), ...targets(pkg.raw.provide)])
+			);
+
+			const unparsed: string[] = [];
+			const unsatisfied: [string, string][] = [];
+			for (const pkg of all) {
+				const links = { ...pkg.require, ...pkg.requireDev };
+				for (const [target, constraint] of Object.entries(links)) {
+					if (/^(php|ext-|lib-|composer-)/.test(target) || target === 'php-64bit')
+						continue;
+					if (replaced.has(target) || !locked.has(target)) continue;
+					let parsed;
+					try {
+						parsed = parseConstraint(constraint);
+					} catch {
+						unparsed.push(`${pkg.name} requires ${target} ${constraint}`);
+						continue;
+					}
+					if (!parsed.satisfiedBy(locked.get(target)!)) {
+						unsatisfied.push([constraint, locked.get(target)!]);
+					}
+				}
+			}
+
+			// the only spelling the grammar does not read is self.version, which a loader substitutes
+			expect(unparsed.filter((line) => !line.endsWith(' self.version'))).toEqual([]);
+
+			const expected = JSON.parse(
+				readFileSync(join(here, 'fixtures/lock-unsatisfied.json'), 'utf8')
+			) as [string, string, string][];
+			expect(expected.every(([, , verdict]) => verdict === 'no')).toBe(true);
+			expect(unsatisfied.sort()).toEqual(expected.map(([c, v]) => [c, v]).sort());
+		}
+	);
 });
