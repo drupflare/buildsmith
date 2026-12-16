@@ -8,6 +8,10 @@
 	"types": "./src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
+		"./core": "./src/core/index.ts",
+		"./storage": "./src/storage/index.ts",
+		"./archive": "./src/archive/index.ts",
+		"./hosts/memory": "./src/hosts/memory/index.ts",
 		"./composer": "./src/composer/index.ts",
 		"./git": "./src/git/index.ts",
 		"./cms/drupal": "./src/cms/drupal.ts",
@@ -29,11 +33,13 @@
 		"README.md"
 	],
 	"scripts": {
-		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"typecheck": "tsc -p tsconfig.json --noEmit && bun scripts/docs/fences.ts",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
-		"docs:build": "typedoc",
+		"docs:site": "bun scripts/docs/render.ts",
+		"docs:build": "typedoc && bun scripts/docs/nav.ts",
+		"docs:check": "bun scripts/docs/check.ts",
 		"docs:serve": "typedoc --watch",
 		"prettier": "prettier --write .",
 		"prettier:check": "prettier --check .",
@@ -41,12 +47,17 @@
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20260811.1",
+		"@types/node": "^26.6.12",
 		"@vitest/coverage-v8": "^4.1.0",
 		"husky": "^9.1.7",
+		"isomorphic-git": "^1.45.12",
 		"lint-staged": "^17.3.0",
+		"marked": "^18.4.2",
+		"marked-gfm-heading-id": "^4.1.5",
 		"prettier": "^3.9.6",
 		"prettier-plugin-organize-imports": "^4.3.0",
 		"prettier-plugin-sh": "^0.20.2",
+		"shiki": "^4.6.1",
 		"typedoc": "^0.28.20",
 		"typescript": "^5.9.3",
 		"vitest": "^4.1.0"
@@ -86,6 +97,10 @@
 		"*.{ts,js,mjs,css,md,json,jsonc}": "prettier --write"
 	},
 	"dependencies": {
-		"edgeport": "^1.1.0"
+		"@drupflare/anachron": "file:../anachron",
+		"@drupflare/untarl": "file:../untarl",
+		"@noble/hashes": "^2.5.0",
+		"edgeport": "^1.1.0",
+		"fflate": "^0.8.4"
 	}
 }
