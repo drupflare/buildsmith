@@ -1,0 +1,105 @@
+{
+	"content-hash": "00000000000000000000000000000000",
+	"packages": [
+		{
+			"name": "drupal/core",
+			"version": "11.4.14",
+			"type": "drupal-core",
+			"dist": {
+				"type": "zip",
+				"url": "https://example.test/core.zip",
+				"reference": "aaa",
+				"shasum": ""
+			},
+			"source": { "type": "git", "url": "https://example.test/core.git", "reference": "aaa" },
+			"require": { "php": ">=8.3" },
+			"autoload": [],
+			"extra": []
+		},
+		{
+			"name": "drupal/token",
+			"version": "1.15.0",
+			"type": "drupal-module",
+			"dist": { "type": "zip", "url": "https://example.test/token.zip", "reference": "bbb" },
+			"source": {
+				"type": "git",
+				"url": "https://example.test/token.git",
+				"reference": "bbb"
+			},
+			"require": { "drupal/core": "^10.3 || ^11" },
+			"autoload": {},
+			"extra": { "installer-name": "token_renamed" },
+			"future-field": { "kept": true }
+		},
+		{
+			"name": "composer/installers",
+			"version": "v2.3.0",
+			"type": "composer-plugin",
+			"dist": {
+				"type": "zip",
+				"url": "https://example.test/installers.zip",
+				"reference": "ccc"
+			},
+			"source": {
+				"type": "git",
+				"url": "https://example.test/installers.git",
+				"reference": "ccc"
+			},
+			"require": {},
+			"autoload": {}
+		},
+		{
+			"name": "example/needs-php",
+			"version": "1.0.0",
+			"type": "composer-plugin",
+			"dist": { "type": "zip", "url": "https://example.test/php.zip", "reference": "ddd" },
+			"source": { "type": "git", "url": "https://example.test/php.git", "reference": "ddd" },
+			"require": {},
+			"autoload": {}
+		},
+		{
+			"name": "example/local",
+			"version": "1.0.0",
+			"type": "drupal-module",
+			"dist": { "type": "path", "url": "/clone", "reference": "eee" },
+			"require": {},
+			"autoload": {}
+		},
+		{
+			"name": "example/meta",
+			"version": "1.0.0",
+			"type": "metapackage",
+			"require": {},
+			"autoload": {}
+		},
+		{
+			"name": "example/lib",
+			"version": "1.0.0",
+			"type": "library",
+			"dist": { "type": "zip", "url": "https://example.test/lib.zip", "reference": "fff" },
+			"source": { "type": "git", "url": "https://example.test/lib.git", "reference": "fff" },
+			"bin": ["bin/lib-tool"],
+			"require": { "php": ">=8.1" },
+			"autoload": {}
+		}
+	],
+	"packages-dev": [
+		{
+			"name": "dev/tool",
+			"version": "2.0.0",
+			"type": "library",
+			"dist": { "type": "zip", "url": "https://example.test/tool.zip", "reference": "ggg" },
+			"source": { "type": "git", "url": "https://example.test/tool.git", "reference": "ggg" },
+			"require": {},
+			"autoload": {}
+		}
+	],
+	"aliases": [],
+	"minimum-stability": "stable",
+	"stability-flags": {},
+	"prefer-stable": false,
+	"prefer-lowest": false,
+	"platform": [],
+	"platform-dev": [],
+	"plugin-api-version": "2.9.0"
+}
