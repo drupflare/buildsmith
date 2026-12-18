@@ -16,7 +16,6 @@ import type { Policy, Target } from '../../src/core/types';
 
 const target: Target = { os: 'linux', arch: 'wasm32', runtime: { name: 'php', version: '8.5.0' } };
 const policy: Policy = {
-	compatibility: { mode: 'strict' },
 	lock: 'frozen',
 	objective: 'latency',
 	compression: { mode: 'auto' },

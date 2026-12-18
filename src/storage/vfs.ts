@@ -1,7 +1,7 @@
 import { BuildsmithError } from '../core/errors';
 import type { BlobStore, TreeEntry, TreeManifest } from '../core/types';
 import { putBytes, readBytes } from './cas';
-import { assertSafePath, buildManifest, sortByPath } from './manifest';
+import { assertSafePath, buildManifest, sortByPath, type BuildManifestOptions } from './manifest';
 
 type Change =
 	| { kind: 'whiteout' }
@@ -17,8 +17,15 @@ export class Vfs {
 	#index: Map<string, TreeEntry>;
 	readonly #blobs: BlobStore;
 	readonly #changes = new Map<string, Change>();
+	readonly #caseCollisions: NonNullable<BuildManifestOptions['caseCollisions']>;
 
-	constructor(base: TreeManifest, blobs: BlobStore) {
+	/** `caseCollisions` is passed to `buildManifest` at `commit`: `refuse` (default) or `allow`. */
+	constructor(
+		base: TreeManifest,
+		blobs: BlobStore,
+		options: Pick<BuildManifestOptions, 'caseCollisions'> = {}
+	) {
+		this.#caseCollisions = options.caseCollisions ?? 'refuse';
 		this.#base = base;
 		this.#index = new Map(base.entries.map((e) => [e.path, e]));
 		this.#blobs = blobs;
@@ -190,7 +197,9 @@ export class Vfs {
 			};
 			this.#changes.set(path, { kind: 'stored', entry });
 		}
-		const manifest = await buildManifest(this.#visible());
+		const manifest = await buildManifest(this.#visible(), {
+			caseCollisions: this.#caseCollisions
+		});
 		this.#base = manifest;
 		this.#index = new Map(manifest.entries.map((e) => [e.path, e]));
 		this.#changes.clear();

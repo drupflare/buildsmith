@@ -6,30 +6,30 @@ const MiB = 1024 * 1024;
 /** Defaults by objective. These are tuning values, not compatibility limits. */
 export const BUDGETS: Record<Policy['objective'], Budget> = {
 	latency: {
-		maxMemoryBytes: 32 * MiB,
+		maxMemoryBytes: 512 * MiB,
 		maxTransferBytes: 2048 * MiB,
 		maxExpandedBytes: 4096 * MiB,
-		maxRequests: 500,
+		maxRequests: 5000,
 		maxFiles: 100_000,
-		maxDecisions: 200_000,
+		maxDecisions: 20_000,
 		maxConcurrentFetches: 6
 	},
 	capacity: {
-		maxMemoryBytes: 16 * MiB,
+		maxMemoryBytes: 256 * MiB,
 		maxTransferBytes: 2048 * MiB,
 		maxExpandedBytes: 4096 * MiB,
-		maxRequests: 500,
+		maxRequests: 5000,
 		maxFiles: 100_000,
-		maxDecisions: 200_000,
+		maxDecisions: 20_000,
 		maxConcurrentFetches: 2
 	},
 	economy: {
-		maxMemoryBytes: 24 * MiB,
+		maxMemoryBytes: 384 * MiB,
 		maxTransferBytes: 1024 * MiB,
 		maxExpandedBytes: 4096 * MiB,
-		maxRequests: 250,
+		maxRequests: 2500,
 		maxFiles: 100_000,
-		maxDecisions: 200_000,
+		maxDecisions: 20_000,
 		maxConcurrentFetches: 4
 	}
 };

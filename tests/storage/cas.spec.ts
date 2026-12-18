@@ -78,6 +78,17 @@ describe('memory blob store', () => {
 		);
 	});
 
+	it('deletes a blob and gives its bytes back to the size count', async () => {
+		const store = createMemoryBlobStore();
+		const digest = await putBytes(store, enc.encode('spilled'));
+		await putBytes(store, enc.encode('kept'));
+		await store.delete(digest);
+		expect(await store.has(digest)).toBe(false);
+		expect(store.size()).toBe(4);
+		await store.delete(digest);
+		expect(store.size()).toBe(4);
+	});
+
 	it('returns null for an absent key', async () => {
 		const store = createMemoryBlobStore();
 		const digest = digestOf('sha256', enc.encode('x'));

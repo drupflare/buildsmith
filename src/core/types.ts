@@ -27,12 +27,6 @@ export interface Budget {
 	maxCost?: { currency: 'USD'; amount: number };
 }
 
-/** How strictly declared requirements bind. */
-export type Compatibility =
-	| { mode: 'strict' }
-	| { mode: 'compatible'; catalog?: Digest }
-	| { mode: 'legacy'; catalog: Digest; allowedRules: readonly string[] };
-
 /** Per-output compression choice. */
 export interface CompressionPolicy {
 	mode: 'auto' | 'none' | 'required';
@@ -43,7 +37,6 @@ export interface CompressionPolicy {
 
 /** Every choice that changes a plan's result. It is part of the plan digest. */
 export interface Policy {
-	compatibility: Compatibility;
 	/** `frozen` replays a lock exactly, `prefer` uses it when usable, `refresh` re-resolves. */
 	lock: 'frozen' | 'prefer' | 'refresh';
 	objective: 'latency' | 'capacity' | 'economy';
@@ -82,6 +75,8 @@ export interface BlobStore {
 		input: ReadableStream<Uint8Array>,
 		options?: { algorithm?: 'sha256' | 'sha1' }
 	): Promise<Digest>;
+	/** Removes a blob. A store that cannot delete leaves it out; callers then keep what they wrote. */
+	delete?(key: Digest): Promise<void>;
 }
 
 /** One file or link in a tree. */

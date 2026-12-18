@@ -7,6 +7,7 @@ export interface MemoryBlobStore extends BlobStore {
 	/** Total stored bytes. Each blob counts once however often it was put. */
 	size(): number;
 	keys(): Digest[];
+	delete(key: Digest): Promise<void>;
 }
 
 /**
@@ -83,6 +84,12 @@ export function createMemoryBlobStore(options: { maxBytes?: number } = {}): Memo
 			blobs.set(digest, bytes);
 			size += total;
 			return digest;
+		},
+		async delete(key) {
+			const bytes = blobs.get(key);
+			if (!bytes) return;
+			blobs.delete(key);
+			size -= bytes.byteLength;
 		},
 		size: () => size,
 		keys: () => [...blobs.keys()]

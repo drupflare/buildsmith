@@ -132,6 +132,20 @@ describe('Vfs commit', () => {
 		await expect(vfs.commit()).rejects.toMatchObject({ code: 'PolicyDenied' });
 		expect(vfs.exists('A.TXT')).toBe(true);
 	});
+
+	it('commits a case collision when the Vfs allows it, and still refuses a duplicate path', async () => {
+		const { base, blobs } = await baseTree({ 'a.txt': 'A' });
+		const vfs = new Vfs(base, blobs, { caseCollisions: 'allow' });
+		vfs.write('A.TXT', enc.encode('x'));
+		const manifest = await vfs.commit();
+		expect(manifest.entries.map((e) => e.path)).toEqual(['A.TXT', 'a.txt']);
+		expect(dec.decode((await readBytes(blobs, entryOf(manifest, 'A.TXT')!.digest!))!)).toBe(
+			'x'
+		);
+		const strict = new Vfs(base, blobs, { caseCollisions: 'refuse' });
+		strict.write('A.TXT', enc.encode('x'));
+		await expect(strict.commit()).rejects.toMatchObject({ code: 'PolicyDenied' });
+	});
 });
 
 describe('Vfs edits', () => {
