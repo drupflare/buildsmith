@@ -12,11 +12,15 @@
 		"./storage": "./src/storage/index.ts",
 		"./archive": "./src/archive/index.ts",
 		"./hosts/memory": "./src/hosts/memory/index.ts",
+		"./hosts/node": "./src/hosts/node/index.ts",
+		"./provision": "./src/provision/index.ts",
 		"./composer": "./src/composer/index.ts",
+		"./make": "./src/make/index.ts",
+		"./patches": "./src/patches/index.ts",
 		"./git": "./src/git/index.ts",
 		"./cms/drupal": "./src/cms/drupal.ts",
 		"./cms/wordpress": "./src/cms/wordpress.ts",
-		"./npm": "./src/npm/metadata.ts",
+		"./npm": "./src/npm/index.ts",
 		"./pip": "./src/pip/metadata.ts",
 		"./utils/version": "./src/utils/version.ts",
 		"./utils/hash": "./src/utils/hash.ts",
@@ -48,6 +52,7 @@
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20260811.1",
 		"@types/node": "^26.6.12",
+		"@types/semver": "^7.8.0",
 		"@vitest/coverage-v8": "^4.1.0",
 		"husky": "^9.1.7",
 		"isomorphic-git": "^1.45.12",
@@ -101,6 +106,8 @@
 		"@drupflare/untarl": "file:../untarl",
 		"@noble/hashes": "^2.5.0",
 		"edgeport": "^1.1.0",
-		"fflate": "^0.8.4"
+		"fflate": "^0.8.4",
+		"semver": "^7.8.6",
+		"yaml": "^2.9.1"
 	}
 }
