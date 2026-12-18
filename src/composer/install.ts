@@ -17,7 +17,7 @@ import { Scheduler } from '../core/scheduler';
 import type { BuildEvent, Host, Policy, Provenance, TreeEntry, TreeManifest } from '../core/types';
 import { publicHttpsRemote } from '../git/transport/http';
 import { readBytes } from '../storage/cas';
-import { buildManifest } from '../storage/manifest';
+import { assertSafePath, buildManifest } from '../storage/manifest';
 import { Vfs } from '../storage/vfs';
 import { binLinks, installPath } from './installers';
 import { describeSkips, type LockedPackage, type LockSkip, type ParsedLock } from './lock';
@@ -41,9 +41,17 @@ export interface InstallOptions {
 	/** An existing tree to modify. */
 	base?: TreeManifest;
 	/** Reads a `path` dist. Returns the package's files by path inside the package. */
-	pathSources?: (url: string) => Promise<Map<string, Uint8Array>>;
+	pathSources?: (url: string) => Promise<Map<string, Uint8Array | PathFile>>;
+	/** Reads a patch kept in the project, named by a `local:<path>` patch URL. */
+	patchSources?: (path: string) => Promise<Uint8Array>;
 	signal?: AbortSignal;
 	onEvent?: (event: BuildEvent) => void;
+}
+
+/** A file of a `path` dist with its Unix mode, such as `0o755` for an executable. */
+export interface PathFile {
+	bytes: Uint8Array;
+	mode?: number;
 }
 
 /** A package written into the tree. */
@@ -91,6 +99,13 @@ export interface InstallResult {
 }
 
 const MAX_REDIRECTS = 3;
+const LOCAL_PATCH_SOURCES = new Set<PatchSpec['source']>([
+	'root',
+	'file',
+	'make',
+	'patch-package',
+	'package-manager'
+]);
 const PATCH_MAX_BYTES = 1 << 20;
 const SNIFF_BYTES = 262;
 
@@ -363,6 +378,45 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 		}
 	};
 
+	const patchBody = async (spec: PatchSpec): Promise<ReadableStream<Uint8Array>> => {
+		if (!spec.url.startsWith('local:')) {
+			return download(parseUrl(spec.url), `patch ${spec.description}`);
+		}
+		const path = spec.url.slice('local:'.length);
+		// a dependency or lock entry must not name files of the project it is installed into
+		if (!LOCAL_PATCH_SOURCES.has(spec.source)) {
+			throw new BuildsmithError(
+				'PolicyDenied',
+				`patch ${spec.description} names a project file but comes from ${spec.source}`,
+				{ stage: 'fetch', remedy: 'host the patch at an https URL' }
+			);
+		}
+		assertSafePath(path);
+		if (!/\.(patch|diff)$/.test(path)) {
+			throw new BuildsmithError(
+				'PolicyDenied',
+				`local patch ${path} is not a .patch or .diff file`,
+				{
+					stage: 'fetch'
+				}
+			);
+		}
+		if (!options.patchSources) {
+			throw new BuildsmithError(
+				'Unsatisfiable',
+				`patch ${spec.description} is a project file and no patchSources were given`,
+				{ stage: 'fetch', remedy: 'pass patchSources to read patch files from the project' }
+			);
+		}
+		const bytes = await options.patchSources(path);
+		return new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(bytes);
+				controller.close();
+			}
+		});
+	};
+
 	const loadPatch = async (spec: PatchSpec) => {
 		const key = `${spec.url}#`;
 		const expected =
@@ -372,7 +426,7 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 		if (warm && (await host.blobs.has(warm))) {
 			digest = warm;
 		} else {
-			const body = await download(parseUrl(spec.url), `patch ${spec.description}`);
+			const body = await patchBody(spec);
 			let seen = 0;
 			const capped = counting(body, (bytes) => {
 				seen += bytes;
@@ -515,7 +569,10 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 				);
 			}
 			const files = await options.pathSources(dist.url);
-			for (const [path, bytes] of files) await put(pkg, dir, path, bytes, 0o644);
+			for (const [path, file] of files) {
+				const entry = file instanceof Uint8Array ? { bytes: file } : file;
+				await put(pkg, dir, path, entry.bytes, entry.mode ?? 0o644);
+			}
 			provenance = 'trust-on-first-use';
 		} else {
 			const fetched = await fetchArchive(pkg, dist);
@@ -612,7 +669,11 @@ function classify(
 			}
 		};
 	}
-	if (pkg.dist.type === 'path' && pathSources) return {};
+	if (pkg.dist.type === 'path' && pathSources) {
+		return described?.type === 'composer-plugin' && !described.handled
+			? { execution: described }
+			: {};
+	}
 	if (described && described.type !== 'composer-plugin') return { skip: described };
 	if (described && !described.handled) return { execution: described };
 	return {};

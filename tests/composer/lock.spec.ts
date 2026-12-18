@@ -50,12 +50,13 @@ function codeOf(call: () => unknown): string | undefined {
 describe.skipIf(oracleText === undefined)(
 	'oracle composer.lock (Varbase, Composer 2.9.8; skipped when the corpus is missing)',
 	() => {
-		const json = JSON.parse(oracleText ?? '{}') as {
+		if (oracleText === undefined) return;
+		const json = JSON.parse(oracleText) as {
 			packages: { name: string; type?: string }[];
 			'packages-dev': unknown[] | null;
 			'content-hash': string;
 		};
-		const lock = parseLock(oracleText ?? '{}');
+		const lock = parseLock(oracleText);
 
 		it('keeps every package in the list, counted from the file', () => {
 			expect(lock.packages).toHaveLength(json.packages.length);

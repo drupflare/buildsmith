@@ -342,6 +342,7 @@ describe('resolveComposerPatches: duplicates, caps, frozen mode', () => {
 });
 
 describe.skipIf(!ORACLE_PRESENT)('resolveComposerPatches against the Varbase oracle', () => {
+	if (!ORACLE_PRESENT) return;
 	const composerJson = JSON.parse(readFileSync(join(SITE, 'composer.json'), 'utf8')) as Record<
 		string,
 		unknown

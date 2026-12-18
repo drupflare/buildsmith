@@ -50,6 +50,8 @@ export interface AutoloadInput {
 		autoloadDev?: AutoloadRules;
 		platform?: PlatformLinks;
 	};
+	/** Project-relative files the autoloader requires before every package's own files. */
+	firstFiles?: readonly string[];
 	/** Installed packages other than the root, in lock order. */
 	packages: readonly AutoloadPackage[];
 	devMode: boolean;
@@ -142,7 +144,14 @@ export function generateAutoload(input: AutoloadInput): Map<string, string> {
 	const psr0 = collectPsr(reversed, 'psr-0');
 	const psr4 = collectPsr(reversed, 'psr-4');
 	const classmapDirs = collectPaths(reversed, 'classmap');
-	const files = collectFiles(sorted);
+	const files = new Map<string, string>();
+	for (const path of input.firstFiles ?? []) {
+		files.set(
+			toHex(md5(new TextEncoder().encode(`${root.name}:${path}`))),
+			relativeFor(root.installRel ?? '', path)
+		);
+	}
+	for (const [id, rel] of collectFiles(sorted)) files.set(id, rel);
 	const exclude = collectExclude(sorted, input.tree);
 	const sortedPsr0 = krsort(psr0);
 	const sortedPsr4 = krsort(psr4);

@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gzip } from '../../src/archive/gzip';
 import { applyPatch } from '../../src/archive/patch';
-import { installLock, type InstallOptions, type InstallResult } from '../../src/composer/install';
+import {
+	installLock,
+	type InstallOptions,
+	type InstallResult,
+	type PathFile
+} from '../../src/composer/install';
 import { installPath } from '../../src/composer/installers';
 import { lockedPackages, parseLock, type ParsedLock } from '../../src/composer/lock';
 import { checkPatchSet, type PatchSet, type PatchSpec } from '../../src/composer/patches';
@@ -117,7 +122,6 @@ function fakeHost(delayMs = 0): Fake {
 
 function policyFor(budget = defaultBudget('latency'), patches?: Policy['patches']): Policy {
 	return {
-		compatibility: { mode: 'strict' },
 		lock: 'prefer',
 		objective: 'latency',
 		compression: { mode: 'auto' },
@@ -474,6 +478,35 @@ describe('installLock: reporting', () => {
 	});
 });
 
+describe('installLock: path packages', () => {
+	it('keeps the executable bit a pathSources entry carries', async () => {
+		const fake = fakeHost();
+		const lock = lockOf([{ name: 'acme/tool', dist: { type: 'path', url: '../tool' } }]);
+		const sources = new Map<string, Uint8Array | PathFile>([
+			['bin/tool', { bytes: enc('#!/bin/sh'), mode: 0o755 }],
+			['src/a.php', enc('<?php')]
+		]);
+		const result = await installLock(
+			optionsFor(lock, fake, { pathSources: async () => sources })
+		);
+		const modes = Object.fromEntries(result.manifest.entries.map((e) => [e.path, e.mode]));
+		expect(modes['vendor/acme/tool/bin/tool']).toBe('100755');
+		expect(modes['vendor/acme/tool/src/a.php']).toBe('100644');
+	});
+
+	it('reports a path-dist composer plugin as needing execution', async () => {
+		const fake = fakeHost();
+		const lock = lockOf([
+			{ name: 'acme/plugin', type: 'composer-plugin', dist: { type: 'path', url: '../p' } }
+		]);
+		const sources = new Map([['src/Plugin.php', enc('<?php')]]);
+		const result = await installLock(
+			optionsFor(lock, fake, { pathSources: async () => sources })
+		);
+		expect(result.requiresExecution.map((entry) => entry.name)).toEqual(['acme/plugin']);
+	});
+});
+
 describe('installLock: patches', () => {
 	const zipUrl = 'https://packages.test/gin.zip';
 
@@ -509,6 +542,72 @@ describe('installLock: patches', () => {
 				status: 'applied'
 			}
 		]);
+	});
+
+	it('applies a project-local patch through patchSources and refuses one without it', async () => {
+		const fake = fakeHost();
+		fake.served.set(zipUrl, GIN_ZIP());
+		const local: PatchSpec = {
+			...GIN_SPEC,
+			url: 'local:patches/gin.patch',
+			source: 'patch-package'
+		};
+		const patches: PatchSet = new Map([['drupal/gin', [local]]]);
+		const lock = lockOf([{ ...GIN_PACKAGE, dist: { type: 'zip', url: zipUrl } }]);
+		const blobs = createMemoryBlobStore();
+		const read: string[] = [];
+		const result = await installLock(
+			optionsFor(lock, fake, {
+				blobs,
+				patches,
+				patchSources: async (path) => {
+					read.push(path);
+					return enc(ginPatch);
+				}
+			})
+		);
+		expect(read).toEqual(['patches/gin.patch']);
+		expect(result.patches[0]).toMatchObject({ status: 'applied', sha256: GIN_SHA });
+		expect(fake.hits).not.toContain('local:patches/gin.patch');
+
+		const tolerant = {
+			...policyFor(defaultBudget('latency')),
+			patches: { mode: 'apply' as const, onFailure: 'tolerate' as const }
+		};
+		const without = await installLock(optionsFor(lock, fake, { patches, policy: tolerant }));
+		expect(without.patches[0]).toMatchObject({ status: 'failed' });
+	});
+
+	it('refuses a local patch from a dependency, an unsafe local path and a non-patch file', async () => {
+		const fake = fakeHost();
+		fake.served.set(zipUrl, GIN_ZIP());
+		const lock = lockOf([{ ...GIN_PACKAGE, dist: { type: 'zip', url: zipUrl } }]);
+		const tolerant = {
+			...policyFor(defaultBudget('latency')),
+			patches: { mode: 'apply' as const, onFailure: 'tolerate' as const }
+		};
+		const read: string[] = [];
+		const cases: [string, PatchSpec['source']][] = [
+			['local:patches/gin.patch', 'dependency:acme/evil'],
+			['local:../secrets.patch', 'patch-package'],
+			['local:/etc/passwd.patch', 'root'],
+			['local:patches/notes.txt', 'package-manager']
+		];
+		for (const [url, source] of cases) {
+			const patches: PatchSet = new Map([['drupal/gin', [{ ...GIN_SPEC, url, source }]]]);
+			const result = await installLock(
+				optionsFor(lock, fake, {
+					patches,
+					policy: tolerant,
+					patchSources: async (path) => {
+						read.push(path);
+						return enc(ginPatch);
+					}
+				})
+			);
+			expect(result.patches[0]).toMatchObject({ status: 'failed' });
+		}
+		expect(read).toEqual([]);
 	});
 
 	it('refuses a patch whose sha256 does not match', async () => {
@@ -636,6 +735,7 @@ describe('installLock: patches', () => {
 });
 
 describe.skipIf(!ORACLE_PRESENT)('installLock against the Varbase oracle install', () => {
+	if (!ORACLE_PRESENT) return;
 	const composerJson = JSON.parse(readFileSync(join(SITE, 'composer.json'), 'utf8')) as Record<
 		string,
 		unknown

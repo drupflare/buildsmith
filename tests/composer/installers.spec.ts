@@ -31,6 +31,7 @@ function codeOf(call: () => unknown): string | undefined {
 describe.skipIf(!ORACLE_PRESENT)(
 	'oracle tree (Varbase, Composer 2.9.8; skipped when the corpus is missing)',
 	() => {
+		if (!ORACLE_PRESENT) return;
 		const composer = JSON.parse(
 			readFileSync(join(SITE, 'composer.json'), 'utf8')
 		) as RootManifest;

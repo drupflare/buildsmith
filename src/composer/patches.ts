@@ -9,7 +9,15 @@ export interface PatchSpec {
 	/** Lowercase hex SHA-256 of the patch file. Absent when the digest is taken on first fetch. */
 	sha256?: string;
 	depth: number;
-	source: 'root' | 'file' | 'lock' | `dependency:${string}`;
+	source:
+		| 'root'
+		| 'file'
+		| 'lock'
+		| 'make'
+		| 'vaimo'
+		| 'patch-package'
+		| 'package-manager'
+		| `dependency:${string}`;
 }
 
 /** The patches for each package, keyed by package name, in the order they apply. */
