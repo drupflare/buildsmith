@@ -40,7 +40,6 @@ const plan: Plan = sealPlan({
 	},
 	target,
 	policy: {
-		compatibility: { mode: 'strict' },
 		lock: 'prefer',
 		objective: 'latency',
 		compression: { mode: 'none' },

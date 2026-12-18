@@ -77,7 +77,6 @@ async function fileText(path: string): Promise<string> {
 }
 
 const policy: Policy = {
-	compatibility: { mode: 'strict' },
 	lock: 'frozen',
 	objective: 'latency',
 	compression: { mode: 'auto' },
@@ -107,8 +106,13 @@ An install produces the package files. The `vendor/composer/` files that make th
 from the generators on the [Composer](adapters/composer.md) page: `generateAutoload`,
 `generateInstalled` and `generatePlatformCheck`. Each returns file text for you to add to the tree.
 
+To prepare a whole project in one call, `prepareProject` installs the lock and writes these files.
+It is described on the [Provision](adapters/provision.md) page.
+
 ## Next Steps
 
 - [Configuration](configuration.md) covers budgets, policy and hosts.
+- [Solver](adapters/solver.md) picks package versions when a project has no lock yet.
+- [Git Edits](adapters/git-edits.md) commits file changes to a branch.
 - [Security](security.md) lists what each check refuses and the error it raises.
 - [Adapters](adapters/README.md) has one page per part of the package.

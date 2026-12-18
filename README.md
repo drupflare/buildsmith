@@ -66,14 +66,21 @@ console.log(
 
 ## Parts
 
-| Part                                         | Import                               | Does                                              |
-| -------------------------------------------- | ------------------------------------ | ------------------------------------------------- |
-| [Git over HTTP](docs/adapters/git-http.md)   | `@drupflare/buildsmith/git`          | Reads one commit and its tree from a remote       |
-| [Composer](docs/adapters/composer.md)        | `@drupflare/buildsmith/composer`     | Installs a lock and generates the `vendor/` files |
-| [Archives](docs/adapters/archives.md)        | `@drupflare/buildsmith/archive`      | Reads zip and gzip, applies unified diffs         |
-| [Memory Host](docs/adapters/memory-host.md)  | `@drupflare/buildsmith/hosts/memory` | Holds blobs and trees in memory                   |
-| [Configuration](docs/configuration.md)       | `@drupflare/buildsmith/core`         | Budgets, policy and host                          |
-| [Plan and Receipt](docs/plan-and-receipt.md) | `@drupflare/buildsmith/core`         | Sealed plans and job receipts                     |
+| Part                                                  | Import                                   | Does                                                                   |
+| ----------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------- |
+| [Git over HTTP](docs/adapters/git-http.md)            | `@drupflare/buildsmith/git`              | Reads one commit and its tree from a remote                            |
+| [Composer](docs/adapters/composer.md)                 | `@drupflare/buildsmith/composer`         | Installs a lock and generates the `vendor/` files                      |
+| [Archives](docs/adapters/archives.md)                 | `@drupflare/buildsmith/archive`          | Reads zip and gzip, applies unified diffs                              |
+| [Memory Host](docs/adapters/memory-host.md)           | `@drupflare/buildsmith/hosts/memory`     | Holds blobs and trees in memory                                        |
+| [Git Edits](docs/adapters/git-edits.md)               | `@drupflare/buildsmith/git`              | Commits file changes to a branch and pushes them                       |
+| [Git Providers](docs/adapters/git-providers.md)       | `@drupflare/buildsmith/git`              | Writes commits through GitHub, GitLab, Artifacts or any https remote   |
+| [Repositories](docs/adapters/repositories.md)         | `@drupflare/buildsmith/composer`         | Reads Composer, Packagist, path and VCS package sources                |
+| [Solver](docs/adapters/solver.md)                     | `@drupflare/buildsmith/composer`         | Picks package versions, relaxes blocking requirements, writes the lock |
+| [Make and Patches](docs/adapters/make-and-patches.md) | `@drupflare/buildsmith/make`, `/patches` | Repairs and reads Drush Make files and patch declarations              |
+| [Provision](docs/adapters/provision.md)               | `@drupflare/buildsmith/provision`        | Prepares a Drupal project and packs it into a DFTB1 bundle             |
+| [npm](docs/adapters/npm.md)                           | `@drupflare/buildsmith/npm`              | Installs a package-lock or bun.lock, and resolves a package.json       |
+| [Configuration](docs/configuration.md)                | `@drupflare/buildsmith/core`             | Budgets, policy and host                                               |
+| [Plan and Receipt](docs/plan-and-receipt.md)          | `@drupflare/buildsmith/core`             | Sealed plans and job receipts                                          |
 
 ## Documentation
 
