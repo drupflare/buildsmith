@@ -38,6 +38,27 @@ function inflate(
 	}
 }
 
+describe('Inflater with a sink', () => {
+	it('passes the inflated bytes to the sink in order, across back-references', () => {
+		const data = sample(200_000);
+		const stream = new Uint8Array(deflateSync(data));
+		const chunks: Uint8Array[] = [];
+		const step = new Inflater(data.length, (chunk) => chunks.push(chunk.slice())).write(stream);
+		expect(step.done).toBe(true);
+		expect(step.used).toBe(stream.length);
+		expect(Buffer.concat(chunks)).toEqual(Buffer.from(data));
+	});
+
+	it('refuses a corrupt adler32 when it streams to a sink', () => {
+		const data = sample(1000);
+		const stream = new Uint8Array(deflateSync(data));
+		stream[stream.length - 1]! ^= 0xff;
+		expect(codeOf(() => new Inflater(data.length, () => {}).write(stream))).toBe(
+			'IntegrityMismatch'
+		);
+	});
+});
+
 function sample(length: number): Uint8Array {
 	let seed = 7;
 	const out = new Uint8Array(length);

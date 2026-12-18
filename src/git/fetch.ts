@@ -32,12 +32,20 @@ export interface FetchTreeOptions {
 	meter: BudgetMeter;
 	/** Host policy for the remote. The default is `publicHttpsRemote`; a host that fetches for users should pass an explicit allow-list. */
 	allowRemote?: (url: URL) => boolean;
-	/** Keep only these files or directories. Omit it for the whole tree. */
+	/**
+	 * Keep only these files or directories. Omit it for the whole tree. With `paths`, a protocol v2
+	 * server that advertises `filter` is asked for the commit and trees first, and then for only the
+	 * blobs under `paths` by ID.
+	 */
 	paths?: readonly string[];
 	/** Commits to fetch. Default 1. */
 	depth?: number;
 	/** Protocol version. By default v2 is tried first and v0 is the fallback. */
 	version?: 0 | 2;
+	/** Bytes of delta bases kept in memory. Bases beyond this are spilled to the blob store. */
+	baseCacheBytes?: number;
+	/** Largest object the pack may declare. Default 64 MiB; see `readPack`. */
+	maxObjectBytes?: number;
 	signal?: AbortSignal;
 }
 
@@ -48,16 +56,28 @@ export interface FetchedTree {
 	/** The commit's root tree. */
 	tree: string;
 	manifest: TreeManifest;
+	/**
+	 * Every tree object in the pack, keyed by object ID, as `parseTreeObject` returns it. The entries
+	 * carry the git object IDs of files, links and submodules, which the manifest does not.
+	 */
+	trees: ReadonlyMap<string, readonly RawTreeEntry[]>;
 	stats: {
 		protocol: 0 | 2;
 		objects: number;
 		blobsStored: number;
 		blobsSkipped: number;
 		requests: number;
+		/** True when the tree-first, filtered path produced the result. */
+		filtered: boolean;
+		/** Blobs requested by ID in the filtered path. */
+		blobsRequested: number;
+		/** 1 when a refused blob request fell back to the full fetch, else 0. */
+		fallbacks: number;
 	};
 }
 
 const OID = /^[0-9a-f]{40}$/;
+const BLOB_BATCH = 1000;
 const decoder = new TextDecoder();
 
 function gitMode(mode: string): TreeEntry['mode'] {
@@ -76,13 +96,27 @@ function pickOid(listing: RefListing, ref: string): string | undefined {
 	return undefined;
 }
 
+/** Whether a v2 capability advertisement lists `filter` under `fetch`. */
+function advertisesFilter(capabilities: readonly string[]): boolean {
+	return capabilities.some(
+		(line) => line.startsWith('fetch') && line.split(/[ =]/).includes('filter')
+	);
+}
+
+/** Whether a request failed because the server will not serve a want that is not a ref tip. */
+function refusedById(error: unknown): boolean {
+	return error instanceof Error && error.message.includes('not our ref');
+}
+
 /**
  * Fetches one commit over smart HTTP and returns its tree as a manifest whose file contents are
  * already in the host's blob store. The response is read as a stream: trees are kept, blobs go
- * straight into the store, and with `paths` only the blobs under those paths are stored. Throws
- * `Unsatisfiable` when the ref does not exist, `UnsupportedFeature` for a SHA-256 repository,
- * `PolicyDenied` for a tree entry that could escape the checkout, and the transport's `AuthRequired`
- * and `NetworkFailure`.
+ * straight into the store, and with `paths` only the blobs under those paths are stored. With
+ * `paths` on a v2 server that advertises `filter`, the commit and trees come first, and the blobs
+ * under `paths` are requested by ID. A server that refuses an ID request gets the full fetch
+ * instead, and the stats count the fallback. Throws `Unsatisfiable` when the ref does not exist,
+ * `UnsupportedFeature` for a SHA-256 repository, `PolicyDenied` for a tree entry that could escape
+ * the checkout, and the transport's `AuthRequired` and `NetworkFailure`.
  */
 export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree> {
 	const { remote, ref, host, meter, signal } = options;
@@ -92,6 +126,7 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 		credentials: host.credentials,
 		allowRemote: options.allowRemote ?? publicHttpsRemote,
 		maxBytes: Math.max(1, meter.budget.maxTransferBytes - meter.used.transfer),
+		onBytes: (bytes) => meter.spend('transfer', bytes),
 		signal
 	});
 	let requests = 0;
@@ -103,10 +138,14 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	// #region resolve the ref
 	let protocol: 0 | 2 = options.version ?? 2;
 	let commit: string | undefined = OID.test(ref) ? ref : undefined;
+	let canFilter = false;
 	if (protocol === 2) {
 		try {
 			request();
-			await parseCapabilityAdvertisement(await transport.discover(remote, { version: 2 }));
+			const advertised = await parseCapabilityAdvertisement(
+				await transport.discover(remote, { version: 2 })
+			);
+			canFilter = advertisesFilter(advertised.capabilities);
 			if (!commit) {
 				request();
 				const prefixes =
@@ -124,6 +163,7 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 			if (options.version === 2 || !isBuildsmithError(error, 'UnsupportedFeature'))
 				throw error;
 			protocol = 0;
+			canFilter = false;
 		}
 	}
 	if (protocol === 0 && !commit) {
@@ -139,14 +179,10 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 			remedy: 'check the branch, tag or commit name'
 		});
 	}
+	const tip: string = commit;
 	// #endregion
 
-	request();
-	const body = await transport.upload(
-		remote,
-		buildUploadPackRequest({ version: protocol, wants: [commit], depth: options.depth ?? 1 }),
-		{ version: protocol }
-	);
+	const depth = options.depth ?? 1;
 	const trees = new Map<string, RawTreeEntry[]>();
 	const stored = new Map<string, { digest: Digest; size: number }>();
 	let rootTree: string | undefined;
@@ -154,6 +190,9 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	let treesAtLastWalk = -1;
 	let objects = 0;
 	let skipped = 0;
+	let filtered = false;
+	let blobsRequested = 0;
+	let fallbacks = 0;
 
 	// the blobs under `paths`, or undefined while a tree on the way is still missing
 	const reachable = (): Set<string> | undefined => {
@@ -184,37 +223,96 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 		return wanted ? wanted.has(info.oid) : true;
 	};
 
-	const pack = body.pipeThrough(demuxSideband());
-	for await (const object of readPack(pack, {
-		meter,
-		want,
-		signal
-	}) as AsyncIterable<PackObject>) {
-		objects++;
-		if (object.type === 'tree' && object.data) {
-			trees.set(object.oid, parseTreeObject(object.data));
-		} else if (object.type === 'commit' && object.oid === commit && object.data) {
-			rootTree = parseCommitObject(object.data).tree;
-		} else if (object.type === 'blob') {
-			if (!object.data) {
-				skipped++;
-				continue;
-			}
-			meter.reserve(object.data.byteLength);
-			try {
-				stored.set(object.oid, {
-					digest: await putBytes(host.blobs, object.data),
-					size: object.data.byteLength
-				});
-			} finally {
-				meter.release(object.data.byteLength);
+	const readInto = async (body: ReadableStream<Uint8Array>): Promise<void> => {
+		const pack = body.pipeThrough(demuxSideband());
+		for await (const object of readPack(pack, {
+			meter,
+			want,
+			spill: host.blobs,
+			baseCacheBytes: options.baseCacheBytes,
+			maxObjectBytes: options.maxObjectBytes,
+			signal
+		}) as AsyncIterable<PackObject>) {
+			objects++;
+			if (object.type === 'tree' && object.data) {
+				trees.set(object.oid, parseTreeObject(object.data));
+			} else if (object.type === 'commit' && object.oid === tip && object.data) {
+				rootTree = parseCommitObject(object.data).tree;
+			} else if (object.type === 'blob') {
+				if (!object.data) {
+					skipped++;
+					continue;
+				}
+				meter.reserve(object.data.byteLength);
+				try {
+					stored.set(object.oid, {
+						digest: await putBytes(host.blobs, object.data),
+						size: object.data.byteLength
+					});
+				} finally {
+					meter.release(object.data.byteLength);
+				}
 			}
 		}
+	};
+
+	const pull = async (
+		wants: readonly string[],
+		shape: { depth?: number; filter?: 'blob:none' }
+	): Promise<void> => {
+		request();
+		const body = await transport.upload(
+			remote,
+			buildUploadPackRequest({ version: protocol, wants, ...shape }),
+			{ version: protocol }
+		);
+		await readInto(body);
+	};
+
+	const reset = (): void => {
+		trees.clear();
+		stored.clear();
+		rootTree = undefined;
+		wanted = undefined;
+		treesAtLastWalk = -1;
+		objects = 0;
+		skipped = 0;
+	};
+
+	if (protocol === 2 && canFilter && filter) {
+		try {
+			await pull([tip], { depth, filter: 'blob:none' });
+			const found = reachable();
+			if (!found) {
+				throw new BuildsmithError(
+					'Unsatisfiable',
+					`the pack from ${remote} did not hold every tree of commit ${tip}`,
+					{
+						stage: 'fetch',
+						remedy: 'the server may not allow fetching that object ID directly'
+					}
+				);
+			}
+			wanted = found;
+			const ids = [...found];
+			blobsRequested = ids.length;
+			for (let i = 0; i < ids.length; i += BLOB_BATCH) {
+				await pull(ids.slice(i, i + BLOB_BATCH), {});
+			}
+			filtered = true;
+		} catch (error) {
+			if (!refusedById(error)) throw error;
+			fallbacks = 1;
+			blobsRequested = 0;
+			reset();
+		}
 	}
+	if (!filtered) await pull([tip], { depth });
+
 	if (!rootTree) {
 		throw new BuildsmithError(
 			'Unsatisfiable',
-			`the pack from ${remote} did not hold commit ${commit}`,
+			`the pack from ${remote} did not hold commit ${tip}`,
 			{
 				stage: 'fetch',
 				remedy: 'the server may not allow fetching that object ID directly'
@@ -266,9 +364,19 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	// #endregion
 
 	return {
-		commit,
+		commit: tip,
 		tree: rootTree,
 		manifest: await buildManifest(entries),
-		stats: { protocol, objects, blobsStored: stored.size, blobsSkipped: skipped, requests }
+		trees,
+		stats: {
+			protocol,
+			objects,
+			blobsStored: stored.size,
+			blobsSkipped: skipped,
+			requests,
+			filtered,
+			blobsRequested,
+			fallbacks
+		}
 	};
 }

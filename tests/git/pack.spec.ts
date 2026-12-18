@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
+import { digestOf } from '../../src/core/hash';
 import { readPack, type PackObject, type PackReadOptions } from '../../src/git/pack';
+import { createMemoryBlobStore, putBytes } from '../../src/storage/cas';
 
 const MiB = 1024 * 1024;
 const hasGit = spawnSync('git', ['--version']).status === 0;
@@ -38,12 +40,16 @@ function streamOf(bytes: Uint8Array, chunk: number): ReadableStream<Uint8Array> 
 	});
 }
 
-type ReadOptions = Omit<PackReadOptions, 'meter'> & { meter?: BudgetMeter };
+type ReadOptions = Omit<PackReadOptions, 'meter' | 'spill'> & {
+	meter?: BudgetMeter;
+	spill?: PackReadOptions['spill'];
+};
 
 async function read(bytes: Uint8Array, options: ReadOptions = {}, chunk = 65_536) {
 	const meter = options.meter ?? new BudgetMeter(defaultBudget('latency'));
+	const spill = options.spill ?? createMemoryBlobStore();
 	const objects: PackObject[] = [];
-	for await (const object of readPack(streamOf(bytes, chunk), { ...options, meter })) {
+	for await (const object of readPack(streamOf(bytes, chunk), { ...options, meter, spill })) {
 		objects.push(object);
 	}
 	return objects;
@@ -243,12 +249,28 @@ describe('readPack on crafted packs', () => {
 		expect(await codeOf(read(pack.bytes()))).toBe('IntegrityMismatch');
 	});
 
-	it('refuses an OFS_DELTA whose base was evicted from a small cache', async () => {
+	it('resolves an OFS_DELTA whose base was spilled from a small cache', async () => {
 		const pack = new CraftedPack();
 		const at = pack.add(3, base.length, [], base);
 		const copy = copyDelta(base.length);
 		pack.add(6, copy.length, ofsBytes(pack.offset - at), copy);
-		expect(await codeOf(read(pack.bytes(), { baseCacheBytes: 10 }))).toBe('BudgetExhausted');
+		const objects = await read(pack.bytes(), { baseCacheBytes: 10 });
+		expect(objects.map((object) => object.oid)).toEqual([baseOid, baseOid]);
+		expect(objects.every((object) => Buffer.from(object.data!).equals(base))).toBe(true);
+	});
+
+	it('streams an over-cap blob that want declines, counting its expanded bytes', async () => {
+		const pack = new CraftedPack();
+		pack.add(3, base.length, [], base);
+		const meter = new BudgetMeter(defaultBudget('latency'));
+		const objects = await read(
+			pack.bytes(),
+			{ meter, maxObjectBytes: 50, want: () => false },
+			8
+		);
+		expect(objects.map((object) => [object.oid, object.data])).toEqual([[baseOid, undefined]]);
+		expect(meter.used.expanded).toBe(base.length);
+		expect(meter.peakMemory).toBeLessThan(base.length);
 	});
 
 	it('refuses trailing bytes after the trailer', async () => {
@@ -256,6 +278,45 @@ describe('readPack on crafted packs', () => {
 		pack.add(3, base.length, [], base);
 		const bytes = Buffer.concat([pack.bytes(), Buffer.from('xyz')]);
 		expect(await codeOf(read(bytes))).toBe('IntegrityMismatch');
+	});
+
+	it('deletes the spills it wrote, except bytes that a wanted blob also holds', async () => {
+		const pack = new CraftedPack();
+		pack.add(3, base.length, [], base);
+		const wantedAt = pack.add(3, base.length, [], base);
+		const other = Buffer.from(Array.from({ length: 100 }, (_, i) => 255 - i));
+		pack.add(3, other.length, [], other);
+		const spill = createMemoryBlobStore();
+		for await (const object of readPack(streamOf(pack.bytes(), 65_536), {
+			meter: new BudgetMeter(defaultBudget('latency')),
+			spill,
+			baseCacheBytes: 10,
+			want: (info) => info.offset === wantedAt
+		})) {
+			// stands in for the fetch, which stores every wanted blob it is given
+			if (object.data) await putBytes(spill, object.data);
+		}
+		expect(await spill.has(digestOf('sha256', base))).toBe(true);
+		expect(await spill.has(digestOf('sha256', other))).toBe(false);
+	});
+
+	it('refuses a spilled base that cannot be read back within maxMemoryBytes, and says so', async () => {
+		const pack = new CraftedPack();
+		const at = pack.add(3, base.length, [], base);
+		const delta = Buffer.from([
+			...varint(base.length),
+			...varint(base.length),
+			60,
+			...Array.from({ length: 60 }, () => 7),
+			0x90,
+			40
+		]);
+		pack.add(6, delta.length, ofsBytes(pack.offset - at), delta);
+		const meter = new BudgetMeter({ ...defaultBudget('latency'), maxMemoryBytes: 420 });
+		await expect(read(pack.bytes(), { meter, baseCacheBytes: 10 }, 1)).rejects.toMatchObject({
+			code: 'BudgetExhausted',
+			message: expect.stringContaining('read back')
+		});
 	});
 
 	it('rejects when the signal is already aborted', async () => {
@@ -402,6 +463,34 @@ describe.skipIf(!hasGit)('readPack against git pack-objects', () => {
 		const objects = await read(bytes, { meter, baseCacheBytes: 1024 }, 4096);
 		expect(objects.length).toBe(expectedOids(small).length);
 		expect(meter.peakMemory).toBeLessThanOrEqual(budget.maxMemoryBytes);
+	});
+
+	it('resolves a native delta chain when every base is spilled from a tiny cache', async () => {
+		const deep = join(dir, 'deep');
+		mkdirSync(deep);
+		git(deep, ['init', '-q']);
+		git(deep, ['config', 'commit.gpgsign', 'false']);
+		for (let rev = 1; rev <= 30; rev++) {
+			writeFileSync(join(deep, 'doc.txt'), bigText(rev));
+			git(deep, ['add', '-A']);
+			git(deep, ['commit', '-q', '-m', `rev ${rev}`]);
+		}
+		git(deep, ['repack', '-adf', '--depth=50', '--window=250']);
+		const bytes = git(
+			deep,
+			['pack-objects', '--stdout', '--revs', '--delta-base-offset'],
+			'HEAD\n'
+		);
+		expect(deltaLines(dir, bytes, 'deep.pack')).toBeGreaterThan(0);
+		const objects = await read(bytes, { baseCacheBytes: 1024 }, 4096);
+		const records = catFileBatch(
+			deep,
+			objects.map((object) => object.oid)
+		);
+		expect(objects.length).toBe(expectedOids(deep).length);
+		for (const object of objects) {
+			expect(Buffer.from(object.data!).equals(records.get(object.oid)!.data)).toBe(true);
+		}
 	});
 
 	it('refuses a corrupt trailer', async () => {

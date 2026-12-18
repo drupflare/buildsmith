@@ -151,6 +151,30 @@ describe('parseCapabilityAdvertisement', () => {
 		});
 	});
 
+	it('reads the advertisement a smart HTTP server sends after its service line', async () => {
+		const body = joinPackets([
+			encodePacket('# service=git-upload-pack\n'),
+			flush,
+			encodePacket('version 2\n'),
+			encodePacket('agent=git/github-b3846aa8ef1f-Linux\n'),
+			encodePacket('ls-refs=unborn\n'),
+			encodePacket('fetch=shallow wait-for-done filter\n'),
+			encodePacket('server-option\n'),
+			encodePacket('object-format=sha1\n'),
+			flush
+		]);
+		expect(await parseCapabilityAdvertisement(streamOf(body))).toEqual({
+			capabilities: [
+				'agent=git/github-b3846aa8ef1f-Linux',
+				'ls-refs=unborn',
+				'fetch=shallow wait-for-done filter',
+				'server-option',
+				'object-format=sha1'
+			],
+			objectFormat: 'sha1'
+		});
+	});
+
 	it('refuses an answer that is not protocol v2', async () => {
 		const body = joinPackets([encodePacket(`${oidA} refs/heads/main\0\n`), flush]);
 		await expect(parseCapabilityAdvertisement(streamOf(body))).rejects.toMatchObject({

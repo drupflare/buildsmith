@@ -140,12 +140,24 @@ export async function parseCapabilityAdvertisement(
 ): Promise<CapabilityAdvertisement> {
 	const capabilities: string[] = [];
 	let versioned = false;
+	// smart HTTP servers put `# service=git-upload-pack` and a flush before the advertisement
+	let service = false;
 
 	for await (const event of pktReader(stream)) {
-		if (event.kind === 'flush') break;
+		if (event.kind === 'flush') {
+			if (service && !versioned) {
+				service = false;
+				continue;
+			}
+			break;
+		}
 		if (event.kind !== 'data')
 			throw gitProtocolError(`unexpected ${event.kind} packet in capability advertisement`);
 		const line = decoder.decode(event.data).replace(/\n$/, '');
+		if (!versioned && !service && line.startsWith('# service=')) {
+			service = true;
+			continue;
+		}
 		if (!versioned) {
 			if (line !== 'version 2')
 				throw new BuildsmithError(

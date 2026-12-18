@@ -1,7 +1,14 @@
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
+import { digestOf } from '../../src/core/hash';
 import type { Host } from '../../src/core/types';
 import { fetchTree } from '../../src/git/fetch';
+import { encodePacket } from '../../src/git/pktline';
 import {
 	assertLinksStayInside,
 	linkEscapes,
@@ -32,6 +39,219 @@ function serverFetch(dir: string, calls: string[]): typeof fetch {
 
 const text = (bytes: Uint8Array | null) =>
 	new TextDecoder('latin1').decode(bytes ?? new Uint8Array());
+
+describe.skipIf(!hasGit)('fetchTree limits and delta chains', () => {
+	it('spends every response byte on the transfer counter', async () => {
+		const repo = makeTreeRepo();
+		try {
+			let sent = 0;
+			const counting = (async (input: string | URL | Request, init?: RequestInit) => {
+				const response = await serverFetch(repo.dir, [])(input, init);
+				const bytes = new Uint8Array(await response.arrayBuffer());
+				sent += bytes.length;
+				return new Response(bytes, { status: response.status });
+			}) as typeof fetch;
+			const host = createMemoryHost({ fetch: counting }) as Host;
+			const meter = new BudgetMeter(defaultBudget());
+			await fetchTree({ remote, ref: 'main', host, meter });
+			expect(sent).toBeGreaterThan(0);
+			expect(meter.used.transfer).toBe(sent);
+		} finally {
+			repo.cleanup();
+		}
+	});
+
+	it('refuses with BudgetExhausted once the transfer cap is passed', async () => {
+		const repo = makeTreeRepo();
+		try {
+			const host = createMemoryHost({ fetch: serverFetch(repo.dir, []) }) as Host;
+			const cap = 64;
+			const meter = new BudgetMeter({ ...defaultBudget(), maxTransferBytes: cap });
+			await expect(fetchTree({ remote, ref: 'main', host, meter })).rejects.toMatchObject({
+				code: 'BudgetExhausted'
+			});
+			expect(meter.used.transfer).toBeLessThanOrEqual(cap);
+		} finally {
+			repo.cleanup();
+		}
+	});
+
+	it('fetches past an unwanted blob over maxObjectBytes and never stores it', async () => {
+		const dir = mkdtempSync(join(tmpdir(), 'buildsmith-big-'));
+		try {
+			git(dir, 'init', '-q', '-b', 'main');
+			const payload = randomBytes(512 * 1024);
+			writeFileSync(join(dir, 'keep.txt'), 'kept\n');
+			writeFileSync(join(dir, 'big.bin'), payload);
+			git(dir, 'add', '-A');
+			git(dir, 'commit', '-q', '-m', 'big');
+			const host = createMemoryHost({ fetch: serverFetch(dir, []) }) as Host;
+			const meter = new BudgetMeter(defaultBudget());
+			const got = await fetchTree({
+				remote,
+				ref: 'main',
+				host,
+				meter,
+				paths: ['keep.txt'],
+				maxObjectBytes: 256 * 1024
+			});
+			expect(got.manifest.entries.map((entry) => entry.path)).toEqual(['keep.txt']);
+			expect(await host.blobs.has(digestOf('sha256', payload))).toBe(false);
+			expect(meter.used.transfer).toBeGreaterThan(payload.length);
+
+			await expect(
+				fetchTree({
+					remote,
+					ref: 'main',
+					host,
+					meter: new BudgetMeter(defaultBudget()),
+					maxObjectBytes: 256 * 1024
+				})
+			).rejects.toMatchObject({ code: 'BudgetExhausted' });
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('resolves every blob of a native delta chain through a tiny base cache', async () => {
+		const dir = mkdtempSync(join(tmpdir(), 'buildsmith-chain-'));
+		try {
+			git(dir, 'init', '-q', '-b', 'main');
+			const body = Array.from({ length: 600 }, (_, i) => `line ${i} shared text\n`).join('');
+			for (let i = 0; i < 40; i++) writeFileSync(join(dir, `f${i}.txt`), `${i}\n${body}`);
+			git(dir, 'add', '-A');
+			git(dir, 'commit', '-q', '-m', 'many');
+			git(dir, 'repack', '-adf', '--depth=50', '--window=250');
+			const host = createMemoryHost({ fetch: serverFetch(dir, []) }) as Host;
+			const got = await fetchTree({
+				remote,
+				ref: 'main',
+				host,
+				meter: new BudgetMeter(defaultBudget()),
+				baseCacheBytes: 1024
+			});
+			expect(got.manifest.entries.length).toBe(40);
+			for (const entry of got.manifest.entries) {
+				const native = execFileSync('git', ['cat-file', 'blob', `HEAD:${entry.path}`], {
+					cwd: dir
+				});
+				const stored = await readBytes(host.blobs, entry.digest!);
+				expect(Buffer.from(stored!).equals(native)).toBe(true);
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
+describe.skipIf(!hasGit)('fetchTree with paths against a filtering server', () => {
+	let dir: string;
+	let commit: string;
+	const big = randomBytes(600 * 1024);
+
+	beforeAll(() => {
+		dir = mkdtempSync(join(tmpdir(), 'buildsmith-filter-'));
+		git(dir, 'init', '-q', '-b', 'main');
+		mkdirSync(join(dir, 'src'));
+		writeFileSync(join(dir, 'src', 'one.txt'), 'one\n');
+		writeFileSync(join(dir, 'data.bin'), big);
+		git(dir, 'add', '-A');
+		git(dir, 'commit', '-q', '-m', 'filtered');
+		commit = git(dir, 'rev-parse', 'HEAD');
+	});
+	afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+	function configure(allowFilter: boolean, allowAnySha1: boolean): void {
+		git(dir, 'config', 'uploadpack.allowFilter', String(allowFilter));
+		git(dir, 'config', 'uploadpack.allowAnySHA1InWant', String(allowAnySha1));
+	}
+
+	function hostFor(calls: string[] = []): Host {
+		return createMemoryHost({ fetch: serverFetch(dir, calls) }) as Host;
+	}
+
+	it('moves only the commit, the trees and the wanted blob for a one-file path', async () => {
+		configure(true, true);
+		const full = new BudgetMeter(defaultBudget());
+		await fetchTree({ remote, ref: 'main', host: hostFor(), meter: full });
+
+		const host = hostFor();
+		const meter = new BudgetMeter(defaultBudget());
+		const got = await fetchTree({ remote, ref: 'main', host, meter, paths: ['src/one.txt'] });
+		expect(got.stats).toMatchObject({ filtered: true, blobsRequested: 1, fallbacks: 0 });
+		expect(meter.used.transfer).toBeLessThan(full.used.transfer / 10);
+
+		const entry = got.manifest.entries.find((e) => e.path === 'src/one.txt')!;
+		const native = execFileSync('git', ['cat-file', 'blob', 'main:src/one.txt'], { cwd: dir });
+		expect(Buffer.from((await readBytes(host.blobs, entry.digest!))!).equals(native)).toBe(
+			true
+		);
+		expect(await host.blobs.has(digestOf('sha256', big))).toBe(false);
+	});
+
+	it('makes one fetch request for paths: [] and requests no blob', async () => {
+		configure(true, true);
+		const calls: string[] = [];
+		const got = await fetchTree({
+			remote,
+			ref: commit,
+			host: hostFor(calls),
+			meter: new BudgetMeter(defaultBudget()),
+			paths: []
+		});
+		expect(calls.filter((url) => url.endsWith('/git-upload-pack'))).toHaveLength(1);
+		expect(got.stats).toMatchObject({
+			filtered: true,
+			blobsRequested: 0,
+			blobsStored: 0,
+			fallbacks: 0,
+			requests: 2
+		});
+		expect(got.manifest.entries).toEqual([]);
+	});
+
+	it('takes the full fetch when the server does not advertise filter', async () => {
+		configure(false, true);
+		const meter = new BudgetMeter(defaultBudget());
+		const got = await fetchTree({
+			remote,
+			ref: 'main',
+			host: hostFor(),
+			meter,
+			paths: ['src/one.txt']
+		});
+		expect(got.stats).toMatchObject({ filtered: false, blobsRequested: 0, fallbacks: 0 });
+		expect(meter.used.transfer).toBeGreaterThan(big.length);
+		expect(got.manifest.entries.map((e) => e.path)).toEqual(['src/one.txt']);
+	});
+
+	it('falls back to the full fetch when the server refuses a want by ID', async () => {
+		// stock upload-pack serves a blob by ID over v2, so a refusing server is simulated here
+		configure(true, true);
+		const real = serverFetch(dir, []);
+		const refusing = (async (input: string | URL | Request, init: RequestInit = {}) => {
+			const body =
+				init.body instanceof Uint8Array ? Buffer.from(init.body).toString('latin1') : '';
+			if (
+				String(input).endsWith('/git-upload-pack') &&
+				body.includes('want ') &&
+				!body.includes(`want ${commit}`)
+			) {
+				return new Response(encodePacket('ERR upload-pack: not our ref\n'));
+			}
+			return real(input, init);
+		}) as typeof fetch;
+		const got = await fetchTree({
+			remote,
+			ref: 'main',
+			host: createMemoryHost({ fetch: refusing }) as Host,
+			meter: new BudgetMeter(defaultBudget()),
+			paths: ['src/one.txt']
+		});
+		expect(got.stats).toMatchObject({ filtered: false, blobsRequested: 0, fallbacks: 1 });
+		expect(got.manifest.entries.map((e) => e.path)).toEqual(['src/one.txt']);
+	});
+});
 
 describe.skipIf(!hasGit)('fetchTree against a real repository', () => {
 	let repo: TreeRepo;

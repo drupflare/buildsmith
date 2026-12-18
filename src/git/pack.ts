@@ -1,7 +1,9 @@
 import type { BudgetMeter } from '../core/budget';
 import { BuildsmithError } from '../core/errors';
-import { createHasher, gitObjectId, toHex, type Hasher } from '../core/hash';
-import { Inflater } from './inflate';
+import { createHasher, digestOf, gitObjectId, toHex, type Digest, type Hasher } from '../core/hash';
+import type { BlobStore } from '../core/types';
+import { putBytes, readBytes } from '../storage/cas';
+import { Inflater, type InflateSink } from './inflate';
 
 const MiB = 1024 * 1024;
 const PACK_HEADER = 12;
@@ -16,6 +18,7 @@ const KIND_TYPE: readonly (PackObjectType | undefined)[] = [
 	'blob',
 	'tag'
 ];
+const encoder = new TextEncoder();
 
 /** The object kinds a pack holds once deltas are resolved. */
 export type PackObjectType = 'commit' | 'tree' | 'blob' | 'tag';
@@ -42,8 +45,13 @@ export interface PackReadOptions {
 	 * later delta may name it as a base; a declined object is yielded with `data` undefined.
 	 */
 	want?: (info: PackObjectInfo) => boolean;
-	/** Bytes of resolved objects kept as delta bases. Default 8 MiB; an object larger than this is never kept. */
+	/** Bytes of resolved objects kept as delta bases. Default 8 MiB. */
 	baseCacheBytes?: number;
+	/**
+	 * Holds the bases that leave the cache, keyed by content, so a later delta can read them back.
+	 * The store keeps them: a spilled base is not removed.
+	 */
+	spill: BlobStore;
 	/**
 	 * Supplies a base the pack does not hold. Called for a `REF_DELTA` whose base has not been seen
 	 * yet, so a base that appears later in the pack may still be fetched here first. Returns null
@@ -52,7 +60,11 @@ export interface PackReadOptions {
 	resolveExternalBase?: (
 		oid: string
 	) => Promise<{ type: PackObjectType; data: Uint8Array } | null>;
-	/** Largest object a pack may declare. Default 64 MiB. */
+	/**
+	 * Largest object a pack may declare. Default 64 MiB. A blob over this size is streamed through a
+	 * hash and not kept; it is yielded without data when `want` declines it once the pack ends, and
+	 * fails with `BudgetExhausted` when `want` accepts it. Any other object over this size fails.
+	 */
 	maxObjectBytes?: number;
 	/** Longest delta chain. Default 50. */
 	maxDeltaDepth?: number;
@@ -69,15 +81,25 @@ interface Resolved {
 	offset?: number;
 }
 
+/** A base that left the cache, held in the spill store. */
+interface Spilled {
+	oid: string;
+	type: PackObjectType;
+	depth: number;
+	digest: Digest;
+	size: number;
+}
+
+/**
+ * Memory charged per spilled base for the length of one read: the index record, its digest string
+ * and its two map keys. An estimate, not a measurement.
+ */
+const SPILL_RECORD_BYTES = 256;
+
 /** A delta waiting for its base. */
 interface Deferred {
 	offset: number;
 	payload: Uint8Array;
-}
-
-interface Evicted {
-	offsets: Set<number>;
-	oids: Set<string>;
 }
 
 interface ObjectHeader {
@@ -98,11 +120,15 @@ function corrupt(message: string): BuildsmithError {
 	return new BuildsmithError('IntegrityMismatch', `pack: ${message}`, { stage: 'fetch' });
 }
 
-function evictedBase(offset: string): BuildsmithError {
-	return new BuildsmithError('BudgetExhausted', `pack: delta base ${offset} was evicted`, {
-		stage: 'fetch',
-		remedy: 'raise baseCacheBytes'
-	});
+function discardedBase(base: string): BuildsmithError {
+	return new BuildsmithError(
+		'BudgetExhausted',
+		`pack: delta base ${base} is an object over maxObjectBytes and was discarded`,
+		{
+			stage: 'fetch',
+			remedy: 'fetch the blob by id in a second request, or raise maxObjectBytes'
+		}
+	);
 }
 
 function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
@@ -209,23 +235,18 @@ function applyDelta(base: Uint8Array, delta: Uint8Array): Uint8Array {
 }
 
 /**
- * Resolved objects kept as delta bases, least recently used first. An entry evicted here is
- * recorded so a later delta that needs it fails with `BudgetExhausted` rather than a false
- * `IntegrityMismatch`.
+ * Resolved objects kept as delta bases, least recently used first. The cache keeps no memory
+ * reservation of its own: an entry that leaves it is handed back so the caller can spill it.
  */
 class BaseCache {
 	readonly #order = new Set<Resolved>();
 	readonly #byOffset = new Map<number, Resolved>();
 	readonly #byOid = new Map<string, Resolved>();
 	readonly #limit: number;
-	readonly #meter: BudgetMeter;
-	readonly #evicted: Evicted;
 	#bytes = 0;
 
-	constructor(limit: number, meter: BudgetMeter, evicted: Evicted) {
+	constructor(limit: number) {
 		this.#limit = limit;
-		this.#meter = meter;
-		this.#evicted = evicted;
 	}
 
 	byOffset(offset: number): Resolved | undefined {
@@ -236,19 +257,24 @@ class BaseCache {
 		return this.#touch(this.#byOid.get(oid));
 	}
 
-	/** Keeps the entry and takes over its meter reservation; returns false when it is too large to keep. */
-	put(entry: Resolved): boolean {
+	/**
+	 * Keeps the entry when it fits, and returns the entries that left to make room. An entry larger
+	 * than the limit is not kept.
+	 */
+	put(entry: Resolved): { kept: boolean; left: Resolved[] } {
 		const size = entry.data.length;
-		if (size > this.#limit) return false;
+		if (size > this.#limit) return { kept: false, left: [] };
+		const left: Resolved[] = [];
 		for (const old of this.#order) {
 			if (this.#bytes + size <= this.#limit) break;
 			this.#drop(old);
+			left.push(old);
 		}
 		this.#order.add(entry);
 		this.#bytes += size;
 		if (entry.offset !== undefined) this.#byOffset.set(entry.offset, entry);
 		this.#byOid.set(entry.oid, entry);
-		return true;
+		return { kept: true, left };
 	}
 
 	#touch(entry: Resolved | undefined): Resolved | undefined {
@@ -262,13 +288,8 @@ class BaseCache {
 	#drop(entry: Resolved): void {
 		this.#order.delete(entry);
 		this.#bytes -= entry.data.length;
-		this.#meter.release(entry.data.length);
-		if (entry.offset !== undefined) {
-			this.#byOffset.delete(entry.offset);
-			this.#evicted.offsets.add(entry.offset);
-		}
+		if (entry.offset !== undefined) this.#byOffset.delete(entry.offset);
 		if (this.#byOid.get(entry.oid) === entry) this.#byOid.delete(entry.oid);
-		this.#evicted.oids.add(entry.oid);
 	}
 }
 
@@ -315,9 +336,12 @@ class PackSource {
 		return this.#buf.subarray(this.#pos, this.#pos + n);
 	}
 
-	/** Inflates one zlib stream starting at the next unread byte, and consumes it. */
-	async inflate(size: number): Promise<Uint8Array> {
-		const inflater = new Inflater(size);
+	/**
+	 * Inflates one zlib stream starting at the next unread byte, and consumes it. With a sink the
+	 * bytes go to it as they are produced and the result is empty.
+	 */
+	async inflate(size: number, sink?: InflateSink): Promise<Uint8Array> {
+		const inflater = new Inflater(size, sink);
 		for (;;) {
 			const step = inflater.write(this.#buf.subarray(this.#pos));
 			this.#pos += step.used;
@@ -387,10 +411,11 @@ class PackSource {
  *
  * The trailer check runs after the last object, so objects already yielded are not yet verified
  * when a corrupt pack fails. A caller must treat the whole read as failed if the iterator throws.
- * Memory is reserved against `meter` for input chunks, inflated objects, held deltas and cached
- * bases; the cache keeps at most `baseCacheBytes`. A base larger than that cap is never kept, so
- * a delta that arrives after it fails with `BudgetExhausted`. A delta that arrived before its base
- * waits for it and does not depend on the cache.
+ * Memory is reserved against `meter` for input chunks, inflated objects, held deltas and resolved
+ * bases. A base that leaves the cache, or is larger than the cache, is written to `spill` and read
+ * back when a delta needs it, so eviction costs a read and never a failure. A blob over
+ * `maxObjectBytes` is streamed through a hash and not kept; a later delta that needs it fails with
+ * `BudgetExhausted`.
  *
  * @throws BuildsmithError `IntegrityMismatch` for corrupt or truncated data, `BudgetExhausted`
  * for a limit, `Unsatisfiable` for a missing thin-pack base, `UnsupportedFeature` for an
@@ -400,13 +425,22 @@ export async function* readPack(
 	input: ReadableStream<Uint8Array>,
 	options: PackReadOptions
 ): AsyncIterable<PackObject> {
-	const { meter, want, resolveExternalBase, signal } = options;
+	const { meter, want, resolveExternalBase, signal, spill } = options;
 	const maxObjectBytes = options.maxObjectBytes ?? 64 * MiB;
 	const maxDeltaDepth = options.maxDeltaDepth ?? 50;
-	const evicted: Evicted = { offsets: new Set(), oids: new Set() };
-	const cache = new BaseCache(options.baseCacheBytes ?? 8 * MiB, meter, evicted);
+	const cache = new BaseCache(options.baseCacheBytes ?? 8 * MiB);
+	const spilledByOffset = new Map<number, Spilled>();
+	const spilledByOid = new Map<string, Spilled>();
+	const discarded: PackObjectInfo[] = [];
+	const discardedOids = new Set<string>();
+	const discardedOffsets = new Set<number>();
 	const waiting = new Map<string, Deferred[]>();
 	const deferredOffsets = new Set<number>();
+	// spills this read created, and the object IDs a yielded wanted blob holds
+	const created: { digest: Digest; oid: string }[] = [];
+	const createdOids = new Set<string>();
+	const retained = new Set<string>();
+	let records = 0;
 	const source = new PackSource(input, meter, signal);
 
 	const defer = (key: string, item: Deferred): void => {
@@ -463,15 +497,83 @@ export async function* readPack(
 		});
 	};
 
+	/**
+	 * Writes a base that left the cache to the spill store, and releases its memory. A digest the
+	 * store already held is not recorded as created, so the read never deletes it.
+	 */
+	const keep = async (entry: Resolved): Promise<void> => {
+		meter.reserve(SPILL_RECORD_BYTES);
+		records++;
+		const digest = digestOf('sha256', entry.data);
+		const existed = await spill.has(digest);
+		const stored = await putBytes(spill, entry.data);
+		if (!existed) {
+			created.push({ digest: stored, oid: entry.oid });
+			createdOids.add(entry.oid);
+		}
+		const record: Spilled = {
+			oid: entry.oid,
+			type: entry.type,
+			depth: entry.depth,
+			digest: stored,
+			size: entry.data.length
+		};
+		if (entry.offset !== undefined) spilledByOffset.set(entry.offset, record);
+		spilledByOid.set(entry.oid, record);
+		meter.release(entry.data.length);
+	};
+
+	/** Reads a spilled base back for one delta. The memory is released once the delta resolves. */
+	async function* fromSpill(record: Spilled, dep: Deferred): AsyncGenerator<PackObject> {
+		try {
+			meter.reserve(record.size);
+		} catch {
+			throw new BuildsmithError(
+				'BudgetExhausted',
+				`pack: spilled base ${record.oid} is ${record.size} bytes and cannot be read back ` +
+					'within maxMemoryBytes',
+				{
+					stage: 'fetch',
+					remedy: 'raise maxMemoryBytes; read-back takes the whole base, not ranges'
+				}
+			);
+		}
+		try {
+			const data = await readBytes(spill, record.digest);
+			if (!data) {
+				throw new BuildsmithError(
+					'Unsatisfiable',
+					`pack: spilled base ${record.oid} is missing from the blob store`,
+					{ stage: 'fetch', remedy: 'keep the blob store until the read finishes' }
+				);
+			}
+			const base: Resolved = {
+				oid: record.oid,
+				type: record.type,
+				data,
+				depth: record.depth
+			};
+			yield* settle(resolveDelta(base, dep));
+		} finally {
+			meter.release(record.size);
+		}
+	}
+
+	/** Deletes the spills this read created, except bytes a yielded wanted blob also holds. */
+	const cleanup = async (): Promise<void> => {
+		meter.release(records * SPILL_RECORD_BYTES);
+		records = 0;
+		for (const { digest, oid } of created) {
+			if (!retained.has(oid)) await spill.delete?.(digest);
+		}
+	};
+
 	/** Yields a resolved object, then the deltas that were waiting on it, base first. */
-	function* settle(first: Resolved): Generator<PackObject> {
+	async function* settle(first: Resolved): AsyncGenerator<PackObject> {
 		const queue = [first];
 		for (let base = queue.shift(); base !== undefined; base = queue.shift()) {
-			const cached = cache.put(base);
-			if (!cached) {
-				if (base.offset !== undefined) evicted.offsets.add(base.offset);
-				evicted.oids.add(base.oid);
-			}
+			const { kept, left } = cache.put(base);
+			for (const old of left) await keep(old);
 			if (base.offset !== undefined) {
 				const info: PackObjectInfo = {
 					oid: base.oid,
@@ -479,10 +581,14 @@ export async function* readPack(
 					size: base.data.length,
 					offset: base.offset
 				};
-				yield { ...info, data: want === undefined || want(info) ? base.data : undefined };
+				const data = want === undefined || want(info) ? base.data : undefined;
+				if (data !== undefined && base.type === 'blob' && createdOids.has(base.oid)) {
+					retained.add(base.oid);
+				}
+				yield { ...info, data };
 			}
 			for (const dependent of dependentsOf(base)) queue.push(dependent);
-			if (!cached) meter.release(base.data.length);
+			if (!kept) await keep(base);
 		}
 	}
 
@@ -528,14 +634,32 @@ export async function* readPack(
 			const header = parseObjectHeader(await source.peek(OBJECT_HEADER_MAX));
 			source.advance(header.length);
 			if (header.size > maxObjectBytes) {
-				throw new BuildsmithError(
-					'BudgetExhausted',
-					`pack: object of ${header.size} bytes is too large`,
-					{
-						stage: 'fetch',
-						remedy: 'raise maxObjectBytes'
-					}
+				if (KIND_TYPE[header.kind] !== 'blob') {
+					throw new BuildsmithError(
+						'BudgetExhausted',
+						`pack: object of ${header.size} bytes is too large`,
+						{
+							stage: 'fetch',
+							remedy: 'raise maxObjectBytes'
+						}
+					);
+				}
+				// streamed through a hash and not kept; `want` is asked once the pack ends
+				meter.spend('expanded', header.size);
+				const hash: Hasher = createHasher('sha1').update(
+					encoder.encode(`blob ${header.size}\0`)
 				);
+				await source.inflate(header.size, (chunk) => {
+					hash.update(chunk);
+				});
+				const oid = toHex(hash.digest());
+				if (waiting.has(`r${oid}`) || waiting.has(`o${offset}`)) {
+					throw discardedBase(oid);
+				}
+				discardedOids.add(oid);
+				discardedOffsets.add(offset);
+				discarded.push({ oid, type: 'blob', size: header.size, offset });
+				continue;
 			}
 			meter.spend('expanded', header.size);
 			meter.reserve(header.size);
@@ -558,12 +682,15 @@ export async function* readPack(
 					throw corrupt('delta base offset is outside the pack');
 				}
 				const base = cache.byOffset(baseOffset);
+				const record = spilledByOffset.get(baseOffset);
 				if (base !== undefined) {
 					yield* settle(resolveDelta(base, dep));
+				} else if (record !== undefined) {
+					yield* fromSpill(record, dep);
 				} else if (deferredOffsets.has(baseOffset)) {
 					defer(`o${baseOffset}`, dep);
-				} else if (evicted.offsets.has(baseOffset)) {
-					throw evictedBase(`at offset ${baseOffset}`);
+				} else if (discardedOffsets.has(baseOffset)) {
+					throw discardedBase(`at offset ${baseOffset}`);
 				} else {
 					throw corrupt('delta base is not an earlier object');
 				}
@@ -572,11 +699,16 @@ export async function* readPack(
 
 			const oid = header.refOid!;
 			const base = cache.byOid(oid);
+			const record = spilledByOid.get(oid);
 			if (base !== undefined) {
 				yield* settle(resolveDelta(base, dep));
 				continue;
 			}
-			if (evicted.oids.has(oid)) throw evictedBase(oid);
+			if (record !== undefined) {
+				yield* fromSpill(record, dep);
+				continue;
+			}
+			if (discardedOids.has(oid)) throw discardedBase(oid);
 			defer(`r${oid}`, dep);
 			if (resolveExternalBase) {
 				const found = await resolveExternalBase(oid);
@@ -609,7 +741,19 @@ export async function* readPack(
 		if (keys.length > 0) throw corrupt('delta base is not an earlier object');
 
 		await source.checkTrailer();
+		for (const info of discarded) {
+			if (want !== undefined && !want(info)) {
+				yield { ...info, data: undefined };
+				continue;
+			}
+			throw new BuildsmithError(
+				'BudgetExhausted',
+				`pack: object ${info.oid} of ${info.size} bytes is wanted but over maxObjectBytes`,
+				{ stage: 'fetch', remedy: 'raise maxObjectBytes or narrow the paths' }
+			);
+		}
 	} finally {
 		source.close();
+		await cleanup();
 	}
 }

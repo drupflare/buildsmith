@@ -4,7 +4,12 @@ import { BuildsmithError } from '../core/errors';
 const NEED_INPUT = new Error('zlib: input ended mid-step');
 const NO_INPUT = new Uint8Array(0);
 const ADLER_MOD = 65_521;
-const ADLER_RUN = 5_552;
+/** Back-references reach at most 32 KiB back. */
+const WINDOW = 32 * 1024;
+const STAGE = 64 * 1024;
+
+/** Receives inflated bytes in order. The array is reused after the call, so copy what must outlive it. */
+export type InflateSink = (chunk: Uint8Array) => void;
 
 /** The result of one {@link Inflater.write} call. */
 export interface InflateStep {
@@ -75,32 +80,25 @@ function fixedTables(): { lit: Huffman; dist: Huffman } {
 	return fixed;
 }
 
-function adler32(data: Uint8Array): number {
-	let a = 1;
-	let b = 0;
-	for (let i = 0; i < data.length;) {
-		const end = Math.min(i + ADLER_RUN, data.length);
-		for (; i < end; i++) {
-			a += data[i]!;
-			b += a;
-		}
-		a %= ADLER_MOD;
-		b %= ADLER_MOD;
-	}
-	return ((b << 16) | a) >>> 0;
-}
-
 /**
- * Inflates one zlib stream that arrives in pieces. The output buffer is allocated once at the
- * declared size, so a stream that produces more, or fewer, bytes fails with `IntegrityMismatch`.
+ * Inflates one zlib stream that arrives in pieces. Output goes to `sink` in order, or is collected
+ * into {@link output} when there is no sink. A stream that produces more, or fewer, bytes than the
+ * declared size fails with `IntegrityMismatch`, and so does a bad adler32.
  *
  * {@link write} rolls back any symbol or header it cannot finish, so the caller resumes from the
- * `used` offset with the same bytes followed by more. Nothing is held between calls except the
- * partly read bit buffer.
+ * `used` offset with the same bytes followed by more. Only a 32 KiB window and a staging buffer are
+ * held besides the output, so a discarded stream never holds its full expanded size.
  */
 export class Inflater {
-	readonly #out: Uint8Array;
+	readonly #size: number;
+	readonly #window: Uint8Array;
+	readonly #stage: Uint8Array;
+	readonly #sink: InflateSink;
+	readonly #result: Uint8Array | undefined;
 	#len = 0;
+	#staged = 0;
+	#adlerA = 1;
+	#adlerB = 0;
 	#state: State = 'header';
 	#final = false;
 	#storedLeft = 0;
@@ -112,13 +110,26 @@ export class Inflater {
 	#nbits = 0;
 
 	/** @param size the inflated length the object header declares */
-	constructor(size: number) {
-		this.#out = new Uint8Array(size);
+	constructor(size: number, sink?: InflateSink) {
+		this.#size = size;
+		this.#window = new Uint8Array(Math.min(size, WINDOW));
+		this.#stage = new Uint8Array(Math.min(size, STAGE));
+		if (sink) {
+			this.#sink = sink;
+		} else {
+			const out = new Uint8Array(size);
+			let at = 0;
+			this.#result = out;
+			this.#sink = (chunk) => {
+				out.set(chunk, at);
+				at += chunk.length;
+			};
+		}
 	}
 
-	/** The inflated bytes. Only complete once {@link write} has reported `done`. */
+	/** The inflated bytes when there is no sink. Complete once {@link write} reports `done`. */
 	get output(): Uint8Array {
-		return this.#out;
+		return this.#result ?? NO_INPUT;
 	}
 
 	/**
@@ -193,12 +204,20 @@ export class Inflater {
 		this.#nbits -= drop;
 	}
 
-	#emit(bytes: Uint8Array): void {
-		if (this.#len + bytes.length > this.#out.length) {
-			throw corrupt('inflated data exceeds the declared size');
-		}
-		this.#out.set(bytes, this.#len);
-		this.#len += bytes.length;
+	#put(byte: number): void {
+		if (this.#len >= this.#size) throw corrupt('inflated data exceeds the declared size');
+		this.#window[this.#len % this.#window.length] = byte;
+		this.#stage[this.#staged++] = byte;
+		this.#len++;
+		this.#adlerA = (this.#adlerA + byte) % ADLER_MOD;
+		this.#adlerB = (this.#adlerB + this.#adlerA) % ADLER_MOD;
+		if (this.#staged === this.#stage.length) this.#flush();
+	}
+
+	#flush(): void {
+		if (this.#staged === 0) return;
+		this.#sink(this.#stage.subarray(0, this.#staged));
+		this.#staged = 0;
 	}
 
 	#header(): void {
@@ -289,7 +308,7 @@ export class Inflater {
 		}
 		if (this.#pos >= this.#in.length) throw NEED_INPUT;
 		const n = Math.min(this.#storedLeft, this.#in.length - this.#pos);
-		this.#emit(this.#in.subarray(this.#pos, this.#pos + n));
+		for (let i = 0; i < n; i++) this.#put(this.#in[this.#pos + i]!);
 		this.#pos += n;
 		this.#storedLeft -= n;
 	}
@@ -301,9 +320,7 @@ export class Inflater {
 			return;
 		}
 		if (symbol < 256) {
-			if (this.#len >= this.#out.length)
-				throw corrupt('inflated data exceeds the declared size');
-			this.#out[this.#len++] = symbol;
+			this.#put(symbol);
 			return;
 		}
 
@@ -314,12 +331,11 @@ export class Inflater {
 		if (di >= DIST_BASE.length) throw corrupt('distance symbol out of range');
 		const distance = DIST_BASE[di]! + this.#read(DIST_EXTRA[di]!);
 		if (distance > this.#len) throw corrupt('distance reaches before the output');
-		if (this.#len + length > this.#out.length) {
+		if (this.#len + length > this.#size) {
 			throw corrupt('inflated data exceeds the declared size');
 		}
 		for (let n = 0; n < length; n++) {
-			this.#out[this.#len] = this.#out[this.#len - distance]!;
-			this.#len++;
+			this.#put(this.#window[(this.#len - distance) % this.#window.length]!);
 		}
 	}
 
@@ -328,10 +344,13 @@ export class Inflater {
 		const expected =
 			((this.#byte() << 24) | (this.#byte() << 16) | (this.#byte() << 8) | this.#byte()) >>>
 			0;
-		if (this.#len !== this.#out.length) {
+		if (this.#len !== this.#size) {
 			throw corrupt('inflated size does not match the declared size');
 		}
-		if (adler32(this.#out) !== expected) throw corrupt('adler32 check failed');
+		if (((this.#adlerB << 16) | this.#adlerA) >>> 0 !== expected) {
+			throw corrupt('adler32 check failed');
+		}
+		this.#flush();
 		this.#state = 'done';
 	}
 }

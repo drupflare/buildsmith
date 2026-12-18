@@ -9,6 +9,8 @@ export interface HttpGitTransportOptions {
 	allowRemote: (url: URL) => boolean;
 	/** Largest response body one call may return. */
 	maxBytes: number;
+	/** Called with the length of each response chunk as it is read, before the chunk is passed on. */
+	onBytes?: (bytes: number) => void;
 	signal?: AbortSignal;
 }
 
@@ -30,7 +32,7 @@ export interface HttpGitTransport {
  * call. A 401 or 403 throws AuthRequired and an error message never includes the credential.
  */
 export function createHttpGitTransport(options: HttpGitTransportOptions): HttpGitTransport {
-	const { fetch: send, credentials, allowRemote, maxBytes, signal } = options;
+	const { fetch: send, credentials, allowRemote, maxBytes, onBytes, signal } = options;
 
 	function remoteUrl(remote: string): URL {
 		let url: URL;
@@ -113,7 +115,7 @@ export function createHttpGitTransport(options: HttpGitTransportOptions): HttpGi
 		}
 
 		const body = response.body ?? new ReadableStream<Uint8Array>({ start: (c) => c.close() });
-		return body.pipeThrough(limitBytes(maxBytes));
+		return body.pipeThrough(limitBytes(maxBytes, onBytes));
 	}
 
 	return {
@@ -173,7 +175,10 @@ export function publicHttpsRemote(url: URL): boolean {
 	return !/^[\d.]+$/.test(host);
 }
 
-function limitBytes(maxBytes: number): TransformStream<Uint8Array, Uint8Array> {
+function limitBytes(
+	maxBytes: number,
+	onBytes?: (bytes: number) => void
+): TransformStream<Uint8Array, Uint8Array> {
 	let seen = 0;
 	return new TransformStream<Uint8Array, Uint8Array>({
 		transform(chunk, controller) {
@@ -187,6 +192,7 @@ function limitBytes(maxBytes: number): TransformStream<Uint8Array, Uint8Array> {
 						remedy: 'raise maxBytes or fetch less history'
 					}
 				);
+			onBytes?.(chunk.byteLength);
 			controller.enqueue(chunk);
 		}
 	});
