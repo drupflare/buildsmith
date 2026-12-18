@@ -21,12 +21,47 @@
 				{
 					"title": "All Adapters",
 					"path": "docs/adapters/README.md",
-					"description": "The modules that hold trees, read git and archives, and install Composer packages."
+					"description": "The modules that hold trees, read git and archives, resolve and install Composer packages, and provision sites."
 				},
 				{ "title": "Memory Host", "path": "docs/adapters/memory-host.md" },
 				{ "title": "Git over HTTP", "path": "docs/adapters/git-http.md" },
 				{ "title": "Composer", "path": "docs/adapters/composer.md" },
-				{ "title": "Archives", "path": "docs/adapters/archives.md" }
+				{ "title": "Archives", "path": "docs/adapters/archives.md" },
+				{
+					"title": "Git Edits",
+					"path": "docs/adapters/git-edits.md",
+					"description": "Apply file changes to a branch, commit them and push the commit."
+				},
+				{
+					"title": "Git Providers",
+					"path": "docs/adapters/git-providers.md",
+					"description": "Commit through GitHub, GitLab, Cloudflare Artifacts or any https remote."
+				},
+				{
+					"title": "Repositories",
+					"path": "docs/adapters/repositories.md",
+					"description": "Composer, Packagist, path, inline and Git package sources, and the repositories skipped."
+				},
+				{
+					"title": "Solver",
+					"path": "docs/adapters/solver.md",
+					"description": "Pick package versions, relax the requirements that block the target, and write the lock."
+				},
+				{
+					"title": "Make and Patches",
+					"path": "docs/adapters/make-and-patches.md",
+					"description": "Repair and read Drush Make files, and read the patch declarations of Composer, npm, Bun and Yarn."
+				},
+				{
+					"title": "Provision",
+					"path": "docs/adapters/provision.md",
+					"description": "Prepare a Drupal project, run its install, and pack the site into a bundle."
+				},
+				{
+					"title": "npm",
+					"path": "docs/adapters/npm.md",
+					"description": "Install a package-lock.json or bun.lock into a tree, and resolve a package.json from the npm registry."
+				}
 			]
 		},
 		{

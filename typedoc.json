@@ -21,7 +21,14 @@
 		"docs/adapters/memory-host.md",
 		"docs/adapters/git-http.md",
 		"docs/adapters/composer.md",
-		"docs/adapters/archives.md"
+		"docs/adapters/archives.md",
+		"docs/adapters/git-edits.md",
+		"docs/adapters/git-providers.md",
+		"docs/adapters/repositories.md",
+		"docs/adapters/solver.md",
+		"docs/adapters/make-and-patches.md",
+		"docs/adapters/provision.md",
+		"docs/adapters/npm.md"
 	],
 	"favicon": "docs/favicon.ico",
 	"customJs": "scripts/docs/render.js",

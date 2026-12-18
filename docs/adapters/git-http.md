@@ -26,23 +26,28 @@ console.log(tree.stats.protocol, tree.stats.blobsStored, tree.stats.blobsSkipped
 
 ## Options
 
-| Option        | Default             | Meaning                                                            |
-| ------------- | ------------------- | ------------------------------------------------------------------ |
-| `remote`      | Required            | An https URL with no user name or password                         |
-| `ref`         | Required            | A branch, a tag, `HEAD` or a full 40-character commit ID           |
-| `host`        | Required            | Supplies `fetch`, `blobs` and `credentials`                        |
-| `meter`       | Required            | The job's budget meter                                             |
-| `allowRemote` | `publicHttpsRemote` | The host policy. See [Security](../security.md)                    |
-| `paths`       | Whole tree          | Keeps only the files under these paths and stores only their blobs |
-| `depth`       | 1                   | Commits to fetch                                                   |
-| `version`     | Try 2, then 0       | Forces one protocol version                                        |
-| `signal`      | None                | Cancels the request                                                |
+| Option           | Default             | Meaning                                                                     |
+| ---------------- | ------------------- | --------------------------------------------------------------------------- |
+| `remote`         | Required            | An https URL with no user name or password                                  |
+| `ref`            | Required            | A branch, a tag, `HEAD` or a full 40-character commit ID                    |
+| `host`           | Required            | Supplies `fetch`, `blobs` and `credentials`                                 |
+| `meter`          | Required            | The job's budget meter                                                      |
+| `allowRemote`    | `publicHttpsRemote` | The host policy. See [Security](../security.md)                             |
+| `paths`          | Whole tree          | Keeps only the files under these paths. See [How It Reads](#how-it-reads)   |
+| `depth`          | 1                   | Commits to fetch                                                            |
+| `version`        | Try 2, then 0       | Forces one protocol version                                                 |
+| `maxObjectBytes` | 64 MiB              | Largest object the pack may declare. See [How It Reads](#how-it-reads)      |
+| `baseCacheBytes` | 8 MiB               | Bytes of delta bases kept in memory before the rest spill to the blob store |
+| `signal`         | None                | Cancels the request                                                         |
 
 A full commit ID skips the ref lookup. A branch, tag or `HEAD` resolves in the order `name`,
 `refs/heads/name`, `refs/tags/name`, and an annotated tag resolves to its commit.
 
-The result holds the commit, its root tree, the manifest and counts for the protocol used, objects
-read, blobs stored, blobs skipped by `paths` and requests made.
+The result holds the commit, its root tree, the manifest and `stats`. The stats count the protocol
+used, objects read, blobs stored, blobs skipped by `paths` and requests made. They also say whether
+the filtered path produced the result (`filtered`), how many blobs were requested by ID
+(`blobsRequested`), and how many times the server refused an ID request and the full fetch ran
+instead (`fallbacks`).
 
 ## Entries
 
@@ -56,10 +61,21 @@ raises `IntegrityMismatch`.
 
 ## How It Reads
 
+With `paths` on a protocol v2 server that advertises `filter`, the fetch runs in two steps. It first
+fetches the commit and every tree with `filter blob:none`. It then walks the trees for the blobs under
+`paths` and requests those by ID, in batches. A server that refuses an ID request gets the full
+fetch instead, and `fallbacks` counts it. Without `filter`, or without `paths`, the commit is fetched in a single pull.
+
 A fetch makes one request each for capability discovery, ref listing and the fetch itself, and each
 counts against `maxRequests`. The pack arrives as a stream. Trees are kept, and blobs go straight
-to the blob store. Response bytes count against `maxTransferBytes`, and each object held in memory
-is reserved against `maxMemoryBytes` while it is in use.
+to the blob store. Every response byte counts against `maxTransferBytes` as it is read, and each
+object held in memory is reserved against `maxMemoryBytes` while it is in use.
+
+A blob the `paths` filter does not keep, and that is larger than `maxObjectBytes`, is streamed
+through a hash and discarded. A kept blob over that size fails with `BudgetExhausted`. A delta
+base that leaves the `baseCacheBytes` cache is written to the blob store, and a later delta that
+needs it reads it back. The spilled copies that no kept blob holds are deleted after the read.
+A store without a `delete` method keeps them.
 
 ## Errors
 
@@ -70,5 +86,5 @@ is reserved against `maxMemoryBytes` while it is in use.
 | `Unsatisfiable`      | The remote does not advertise the ref, or a pack lacks a commit or tree the reader needs                                      |
 | `AuthRequired`       | The remote answers 401 or 403                                                                                                 |
 | `NetworkFailure`     | Any other error status                                                                                                        |
-| `BudgetExhausted`    | A response is larger than the remaining transfer budget                                                                       |
+| `BudgetExhausted`    | A response is larger than the remaining transfer budget, or a wanted object is over `maxObjectBytes`                          |
 | `IntegrityMismatch`  | A pack or object checksum fails                                                                                               |

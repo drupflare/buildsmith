@@ -108,6 +108,59 @@ the file named by `patches-file`, each dependency's `extra.patches`, and the fil
 `checkPatchSet` checks a set against a policy's caps and its frozen-lock rule. [Security](../security.md)
 lists the patch refusals.
 
+## Merge Plugin
+
+`readMergePlugin(composerJson)` returns the `extra.merge-plugin` settings with the defaults of
+wikimedia/composer-merge-plugin applied. It returns undefined when the section is absent, and throws
+`UnsupportedFeature` when `include` or `require` is neither a string nor a list of strings.
+
+`mergeIncludes(composerJson, files)` merges the included files into a copy of the root. `files` maps
+project-relative paths to their text. Each include pattern is a `glob()` pattern (`*`, `?`, `[...]`,
+no `**`), resolved against the directory of the file that names it. Files merge in alphabetical
+order within a pattern. With `recurse`, the merge sections of included files are followed. A file
+merges once, so a cycle ends.
+
+Sections merged are `require`, `require-dev` (with `merge-dev`), `conflict`, `provide`, `replace`
+(with `merge-replace`), `suggest`, `repositories`, `autoload`, `autoload-dev` (with `merge-dev`) and
+`extra` (with `merge-extra`). On a clash the root wins. A differing `require` constraint is a
+warning. With `replace` set, the included file wins. A `require` pattern that matches no file throws
+`LockMismatch`, and so does an included file that is not a JSON object.
+
+```ts
+import { mergeIncludes, readMergePlugin } from '@drupflare/buildsmith/composer';
+
+const root = {
+	extra: { 'merge-plugin': { include: ['modules/*/composer.json'] } },
+	require: { 'drupal/core-recommended': '^11.0' }
+};
+const files = new Map([['modules/token/composer.json', '{"require": {"drupal/token": "^1.15"}}']]);
+
+console.log(readMergePlugin(root)?.include);
+const merged = mergeIncludes(root, files);
+console.log(merged.composerJson, merged.merged, merged.warnings);
+```
+
+[Provision](provision.md) runs this merge against the installed tree and installs what it adds.
+
+## Loose JSON
+
+`readJsonLoose(text, label)` parses a composer.json as written. When the text does not parse, it
+repairs the usual typos and parses again. The repairs are a byte-order mark, `//`, `#` and `/* */`
+comments, trailing commas before `}` or `]`, single-quoted strings and bare object keys. Each repair
+is one line that names its line number, and it returns `{ value, repairs }`. Nothing is evaluated.
+Input that still does not parse throws `UnsupportedFeature`, which names `label` and the line and
+column of the first character the grammar rejects.
+
+```ts
+import { readJsonLoose } from '@drupflare/buildsmith/composer';
+
+const loose = readJsonLoose(
+	"{ 'name': 'vendor/site', // the root\n 'require': {}, }",
+	'composer.json'
+);
+console.log(loose.value, loose.repairs);
+```
+
 ## Metadata
 
 `metadataUrl(name)` returns the registry metadata URL for a `vendor/name` package and raises
