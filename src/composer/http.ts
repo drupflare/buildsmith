@@ -188,7 +188,7 @@ export async function guardedFetch(
 		return null;
 	}
 	const fresh = freshnessOf(response, options, now);
-	const bytes = await readBody(metered(bodyOf(response, target), options), options.meter);
+	const bytes = await readBody(metered(bodyOf(response, target), options, target), options.meter);
 	if (fresh.store) {
 		const digest = await putBytes(blobs, bytes);
 		record(cache, key, fresh, {
@@ -242,7 +242,7 @@ export async function guardedIndex(
 		record(cache, key, freshnessOf(response, options, now), { size: 0 });
 		return null;
 	}
-	const body = metered(bodyOf(response, target), options);
+	const body = metered(bodyOf(response, target), options, target);
 	const etag = response.headers.get('etag') ?? undefined;
 	const lastModified = response.headers.get('last-modified') ?? undefined;
 	const fresh = freshnessOf(response, options, now);
@@ -297,7 +297,7 @@ export async function guardedContent(
 		return null;
 	}
 	let size = 0;
-	const counted = metered(bodyOf(response, target), options).pipeThrough(
+	const counted = metered(bodyOf(response, target), options, target).pipeThrough(
 		new TransformStream<Uint8Array, Uint8Array>({
 			transform(chunk, controller) {
 				size += chunk.byteLength;
@@ -392,7 +392,7 @@ export async function guardedStream(
 		await response.body?.cancel();
 		return null;
 	}
-	return metered(bodyOf(response, target), options);
+	return metered(bodyOf(response, target), options, target);
 }
 
 function keyOf(target: string, options: FetchOptions): string {
@@ -593,7 +593,8 @@ function bodyOf(response: Response, target: string): ReadableStream<Uint8Array> 
 
 function metered(
 	body: ReadableStream<Uint8Array>,
-	options: FetchOptions
+	options: FetchOptions,
+	target: string
 ): ReadableStream<Uint8Array> {
 	let seen = 0;
 	return body.pipeThrough(
@@ -603,7 +604,7 @@ function metered(
 				if (seen > options.maxBytes) {
 					throw new BuildsmithError(
 						'BudgetExhausted',
-						`response passes ${options.maxBytes} bytes`,
+						`${target} passes ${options.maxBytes} bytes`,
 						{
 							stage: 'fetch',
 							remedy: 'raise the size cap for this document or narrow the request'

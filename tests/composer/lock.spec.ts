@@ -136,6 +136,11 @@ describe('parseLock on the small hand-made fixture', () => {
 		expect(parsed.pluginApiVersion).toBeUndefined();
 	});
 
+	it('accepts the double hyphen that npm-asset names carry', () => {
+		const lock = parseLock(lockWith({ packages: [packageNamed('npm-asset/yaireo--tagify')] }));
+		expect(lockedPackages(lock).map((pkg) => pkg.name)).toEqual(['npm-asset/yaireo--tagify']);
+	});
+
 	it('parses more than 400 packages, with no cap', () => {
 		const many = Array.from({ length: 1200 }, (_, i) => packageNamed(`vendor/pkg-${i}`));
 		expect(parseLock(lockWith({ packages: many })).packages).toHaveLength(1200);

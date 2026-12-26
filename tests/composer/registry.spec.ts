@@ -439,12 +439,26 @@ describe('composer repositories', () => {
 	it('refuses a metadata document over the size cap with BudgetExhausted', async () => {
 		const { host } = fakeHost({
 			[ROOT]: json({ 'metadata-url': 'https://repo.example.org/p2/%package%.json' }),
-			[LIB]: () => new Response('x'.repeat(4 * 1024 * 1024 + 1))
+			[LIB]: () => new Response('x'.repeat(16 * 1024 * 1024 + 1))
 		});
 		const repo = composerRepository({ host, meter: meter(), url: 'https://repo.example.org' });
 		await expect(repo.versions('vendor/lib')).rejects.toMatchObject({
 			code: 'BudgetExhausted'
 		});
+	});
+
+	// vardot/varbase-patches is 6.1 MiB
+	it('takes a package document past 4 MiB by default', async () => {
+		const { host } = fakeHost({
+			[ROOT]: json({ 'metadata-url': 'https://repo.example.org/p2/%package%.json' }),
+			[LIB]: json({
+				packages: {
+					'vendor/lib': [{ version: '1.0.0', description: 'x'.repeat(6 * 1024 * 1024) }]
+				}
+			})
+		});
+		const repo = composerRepository({ host, meter: meter(), url: 'https://repo.example.org' });
+		expect(await repo.versions('vendor/lib')).toHaveLength(1);
 	});
 
 	it('maps abandoned, replace, provide, conflict and time from the record', async () => {

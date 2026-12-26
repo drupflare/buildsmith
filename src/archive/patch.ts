@@ -316,14 +316,16 @@ export function applyPatch(
 				report.push({ path: oldPath as string, hunks: done.placements });
 				continue;
 			}
-			if (from !== newPath) {
-				if (out.has(newPath)) throw new PatchError(`${newPath} already exists`);
+			// only a rename header moves a file; patch(1) writes back the file it patched
+			const target = fp.bare ? newPath : (from as string);
+			if (target !== from) {
+				if (out.has(target)) throw new PatchError(`${target} already exists`);
 				out.delete(from as string);
 				changed.add(from as string);
 			}
-			out.set(newPath, joinText(done.text));
-			changed.add(newPath);
-			report.push({ path: newPath, hunks: done.placements });
+			out.set(target, joinText(done.text));
+			changed.add(target);
+			report.push({ path: target, hunks: done.placements });
 		}
 	} catch (e) {
 		if (e instanceof PatchError) return { ok: false, reason: e.message, file, hunk: e.hunk };

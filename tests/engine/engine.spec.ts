@@ -18,6 +18,7 @@ import type {
 	TreeEntry
 } from '../../src/core/types';
 import { plan, run, type EngineHost } from '../../src/engine';
+import { addRecipes, layoutPath } from '../../src/engine/cms/drupal';
 import { createMemoryHost } from '../../src/hosts/memory';
 import { putBytes, readBytes } from '../../src/storage/cas';
 import { buildManifest } from '../../src/storage/manifest';
@@ -230,6 +231,23 @@ describe('engine: plan and run', () => {
 		const refused = await run(frozen, host);
 		expect(refused.outcome).toBe('failed');
 		expect(refused.error?.code).toBe('LockMismatch');
+	});
+
+	it('provides php-64bit on a 64-bit target, as composer does', async () => {
+		const host = hostWith();
+		const manifest = await putBytes(host.blobs, enc('{"require":{"php-64bit":"^8.3"}}'));
+		const built = await plan(
+			{
+				kind: 'package',
+				ecosystem: 'composer',
+				manifest: { path: 'composer.json', digest: manifest },
+				target
+			},
+			{ host, policy }
+		);
+		const receipt = await run(built, host);
+		expect(receipt.error).toBeUndefined();
+		expect(receipt.outcome).toBe('complete');
 	});
 
 	it('adds a package to a stale lock without moving or looking up the locked ones', async () => {
@@ -635,6 +653,28 @@ describe('engine: each CMS plans its own steps', () => {
 		} as Request;
 		await expect(plan(request, { host: hostWith(), policy })).rejects.toThrow(
 			/takes no source/
+		);
+	});
+});
+
+describe('engine: a profile lays out its recipes and starter theme', () => {
+	it('maps the profile copies to the paths the install reads', () => {
+		expect(layoutPath('profile/recipes/droopler/recipe.yml')).toBe(
+			'recipes/droopler/recipe.yml'
+		);
+		expect(layoutPath('profile/starter-theme/theme.info.yml')).toBe(
+			'themes/custom/theme.info.yml'
+		);
+		expect(layoutPath('profile/droopler.profile')).toBeUndefined();
+		expect(layoutPath('recipes/droopler/recipe.yml')).toBeUndefined();
+	});
+
+	it('lists a recipe under its recipes key, or adds the key', () => {
+		expect(addRecipes('name: droopler\n', ['page_content_type'])).toBe(
+			'recipes:\n  - page_content_type\nname: droopler\n'
+		);
+		expect(addRecipes('recipes:\n  - a\nname: x\n', ['b'])).toBe(
+			'recipes:\n  - b\n  - a\nname: x\n'
 		);
 	});
 });

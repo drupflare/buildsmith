@@ -7,7 +7,7 @@ import { anachronBootstrap } from '../../src/cms/drupal/bootstrap';
 import { contentHash } from '../../src/composer/content-hash';
 import { installPath } from '../../src/composer/installers';
 import { lockedPackages, parseLock, type LockedPackage } from '../../src/composer/lock';
-import { prepareProject, type PrepareOptions } from '../../src/composer/project';
+import { autoloadRuntimeOf, prepareProject, type PrepareOptions } from '../../src/composer/project';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
 import { isBuildsmithError } from '../../src/core/errors';
 import type { Policy } from '../../src/core/types';
@@ -572,3 +572,34 @@ describe.skipIf(!ORACLE_PRESENT || process.env.BUILDSMITH_FULL_ORACLE !== '1')(
 		});
 	}
 );
+
+describe('autoloadRuntimeOf', () => {
+	const template = [
+		"$runtime = new $_SERVER['APP_RUNTIME'](%runtime_options%);",
+		'$app = $runtime->getResolver(%runtime_class%);',
+		'require %project_dir%;',
+		''
+	].join('\n');
+
+	it('fills the project dir, the default runtime and the empty option list', () => {
+		expect(autoloadRuntimeOf(template, undefined)).toBe(
+			[
+				"$runtime = new $_SERVER['APP_RUNTIME']([  'project_dir' => dirname(__DIR__, 1),\n]);",
+				"$app = $runtime->getResolver('Symfony\\\\Runtime\\\\SymfonyRuntime');",
+				'require dirname(__DIR__, 1);',
+				''
+			].join('\n')
+		);
+	});
+
+	it('writes extra.runtime.class as a single-quoted PHP string', () => {
+		const text = autoloadRuntimeOf(template, { class: 'Drupal\\Core\\Runtime\\DrupalRuntime' });
+		expect(text).toContain("getResolver('Drupal\\\\Core\\\\Runtime\\\\DrupalRuntime');");
+	});
+
+	it('refuses an option it does not render, rather than guessing its PHP', () => {
+		expect(() => autoloadRuntimeOf(template, { project_dir: 'web' })).toThrow(
+			'extra.runtime.project_dir is not supported'
+		);
+	});
+});

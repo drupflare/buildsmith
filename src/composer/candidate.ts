@@ -57,7 +57,11 @@ export function candidateOf(
 		provide: stringMap(name, record.provide, 'provide'),
 		...(typeof time === 'string' ? { time } : {}),
 		...(typeof abandoned === 'string' || abandoned === true ? { abandoned } : {}),
-		raw: record
+		// the lock writes raw, so an overridden version or dist has to land in it too
+		raw:
+			over.version === undefined && over.dist === undefined
+				? record
+				: { ...record, version, ...(dist ? { dist } : {}) }
 	};
 }
 

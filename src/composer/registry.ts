@@ -36,7 +36,7 @@ export interface RegistryOptions {
 	allowRemote?: (url: URL) => boolean;
 	/** Stored bodies and validators by URL. Share one cache to reuse them; see `openDocumentCache`. */
 	cache?: DocumentCache;
-	/** Largest JSON document accepted, in bytes. Default 4 MiB. */
+	/** Largest JSON document accepted, in bytes. Default 16 MiB. */
 	maxDocumentBytes?: number;
 	/** Largest provider index accepted, in bytes. Default 32 MiB. */
 	maxIndexBytes?: number;
@@ -87,7 +87,7 @@ export interface RepositoryDeps extends RegistryOptions {
 
 const PACKAGE_NAME = /^[a-z0-9]([_.-]?[a-z0-9]+)*\/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$/;
 const SHA256 = /^[0-9a-f]{64}$/;
-const DOCUMENT_CAP = 4 * 1024 * 1024;
+const DOCUMENT_CAP = 16 * 1024 * 1024;
 const INDEX_CAP = 32 * 1024 * 1024;
 const PACKAGIST = 'https://repo.packagist.org';
 const DRUPAL = 'https://packages.drupal.org/8';

@@ -52,13 +52,15 @@ export interface LockSkip {
 }
 
 // Composer's package name rule; lock names are always lowercase.
-const PACKAGE_NAME = /^[a-z0-9]([_.-]?[a-z0-9]+)*\/[a-z0-9]([_.-]?[a-z0-9]+)*$/;
+// composer's own rule; npm-asset names carry a double hyphen (npm-asset/yaireo--tagify)
+const PACKAGE_NAME = /^[a-z0-9]([_.-]?[a-z0-9]+)*\/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$/;
 
 // Composer plugins whose behaviour is planned as declarative handlers instead of PHP at install time.
 const DECLARATIVE_PLUGINS = new Set([
 	'composer/installers',
 	'cweagans/composer-patches',
-	'drupal/core-composer-scaffold'
+	'drupal/core-composer-scaffold',
+	'symfony/runtime'
 ]);
 
 type Json = Record<string, unknown>;

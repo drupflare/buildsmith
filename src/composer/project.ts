@@ -124,6 +124,34 @@ const keysOf = (value: unknown): string[] => (isObject(value) ? Object.keys(valu
 const stringsOf = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 
+/**
+ * The `vendor/autoload_runtime.php` symfony/runtime's composer plugin writes from its template, for a
+ * project whose vendor directory sits in the project root. Only `extra.runtime.class` is read; any
+ * other option throws `UnsupportedFeature`, since rendering it as PHP is not done here.
+ */
+export function autoloadRuntimeOf(template: string, runtime: unknown): string {
+	const options = isObject(runtime) ? runtime : {};
+	const other = Object.keys(options).find((key) => key !== 'class');
+	if (other !== undefined) {
+		throw new BuildsmithError('UnsupportedFeature', `extra.runtime.${other} is not supported`, {
+			stage: 'layout',
+			remedy: 'remove the option, or install with PHP'
+		});
+	}
+	const cls =
+		typeof options.class === 'string' ? options.class : 'Symfony\\Runtime\\SymfonyRuntime';
+	const phpString = `'${cls.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+	const values: Record<string, string> = {
+		'%project_dir%': 'dirname(__DIR__, 1)',
+		'%runtime_class%': phpString,
+		'%runtime_options%': "[  'project_dir' => dirname(__DIR__, 1),\n]"
+	};
+	return template.replace(
+		/%(project_dir|runtime_class|runtime_options)%/g,
+		(key) => values[key]!
+	);
+}
+
 function composerJsonOf(input: string | Json): { value: Json; repairs: string[] } {
 	const { value, repairs } =
 		typeof input === 'string'
@@ -328,6 +356,27 @@ export async function prepareProject(options: PrepareOptions): Promise<PreparedP
 		const path = `vendor/${rel}`;
 		write(path, encoder.encode(text));
 		generated.push(path);
+	}
+	if (byName.has('symfony/runtime')) {
+		const template = await vfs.read(
+			'vendor/symfony/runtime/Internal/autoload_runtime.template'
+		);
+		if (!template) {
+			throw new BuildsmithError(
+				'UnsupportedFeature',
+				'symfony/runtime has no autoload template',
+				{
+					stage: 'layout',
+					remedy: 'use a symfony/runtime release that ships Internal/autoload_runtime.template'
+				}
+			);
+		}
+		const extra = isObject(effective.extra) ? effective.extra : {};
+		write(
+			'vendor/autoload_runtime.php',
+			encoder.encode(autoloadRuntimeOf(decoder.decode(template), extra.runtime))
+		);
+		generated.push('vendor/autoload_runtime.php');
 	}
 
 	const root = {

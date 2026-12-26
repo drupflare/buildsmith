@@ -127,7 +127,11 @@ describe('guarded HTTP', () => {
 			'https://repo.example.org/big.json',
 			options({ maxBytes: 1024 })
 		);
-		await expect(attempt).rejects.toSatisfy((e) => isBuildsmithError(e, 'BudgetExhausted'));
+		await expect(attempt).rejects.toSatisfy(
+			(e) =>
+				isBuildsmithError(e, 'BudgetExhausted') &&
+				e.message === 'https://repo.example.org/big.json passes 1024 bytes'
+		);
 	});
 
 	it('answers a conditional request from the store on a 304', async () => {

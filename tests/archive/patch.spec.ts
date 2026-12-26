@@ -166,6 +166,16 @@ describe('applyPatch', () => {
 		expect(got.files.has('old.txt')).toBe(false);
 	});
 
+	it('patches the old name in place when a non-rename diff names another target, as patch(1) does', () => {
+		const retargeted = '--- a/lib/r.inc\n+++ b/lib/r.inc.copy\n@@ -1,2 +1,2 @@\n a\n-b\n+B\n';
+		const got = applyPatch(new Map([['lib/r.inc', 'a\nb\n']]), retargeted, 1);
+		expect(got.ok).toBe(true);
+		if (!got.ok) return;
+		expect(got.files.get('lib/r.inc')).toBe('a\nB\n');
+		expect(got.files.has('lib/r.inc.copy')).toBe(false);
+		expect(got.changed).toEqual(['lib/r.inc']);
+	});
+
 	it('moves a file on a pure rename and keeps its content', () => {
 		const renamed =
 			'diff --git a/o.txt b/n.txt\nsimilarity index 100%\nrename from o.txt\nrename to n.txt\n';

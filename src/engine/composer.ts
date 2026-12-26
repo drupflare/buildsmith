@@ -175,6 +175,10 @@ function platformOf(target: Target): Record<string, string> {
 	};
 	if (target.runtime.name === 'php' && target.runtime.version !== '*') {
 		platform.php = target.runtime.version;
+		// composer reports php-64bit on every 64-bit build
+		if (target.arch === 'x64' || target.arch === 'arm64') {
+			platform['php-64bit'] = target.runtime.version;
+		}
 	}
 	for (const [name, version] of Object.entries(target.runtime.extensions ?? {})) {
 		platform[name.startsWith('ext-') ? name : `ext-${name}`] = version;

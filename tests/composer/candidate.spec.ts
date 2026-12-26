@@ -34,3 +34,15 @@ describe('orderCandidates', () => {
 		expect(found).toEqual(['1.0.0', 'weird']);
 	});
 });
+
+describe('candidateOf with an override', () => {
+	it('records the overridden version and dist in raw, which is what a lock writes', () => {
+		const dist = { type: 'path', url: 'web' };
+		const found = candidateOf(
+			'acme/site',
+			{ name: 'acme/site' },
+			{ version: 'dev-main', dist }
+		);
+		expect(found.raw).toMatchObject({ name: 'acme/site', version: 'dev-main', dist });
+	});
+});
