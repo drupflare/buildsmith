@@ -1,0 +1,155 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>@drupflare/buildsmith</title><link rel="icon" href="assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="assets/favicon.png"/><link rel="apple-touch-icon" href="assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><link rel="stylesheet" href="assets/custom.css"/><script defer src="assets/main.js"></script><script defer src="assets/custom.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start" open><summary>Start</summary><ul><li><a href="index.html" aria-current="page">Overview</a></li><li><a href="documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate"><summary>Integrate</summary><ul><li><a href="documents/adapters_README.html">All Adapters</a></li><li><a href="documents/adapters_memory-host.html">Memory Host</a></li><li><a href="documents/adapters_hosts.html">Persistent Hosts</a></li><li><a href="documents/adapters_git-http.html">Git over HTTP</a></li><li><a href="documents/adapters_composer.html">Composer</a></li><li><a href="documents/adapters_archives.html">Archives</a></li><li><a href="documents/adapters_database.html">Database Dumps</a></li><li><a href="documents/adapters_git-edits.html">Git Edits</a></li><li><a href="documents/adapters_git-providers.html">Git Providers</a></li><li><a href="documents/adapters_repositories.html">Repositories</a></li><li><a href="documents/adapters_solver.html">Solver</a></li><li><a href="documents/adapters_make-and-patches.html">Make and Patches</a></li><li><a href="documents/adapters_composer-project.html">Composer Projects</a></li><li><a href="documents/adapters_php.html">PHP Runner</a></li><li><a href="documents/adapters_drupal.html">Drupal</a></li><li><a href="documents/adapters_wordpress.html">WordPress</a></li><li><a href="documents/adapters_joomla.html">Joomla</a></li><li><a href="documents/adapters_npm.html">npm</a></li><li><a href="documents/adapters_projects.html">Drupal Projects</a></li><li><a href="documents/adapters_detect.html">Detection and Site Archives</a></li><li><a href="documents/adapters_worktree.html">Working Copies</a></li><li><a href="documents/adapters_reuse.html">Reuse</a></li><li><a href="documents/adapters_compression.html">Compression</a></li><li><a href="documents/adapters_libraries.html">Libraries</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="documents/configuration.html">Configuration</a></li><li><a href="documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+
+<div class="tsd-panel tsd-typography"><div style="display: flex; align-items: center; flex-direction: column;" align="center">
+    <img align="center" style="align-self: center; max-width: 256px" src="media/buildsmith.webp" width="30%" alt="" />
+    <h1 style="text-align: center;">Buildsmith</h1>
+    <p style="text-align: center;">Dependency resolution and Artifact management for Cloudflare Workers</p>
+    <div align="center">
+        <img src="https://img.shields.io/github/v/release/drupflare/buildsmith">
+        <img src="https://img.shields.io/github/downloads/drupflare/buildsmith/total">
+        <img src="https://img.shields.io/github/license/drupflare/buildsmith">
+        <img src="https://img.shields.io/github/stars/drupflare/buildsmith?style=flat">
+        <img src="https://img.shields.io/github/commit-activity/t/drupflare/buildsmith?color=violet">
+    </div>
+</div>
+<hr>
+<p>Buildsmith turns a git remote or a <code>composer.lock</code> into a tree of files with a digest. It runs
+wherever <code>fetch</code> runs: a Worker, Node, Bun, or a test. It spawns no process and needs no <code>git</code>,
+<code>composer</code> or <code>drush</code> binary.</p>
+<ul>
+<li><strong>Fetches only what you ask for.</strong> One commit over smart HTTP, filtered to the paths you name.
+Blobs stream straight into storage.</li>
+<li><strong>Installs from the lock.</strong> Each package archive is fetched once, verified against its digest, and
+extracted to the path Composer would choose. Patches apply as part of the install.</li>
+<li><strong>Generates the Composer files.</strong> <code>autoload.php</code>, <code>installed.json</code>, <code>installed.php</code> and the
+platform check match Composer's output.</li>
+<li><strong>Runs under a budget.</strong> Memory, transfer, requests and expanded size are numbers you set. A job
+that passes one stops with a typed error.</li>
+<li><strong>Stays inside the tree.</strong> Links, paths and archives that would write outside it are refused.</li>
+</ul>
+<h2 id="install" class="tsd-anchor-link">Install<a href="#install" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="sh"><span class="hl-0">bun</span><span class="hl-1"> </span><span class="hl-2">add</span><span class="hl-1"> </span><span class="hl-2">@drupflare/buildsmith</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Each part has its own import path: <code>@drupflare/buildsmith/core</code>, <code>/git</code>, <code>/composer</code>, <code>/archive</code>,
+<code>/storage</code> and <code>/hosts/memory</code>.</p>
+<h2 id="quick-start" class="tsd-anchor-link">Quick Start<a href="#quick-start" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Fetch the files under <code>src/core</code> from a repository:</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">fetchTree</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/git&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">());</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">tree</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">fetchTree</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">remote:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://github.com/drupflare/buildsmith.git&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">ref:</span><span class="hl-1"> </span><span class="hl-2">&#39;master&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">host</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">meter</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">paths:</span><span class="hl-1"> [</span><span class="hl-2">&#39;src/core&#39;</span><span class="hl-1">]</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><br/><span class="hl-1">	</span><span class="hl-4">tree</span><span class="hl-1">.</span><span class="hl-4">commit</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">tree</span><span class="hl-1">.</span><span class="hl-4">manifest</span><span class="hl-1">.</span><span class="hl-4">entries</span><span class="hl-1">.</span><span class="hl-0">map</span><span class="hl-1">((</span><span class="hl-4">entry</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">entry</span><span class="hl-1">.</span><span class="hl-4">path</span><span class="hl-1">)</span><br/><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p><a href="documents/getting-started.html">Getting Started</a> continues with a Composer install.</p>
+<h2 id="parts" class="tsd-anchor-link">Parts<a href="#parts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Import</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="documents/adapters_git-http.html">Git over HTTP</a></td>
+<td><code>@drupflare/buildsmith/git</code></td>
+<td>Reads one commit and its tree from a remote</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_composer.html">Composer</a></td>
+<td><code>@drupflare/buildsmith/composer</code></td>
+<td>Installs a lock and generates the <code>vendor/</code> files</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_archives.html">Archives</a></td>
+<td><code>@drupflare/buildsmith/archive</code></td>
+<td>Reads zip and gzip, applies unified diffs</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_memory-host.html">Memory Host</a></td>
+<td><code>@drupflare/buildsmith/hosts/memory</code></td>
+<td>Holds blobs and trees in memory</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_git-edits.html">Git Edits</a></td>
+<td><code>@drupflare/buildsmith/git</code></td>
+<td>Commits file changes to a branch and pushes them</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_git-providers.html">Git Providers</a></td>
+<td><code>@drupflare/buildsmith/git</code></td>
+<td>Writes commits through GitHub, GitLab, Artifacts or any https remote</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_repositories.html">Repositories</a></td>
+<td><code>@drupflare/buildsmith/composer</code></td>
+<td>Reads Composer, Packagist, path and VCS package sources</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_solver.html">Solver</a></td>
+<td><code>@drupflare/buildsmith/composer</code></td>
+<td>Picks package versions, relaxes blocking requirements, writes the lock</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_make-and-patches.html">Make and Patches</a></td>
+<td><code>@drupflare/buildsmith/make</code>, <code>/patches</code></td>
+<td>Repairs and reads Drush Make files and patch declarations</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_php.html">PHP Runner</a></td>
+<td><code>@drupflare/buildsmith/php</code></td>
+<td>Runs the install scripts of every CMS in resumable slices</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_drupal.html">Drupal</a></td>
+<td><code>@drupflare/buildsmith/cms/drupal</code></td>
+<td>Installs, updates and bundles a Drupal site</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_wordpress.html">WordPress</a></td>
+<td><code>@drupflare/buildsmith/cms/wordpress</code></td>
+<td>Installs WordPress with its plugins and theme</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_joomla.html">Joomla</a></td>
+<td><code>@drupflare/buildsmith/cms/joomla</code></td>
+<td>Installs Joomla and its extensions</td>
+</tr>
+<tr>
+<td><a href="documents/adapters_npm.html">npm</a></td>
+<td><code>@drupflare/buildsmith/npm</code></td>
+<td>Installs a package-lock or bun.lock, and resolves a package.json</td>
+</tr>
+<tr>
+<td><a href="documents/configuration.html">Configuration</a></td>
+<td><code>@drupflare/buildsmith/core</code></td>
+<td>Budgets, policy and host</td>
+</tr>
+<tr>
+<td><a href="documents/plan-and-receipt.html">Plan and Receipt</a></td>
+<td><code>@drupflare/buildsmith/core</code></td>
+<td>Sealed plans and job receipts</td>
+</tr>
+</tbody>
+</table>
+<h2 id="documentation" class="tsd-anchor-link">Documentation<a href="#documentation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Guides and the API reference live at <a href="https://buildsmith.drupflare.com/docs/">buildsmith.drupflare.com/docs</a>.
+<a href="documents/security.html">Security</a> lists every check and the error each one raises.</p>
+<h2 id="development" class="tsd-anchor-link">Development<a href="#development" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="sh"><span class="hl-0">bun</span><span class="hl-1"> </span><span class="hl-2">install</span><br/><span class="hl-0">bun</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">typecheck</span><br/><span class="hl-0">bun</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">test</span><br/><span class="hl-0">bun</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">docs:site</span><span class="hl-1"> &amp;&amp; </span><span class="hl-0">bun</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">docs:build</span><span class="hl-1"> &amp;&amp; </span><span class="hl-0">bun</span><span class="hl-1"> </span><span class="hl-2">run</span><span class="hl-1"> </span><span class="hl-2">docs:check</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="license" class="tsd-anchor-link">License<a href="#license" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>AGPL-3.0-only. See <a href="https://github.com/drupflare/buildsmith/blob/master/LICENSE">LICENSE</a>.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="next" class="docs-pager-next" href="documents/getting-started.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Getting Started</span><span class="docs-pager-desc">Fetch a tree from a git remote and install a composer.lock.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#install">Install</a></li><li class="docs-toc-h2"><a href="#quick-start">Quick Start</a></li><li class="docs-toc-h2"><a href="#parts">Parts</a></li><li class="docs-toc-h2"><a href="#documentation">Documentation</a></li><li class="docs-toc-h2"><a href="#development">Development</a></li><li class="docs-toc-h2"><a href="#license">License</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Security | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate"><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li><li><a href="../documents/adapters_memory-host.html">Memory Host</a></li><li><a href="../documents/adapters_hosts.html">Persistent Hosts</a></li><li><a href="../documents/adapters_git-http.html">Git over HTTP</a></li><li><a href="../documents/adapters_composer.html">Composer</a></li><li><a href="../documents/adapters_archives.html">Archives</a></li><li><a href="../documents/adapters_database.html">Database Dumps</a></li><li><a href="../documents/adapters_git-edits.html">Git Edits</a></li><li><a href="../documents/adapters_git-providers.html">Git Providers</a></li><li><a href="../documents/adapters_repositories.html">Repositories</a></li><li><a href="../documents/adapters_solver.html">Solver</a></li><li><a href="../documents/adapters_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer-project.html">Composer Projects</a></li><li><a href="../documents/adapters_php.html">PHP Runner</a></li><li><a href="../documents/adapters_drupal.html">Drupal</a></li><li><a href="../documents/adapters_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_joomla.html">Joomla</a></li><li><a href="../documents/adapters_npm.html">npm</a></li><li><a href="../documents/adapters_projects.html">Drupal Projects</a></li><li><a href="../documents/adapters_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_worktree.html">Working Copies</a></li><li><a href="../documents/adapters_reuse.html">Reuse</a></li><li><a href="../documents/adapters_compression.html">Compression</a></li><li><a href="../documents/adapters_libraries.html">Libraries</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust" open><summary>Trust</summary><ul><li><a href="../documents/security.html" aria-current="page">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Trust</p>
+<div class="tsd-panel tsd-typography"><h1 id="security" class="tsd-anchor-link">Security<a href="#security" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>Buildsmith reads remote content and writes it into a tree. Every check below refuses by throwing a
+<code>BuildsmithError</code> with a stable code, listed at the end of the page. The checks fall into four
+groups: what may leave the tree, where a download may come from, what an archive or patch may
+contain, and how much a job may spend.</p>
+<h2 id="links-and-paths" class="tsd-anchor-link">Links and Paths<a href="#links-and-paths" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A symlink may not point outside its tree. <code>linkEscapes(path, target)</code> refuses a target that is
+empty, absolute, or holds a backslash, a NUL byte or a drive letter. It also refuses a target that
+climbs above the root when resolved from the link's own directory.</p>
+<p><code>assertLinksStayInside</code> follows links through other links, because a second link can leave the tree
+even when the first one does not. It refuses a loop and any chain longer than 40 links, and it
+throws <code>PolicyDenied</code>.</p>
+<p><code>buildManifest</code> runs this check on every manifest it builds, so a tree cannot be stored or committed
+without it. The memory tree store and <code>Vfs.commit</code> both build through <code>buildManifest</code>.</p>
+<p><code>buildManifest</code> also refuses, with <code>PolicyDenied</code>:</p>
+<ul>
+<li>a path that is absolute, holds a backslash or NUL, or has an empty, <code>.</code> or <code>..</code> segment</li>
+<li>two entries with the same path</li>
+<li>two paths that differ only by case, unless <code>caseCollisions: 'allow'</code> is passed</li>
+<li>a path that is both a file and a directory</li>
+</ul>
+<p>The git reader applies one more rule to tree entries. It refuses a name that is empty, <code>.</code>, <code>..</code>,
+contains a slash, backslash or NUL, or is <code>.git</code> in any case.</p>
+<h2 id="remote-hosts" class="tsd-anchor-link">Remote Hosts<a href="#remote-hosts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Every git and archive download passes a host policy, <code>allowRemote</code>. The default,
+<code>publicHttpsRemote</code>, accepts a URL when all of these hold:</p>
+<ul>
+<li>the scheme is <code>https:</code> and the URL has no user name or password</li>
+<li>the host is not <code>localhost</code> and does not end in <code>.localhost</code>, <code>.local</code>, <code>.internal</code>, <code>.lan</code> or
+<code>.home.arpa</code></li>
+<li>the host is not an IPv6 literal or a name made only of digits and dots</li>
+<li>an IPv4 literal is not loopback, private, link-local, carrier-grade NAT, multicast or reserved</li>
+</ul>
+<p>The policy reads the URL. It does not resolve the name, and a public name can point at a private
+address. A service that fetches on behalf of its users should also set egress rules at the network
+layer, or pass an <code>allowRemote</code> that lists the hosts it accepts.</p>
+<p>Redirects are followed by hand, up to three. Each hop must be <code>https:</code> and must pass <code>allowRemote</code>
+again. A fourth redirect raises <code>NetworkFailure</code>. A refused host raises <code>PolicyDenied</code>.</p>
+<p>Credentials come from <code>host.credentials.lease</code>, requested per host and purpose. A remote that
+answers 401 or 403 raises <code>AuthRequired</code>.</p>
+<h2 id="archives" class="tsd-anchor-link">Archives<a href="#archives" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<h3 id="zip" class="tsd-anchor-link">Zip<a href="#zip" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The zip reader checks the central directory before it yields an entry, then checks each entry as it
+reads it. A refusal throws <code>ArchiveRefused</code>, a <code>PolicyDenied</code> error whose <code>detail.rule</code> names the
+rule.</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Refuses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>not-a-zip</code></td>
+<td>Truncated or split archives, and malformed central-directory or zip64 records</td>
+</tr>
+<tr>
+<td><code>encrypted</code></td>
+<td>Encrypted entries</td>
+</tr>
+<tr>
+<td><code>unsupported-compression</code></td>
+<td>Any method other than stored and deflate</td>
+</tr>
+<tr>
+<td><code>symlink</code></td>
+<td>Symlinks, unless the caller keeps links; a kept link must stay in the archive</td>
+</tr>
+<tr>
+<td><code>device-entry</code></td>
+<td>Device, pipe and socket entries</td>
+</tr>
+<tr>
+<td><code>backslash</code>, <code>absolute-path</code>, <code>drive-letter</code>, <code>path-traversal</code></td>
+<td>Names with a backslash, a leading slash, a drive letter or a <code>..</code> segment</td>
+</tr>
+<tr>
+<td><code>invalid-name</code></td>
+<td>Names that are not UTF-8, or have an empty or <code>.</code> segment</td>
+</tr>
+<tr>
+<td><code>duplicate-name</code>, <code>case-collision</code>, <code>overlap</code></td>
+<td>Equal names, names that differ only by case, and entries that share bytes</td>
+</tr>
+<tr>
+<td><code>size-mismatch</code>, <code>crc-mismatch</code></td>
+<td>Sizes or checksums that disagree with the data</td>
+</tr>
+<tr>
+<td><code>archive-too-large</code>, <code>too-many-entries</code>, <code>entry-too-large</code>, <code>expanded-too-large</code></td>
+<td>A limit from the budget</td>
+</tr>
+<tr>
+<td><code>ratio</code></td>
+<td>Expansion past 100 times the compressed size, overall and for any file over 64 KiB</td>
+</tr>
+</tbody>
+</table>
+<p>The limits come from the budget. The archive may not exceed <code>maxTransferBytes</code>, the entry count may
+not exceed <code>maxFiles</code>, one entry may not expand past <code>maxMemoryBytes</code>, and the total may not exceed
+<code>maxExpandedBytes</code>.</p>
+<h3 id="tar-and-gzip" class="tsd-anchor-link">Tar and Gzip<a href="#tar-and-gzip" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Tar archives are read through <code>@drupflare/untarl</code>. A limit from that reader raises
+<code>BudgetExhausted</code>. A malformed archive, a refused path or a disallowed entry type raises
+<code>PolicyDenied</code>. A tar symlink is kept when it stays inside the tree, and the tree's link check
+refuses it otherwise.</p>
+<p><code>sniffCompression</code> reads the first bytes and reports <code>gzip</code>, <code>zip</code>, <code>tar</code> or <code>none</code>. <code>gunzip</code> stops
+at the job's expanded-size cap, so a decompression bomb halts near that size instead of filling
+memory.</p>
+<h2 id="packages" class="tsd-anchor-link">Packages<a href="#packages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Each package installs to the path <code>installPath</code> computes from its Composer installer type. A path
+that is absolute, contains <code>..</code>, lands inside <code>.git</code> or is the project root raises <code>PolicyDenied</code>.
+So does an archive that holds a <code>.git</code> entry at any depth. A dist type with no installer raises
+<code>UnsupportedFeature</code>.</p>
+<h2 id="patches" class="tsd-anchor-link">Patches<a href="#patches" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>resolveComposerPatches</code> collects patches and <code>installLock</code> applies them.</p>
+<ul>
+<li>A patch downloads over https only, through the same host policy as a package.</li>
+<li>A <code>sha256</code> on the patch must match the download. A mismatch raises <code>IntegrityMismatch</code>, even under
+<code>onFailure: 'tolerate'</code>.</li>
+<li>A patch is capped at 1 MiB, must be valid UTF-8, and must be a unified diff. Binary patches and
+quoted paths are refused.</li>
+<li>A hunk may match with up to two lines of fuzz.</li>
+<li>Every path in a patch stays inside the package. A patch cannot create a file that exists or move
+one that does not.</li>
+<li><code>lock: 'frozen'</code> requires a <code>sha256</code> on every patch and raises <code>LockMismatch</code> without one.</li>
+<li>The caps are 32 patches per package and 500 per build unless the policy sets others. Past a cap
+the check raises <code>BudgetExhausted</code>.</li>
+</ul>
+<p>A patch that does not apply raises <code>Conflict</code> under <code>onFailure: 'exit'</code> and is recorded as failed
+under <code>'tolerate'</code>.</p>
+<h2 id="generated-php" class="tsd-anchor-link">Generated PHP<a href="#generated-php" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The platform check writes PHP that names each required extension. <code>generatePlatformCheck</code>
+lowercases the name and accepts letters, digits, <code>.</code>, <code>_</code> and <code>-</code>. Any other character raises
+<code>UnsupportedFeature</code> before the name reaches a PHP string. The autoload generator applies the same
+rule to the autoloader suffix, and escapes every package-supplied string it writes.</p>
+<h2 id="error-codes" class="tsd-anchor-link">Error Codes<a href="#error-codes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Every error is a <code>BuildsmithError</code> with one of ten stable codes. Branch on the code. <code>remedy</code> says
+what to change, and <code>retrySafe</code> says whether the same call can succeed later.</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Retry safe</th>
+<th>Raised for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UnsupportedFeature</code></td>
+<td>No</td>
+<td>A protocol, object format, pack version or zlib option the reader cannot handle; a Composer 1 lock; an installer type with no installer; an unusual extension name</td>
+</tr>
+<tr>
+<td><code>Unsatisfiable</code></td>
+<td>No</td>
+<td>A ref the remote lacks; an object missing from a pack; a blob missing from the store</td>
+</tr>
+<tr>
+<td><code>LockMismatch</code></td>
+<td>No</td>
+<td>A malformed <code>composer.lock</code>; a <code>composer.json</code> that is not an object; a frozen patch with no <code>sha256</code></td>
+</tr>
+<tr>
+<td><code>BudgetExhausted</code></td>
+<td>Yes</td>
+<td>A counter, memory reservation, byte cap, response size, archive limit, patch cap or deadline past its limit</td>
+</tr>
+<tr>
+<td><code>ExecutionRequired</code></td>
+<td>Yes</td>
+<td>A step that needs code execution the host cannot provide</td>
+</tr>
+<tr>
+<td><code>IntegrityMismatch</code></td>
+<td>No</td>
+<td>A digest that does not match; a failed git object or pack checksum; a zlib stream that does not decode</td>
+</tr>
+<tr>
+<td><code>AuthRequired</code></td>
+<td>Yes</td>
+<td>A remote that answers 401 or 403</td>
+</tr>
+<tr>
+<td><code>Conflict</code></td>
+<td>No</td>
+<td>A patch that does not apply under <code>exit</code>; a generation another publisher moved</td>
+</tr>
+<tr>
+<td><code>PolicyDenied</code></td>
+<td>No</td>
+<td>A refused host; a non-https or credentialed URL; an unsafe path, link or tree entry; an archive refusal</td>
+</tr>
+<tr>
+<td><code>NetworkFailure</code></td>
+<td>Yes</td>
+<td>A failed request; a status other than 401 or 403; more than three redirects; a malformed pkt-line</td>
+</tr>
+</tbody>
+</table>
+<p><code>publishGeneration</code> sets <code>retrySafe</code> on the <code>Conflict</code> it throws, since re-reading the generation
+and publishing again resolves it.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/plan-and-receipt.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Plan and Receipt</span><span class="docs-pager-desc">The plan and receipt types, canonical JSON, and the error codes.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#links-and-paths">Links and Paths</a></li><li class="docs-toc-h2"><a href="#remote-hosts">Remote Hosts</a></li><li class="docs-toc-h2"><a href="#archives">Archives</a></li><li class="docs-toc-h3"><a href="#zip">Zip</a></li><li class="docs-toc-h3"><a href="#tar-and-gzip">Tar and Gzip</a></li><li class="docs-toc-h2"><a href="#packages">Packages</a></li><li class="docs-toc-h2"><a href="#patches">Patches</a></li><li class="docs-toc-h2"><a href="#generated-php">Generated PHP</a></li><li class="docs-toc-h2"><a href="#error-codes">Error Codes</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

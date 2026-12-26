@@ -1,0 +1,122 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>WordPress | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li><li><a href="../documents/adapters_memory-host.html">Memory Host</a></li><li><a href="../documents/adapters_hosts.html">Persistent Hosts</a></li><li><a href="../documents/adapters_git-http.html">Git over HTTP</a></li><li><a href="../documents/adapters_composer.html">Composer</a></li><li><a href="../documents/adapters_archives.html">Archives</a></li><li><a href="../documents/adapters_database.html">Database Dumps</a></li><li><a href="../documents/adapters_git-edits.html">Git Edits</a></li><li><a href="../documents/adapters_git-providers.html">Git Providers</a></li><li><a href="../documents/adapters_repositories.html">Repositories</a></li><li><a href="../documents/adapters_solver.html">Solver</a></li><li><a href="../documents/adapters_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer-project.html">Composer Projects</a></li><li><a href="../documents/adapters_php.html">PHP Runner</a></li><li><a href="../documents/adapters_drupal.html">Drupal</a></li><li><a href="../documents/adapters_wordpress.html" aria-current="page">WordPress</a></li><li><a href="../documents/adapters_joomla.html">Joomla</a></li><li><a href="../documents/adapters_npm.html">npm</a></li><li><a href="../documents/adapters_projects.html">Drupal Projects</a></li><li><a href="../documents/adapters_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_worktree.html">Working Copies</a></li><li><a href="../documents/adapters_reuse.html">Reuse</a></li><li><a href="../documents/adapters_compression.html">Compression</a></li><li><a href="../documents/adapters_libraries.html">Libraries</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="wordpress" class="tsd-anchor-link">WordPress<a href="#wordpress" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>The WordPress adapter builds a site tree from a pinned core release, a pinned SQLite database drop-in,
+and any number of plugins and themes. It writes <code>wp-config.php</code> with fresh salts and installs the site
+through the runner, then activates the packages through WordPress's own plugin API. The result is a
+tree the runner can serve, with the database in <code>wp-content/database</code>.</p>
+<p>Import the adapter from <code>@drupflare/buildsmith/cms/wordpress</code>.</p>
+<h2 id="prepare-the-tree" class="tsd-anchor-link">Prepare the tree<a href="#prepare-the-tree" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>prepareWordPress</code> fetches the core archive and the database drop-in, resolves each package, and returns
+the tree entries. It does not run PHP.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> {</span><br/><span class="hl-1">	</span><span class="hl-4">prepareWordPress</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">SQLITE_DROPIN</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">WORDPRESS_CORE</span><br/><span class="hl-1">} </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/cms/wordpress&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1">: </span><span class="hl-7">Parameters</span><span class="hl-1">&lt;</span><span class="hl-5">typeof</span><span class="hl-1"> </span><span class="hl-4">prepareWordPress</span><span class="hl-1">&gt;[</span><span class="hl-9">0</span><span class="hl-1">][</span><span class="hl-2">&#39;host&#39;</span><span class="hl-1">];</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">prepared</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">prepareWordPress</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">origin:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://site.example.test&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">core:</span><span class="hl-1"> </span><span class="hl-6">WORDPRESS_CORE</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">sqlite:</span><span class="hl-1"> </span><span class="hl-6">SQLITE_DROPIN</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">packages:</span><span class="hl-1"> [</span><br/><span class="hl-1">		{ </span><span class="hl-4">from:</span><span class="hl-1"> </span><span class="hl-2">&#39;wporg&#39;</span><span class="hl-1">, </span><span class="hl-4">type:</span><span class="hl-1"> </span><span class="hl-2">&#39;plugin&#39;</span><span class="hl-1">, </span><span class="hl-4">slug:</span><span class="hl-1"> </span><span class="hl-2">&#39;hello-dolly&#39;</span><span class="hl-1">, </span><span class="hl-4">version:</span><span class="hl-1"> </span><span class="hl-2">&#39;1.7.2&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">		{</span><br/><span class="hl-1">			</span><span class="hl-4">from:</span><span class="hl-1"> </span><span class="hl-2">&#39;url&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-4">type:</span><span class="hl-1"> </span><span class="hl-2">&#39;theme&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-4">slug:</span><span class="hl-1"> </span><span class="hl-2">&#39;example-theme&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-4">url:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://themes.example.test/example.zip&#39;</span><br/><span class="hl-1">		}</span><br/><span class="hl-1">	],</span><br/><span class="hl-1">	</span><span class="hl-4">php:</span><span class="hl-1"> </span><span class="hl-2">&#39;8.5&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">host</span><br/><span class="hl-1">});</span>
+</code><button type="button">Copy</button></pre>
+
+<p><code>WORDPRESS_CORE</code> pins WordPress 7.1.4 by commit and archive digest. <code>SQLITE_DROPIN</code> pins the
+SQLite Database Integration plugin, which is copied unchanged to <code>wp-content/db.php</code>.</p>
+<h3 id="package-sources" class="tsd-anchor-link">Package sources<a href="#package-sources" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Each package names one source.</p>
+<table>
+<thead>
+<tr>
+<th><code>from</code></th>
+<th>Fields</th>
+<th>Verification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wporg</code></td>
+<td><code>slug</code>, <code>type</code>, optional <code>version</code>, optional <code>digest</code></td>
+<td>Latest version when <code>version</code> is omitted. The archive comes from <a href="http://WordPress.org">WordPress.org</a> and is checked against <code>digest</code> when given.</td>
+</tr>
+<tr>
+<td><code>url</code></td>
+<td><code>url</code>, optional <code>digest</code></td>
+<td>The archive is checked against <code>digest</code> when given.</td>
+</tr>
+<tr>
+<td><code>local</code></td>
+<td><code>files</code></td>
+<td>The files come from the caller. No fetch runs.</td>
+</tr>
+<tr>
+<td><code>git</code></td>
+<td><code>remote</code>, <code>ref</code></td>
+<td>Fetched through the repository adapter. Symbolic links and submodules are refused.</td>
+</tr>
+</tbody>
+</table>
+<p>A package's <code>Requires Plugins</code> header adds the named plugins to the set, resolved from the catalog
+passed in <code>catalog</code>. A plugin that no source supplies raises <code>Unsatisfiable</code>. A <code>Requires PHP</code> or
+<code>Requires at least</code> header the target does not meet produces an entry in <code>warnings</code>. The install
+continues.</p>
+<p>Activation order follows the dependency order: a plugin's dependencies come before the plugin.</p>
+<h3 id="layout" class="tsd-anchor-link">Layout<a href="#layout" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code></td>
+<td>WordPress core</td>
+</tr>
+<tr>
+<td><code>wp-content/plugins/&lt;slug&gt;/</code></td>
+<td>Plugins</td>
+</tr>
+<tr>
+<td><code>wp-content/themes/&lt;slug&gt;/</code></td>
+<td>Themes</td>
+</tr>
+<tr>
+<td><code>wp-content/db.php</code></td>
+<td>The SQLite drop-in</td>
+</tr>
+<tr>
+<td><code>wp-config.php</code></td>
+<td>Database settings, eight salts, and site constants</td>
+</tr>
+</tbody>
+</table>
+<p>Each salt is 32 random bytes in hex, generated for each call to <code>prepareWordPress</code>.</p>
+<h2 id="install-and-activate" class="tsd-anchor-link">Install and activate<a href="#install-and-activate" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>installWordPress</code> runs two jobs on the prepared tree. The first runs <code>wp_install</code> and writes the
+administrator's user ID to the report. The second activates the packages in order and, when <code>theme</code>
+is given, switches to it. The second job starts from the database the first job wrote.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">installWordPress</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">prepareWordPress</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/cms/wordpress&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">prepared</span><span class="hl-1">: </span><span class="hl-7">Awaited</span><span class="hl-1">&lt;</span><span class="hl-7">ReturnType</span><span class="hl-1">&lt;</span><span class="hl-5">typeof</span><span class="hl-1"> </span><span class="hl-4">prepareWordPress</span><span class="hl-1">&gt;&gt;;</span><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">runner</span><span class="hl-1">: </span><span class="hl-7">Parameters</span><span class="hl-1">&lt;</span><span class="hl-5">typeof</span><span class="hl-1"> </span><span class="hl-4">installWordPress</span><span class="hl-1">&gt;[</span><span class="hl-9">0</span><span class="hl-1">][</span><span class="hl-2">&#39;runner&#39;</span><span class="hl-1">];</span><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">blobs</span><span class="hl-1">: </span><span class="hl-7">Parameters</span><span class="hl-1">&lt;</span><span class="hl-5">typeof</span><span class="hl-1"> </span><span class="hl-4">installWordPress</span><span class="hl-1">&gt;[</span><span class="hl-9">0</span><span class="hl-1">][</span><span class="hl-2">&#39;host&#39;</span><span class="hl-1">][</span><span class="hl-2">&#39;blobs&#39;</span><span class="hl-1">];</span><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">trees</span><span class="hl-1">: </span><span class="hl-7">Parameters</span><span class="hl-1">&lt;</span><span class="hl-5">typeof</span><span class="hl-1"> </span><span class="hl-4">installWordPress</span><span class="hl-1">&gt;[</span><span class="hl-9">0</span><span class="hl-1">][</span><span class="hl-2">&#39;host&#39;</span><span class="hl-1">][</span><span class="hl-2">&#39;trees&#39;</span><span class="hl-1">];</span><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">tree</span><span class="hl-1">: </span><span class="hl-7">Parameters</span><span class="hl-1">&lt;</span><span class="hl-5">typeof</span><span class="hl-1"> </span><span class="hl-4">installWordPress</span><span class="hl-1">&gt;[</span><span class="hl-9">0</span><span class="hl-1">][</span><span class="hl-2">&#39;tree&#39;</span><span class="hl-1">];</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">outcome</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">installWordPress</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">tree</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">activate:</span><span class="hl-1"> </span><span class="hl-4">prepared</span><span class="hl-1">.</span><span class="hl-4">activate</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">theme:</span><span class="hl-1"> </span><span class="hl-2">&#39;example-theme&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">site:</span><span class="hl-1"> { </span><span class="hl-4">name:</span><span class="hl-1"> </span><span class="hl-2">&#39;Example&#39;</span><span class="hl-1">, </span><span class="hl-4">origin:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://site.example.test&#39;</span><span class="hl-1">, </span><span class="hl-4">adminName:</span><span class="hl-1"> </span><span class="hl-2">&#39;owner&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">	</span><span class="hl-4">runner</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">host:</span><span class="hl-1"> { </span><span class="hl-4">blobs</span><span class="hl-1">, </span><span class="hl-4">trees</span><span class="hl-1"> },</span><br/><span class="hl-1">	</span><span class="hl-4">meter:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;economy&#39;</span><span class="hl-1">))</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">outcome</span><span class="hl-1">.</span><span class="hl-4">report</span><span class="hl-1">.</span><span class="hl-4">userId</span><span class="hl-1">, </span><span class="hl-4">outcome</span><span class="hl-1">.</span><span class="hl-4">report</span><span class="hl-1">.</span><span class="hl-4">activated</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>The administrator password is generated inside the install job and passed as a secret. It is not
+written to the report.</p>
+<p>The report has <code>userId</code>, <code>activated</code>, <code>phpVersion</code>, and <code>blogInstalled</code>. <code>outcome.tree</code> is the
+digest of the tree after activation, ready for the next step.</p>
+<p>A job that exits non-zero raises <code>ExecutionRequired</code> with the last lines of its stderr. A job that
+finishes without writing its report raises <code>IntegrityMismatch</code>.</p>
+<h3 id="activation" class="tsd-anchor-link">Activation<a href="#activation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The activation job loads each plugin's main file and calls <code>activate_plugin</code> with activation hooks
+enabled. Plugins that register an activation hook at the top of their main file run it during
+activation.</p>
+<p>Some plugins check whether the request is a multiple-plugin activation and skip their setup redirect
+when it is. The job sets the <code>activate-multi</code> request flag before activation, so a plugin that
+redirects to a setup screen does not exit the job.</p>
+<h2 id="what-the-adapter-does-not-do" class="tsd-anchor-link">What the adapter does not do<a href="#what-the-adapter-does-not-do" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The adapter does not pack the tree or serve it. Packing and the runtime adapters are separate
+modules. It does not configure a web server, cron, or outbound mail.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_drupal.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Drupal</span><span class="docs-pager-desc">Install, update and bundle a Drupal site.</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_joomla.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Joomla</span><span class="docs-pager-desc">Fetch a Joomla release, install a site on MySQL and install its extensions.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#prepare-the-tree">Prepare the tree</a></li><li class="docs-toc-h3"><a href="#package-sources">Package sources</a></li><li class="docs-toc-h3"><a href="#layout">Layout</a></li><li class="docs-toc-h2"><a href="#install-and-activate">Install and activate</a></li><li class="docs-toc-h3"><a href="#activation">Activation</a></li><li class="docs-toc-h2"><a href="#what-the-adapter-does-not-do">What the adapter does not do</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

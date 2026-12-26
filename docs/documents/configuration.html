@@ -1,0 +1,215 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Configuration | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate"><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li><li><a href="../documents/adapters_memory-host.html">Memory Host</a></li><li><a href="../documents/adapters_hosts.html">Persistent Hosts</a></li><li><a href="../documents/adapters_git-http.html">Git over HTTP</a></li><li><a href="../documents/adapters_composer.html">Composer</a></li><li><a href="../documents/adapters_archives.html">Archives</a></li><li><a href="../documents/adapters_database.html">Database Dumps</a></li><li><a href="../documents/adapters_git-edits.html">Git Edits</a></li><li><a href="../documents/adapters_git-providers.html">Git Providers</a></li><li><a href="../documents/adapters_repositories.html">Repositories</a></li><li><a href="../documents/adapters_solver.html">Solver</a></li><li><a href="../documents/adapters_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer-project.html">Composer Projects</a></li><li><a href="../documents/adapters_php.html">PHP Runner</a></li><li><a href="../documents/adapters_drupal.html">Drupal</a></li><li><a href="../documents/adapters_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_joomla.html">Joomla</a></li><li><a href="../documents/adapters_npm.html">npm</a></li><li><a href="../documents/adapters_projects.html">Drupal Projects</a></li><li><a href="../documents/adapters_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_worktree.html">Working Copies</a></li><li><a href="../documents/adapters_reuse.html">Reuse</a></li><li><a href="../documents/adapters_compression.html">Compression</a></li><li><a href="../documents/adapters_libraries.html">Libraries</a></li></ul></details><details class="docs-group" data-group="Configure" open><summary>Configure</summary><ul><li><a href="../documents/configuration.html" aria-current="page">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Configure</p>
+<div class="tsd-panel tsd-typography"><h1 id="configuration" class="tsd-anchor-link">Configuration<a href="#configuration" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>Every job takes a policy and a host. The <strong>policy</strong> sets the limits and rules for the job. The
+<strong>host</strong> supplies <code>fetch</code>, storage and credentials. The <strong>target</strong> names the platform a plan is
+built for.</p>
+<h2 id="budget" class="tsd-anchor-link">Budget<a href="#budget" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A <code>Budget</code> sets the hard limits for one job. A <code>BudgetMeter</code> counts spending against it and throws
+<code>BudgetExhausted</code> at the first stage that would pass a limit.</p>
+<p><code>defaultBudget(objective)</code> returns the defaults for one objective: <code>latency</code> (the default),
+<code>capacity</code> or <code>economy</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it limits</th>
+<th>latency</th>
+<th>capacity</th>
+<th>economy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>maxMemoryBytes</code></td>
+<td>Memory a stage may hold at once</td>
+<td>512 MiB</td>
+<td>256 MiB</td>
+<td>384 MiB</td>
+</tr>
+<tr>
+<td><code>maxTransferBytes</code></td>
+<td>Bytes read from remotes</td>
+<td>2048 MiB</td>
+<td>2048 MiB</td>
+<td>1024 MiB</td>
+</tr>
+<tr>
+<td><code>maxExpandedBytes</code></td>
+<td>Bytes written out of archives and packs</td>
+<td>4096 MiB</td>
+<td>4096 MiB</td>
+<td>4096 MiB</td>
+</tr>
+<tr>
+<td><code>maxRequests</code></td>
+<td>HTTP requests to remotes</td>
+<td>5000</td>
+<td>5000</td>
+<td>2500</td>
+</tr>
+<tr>
+<td><code>maxFiles</code></td>
+<td>Files extracted or read from packs</td>
+<td>100000</td>
+<td>100000</td>
+<td>100000</td>
+</tr>
+<tr>
+<td><code>maxDecisions</code></td>
+<td>Versions the solver chooses</td>
+<td>20000</td>
+<td>20000</td>
+<td>20000</td>
+</tr>
+<tr>
+<td><code>maxConcurrentFetches</code></td>
+<td>Tasks the scheduler runs at once</td>
+<td>12</td>
+<td>2</td>
+<td>4</td>
+</tr>
+<tr>
+<td><code>deadlineMs</code></td>
+<td>Wall-clock time from the start of the job</td>
+<td>none</td>
+<td>none</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>Memory is reserved before it is used. A stage reserves the buffer it is about to hold, and a
+reservation past <code>maxMemoryBytes</code> fails before the allocation happens.</p>
+<p><code>deadlineMs</code> is checked each time the scheduler starts a task. A job past its deadline starts no
+new task and fails with <code>BudgetExhausted</code>. A task already running finishes.</p>
+<p><code>maxDecisions</code> counts the versions the solver chooses, and the solver enforces it. A solve that
+passes it fails with <code>BudgetExhausted</code>.</p>
+<p>For a git fetch, <code>maxTransferBytes</code> counts every response byte as it is read from the remote.
+<code>fetchTree</code> takes two more limits that are not budget fields: <code>maxObjectBytes</code> and <code>baseCacheBytes</code>.
+<a href="adapters_git-http.html">Git over HTTP</a> describes both.</p>
+<p>Copy the defaults and override the field you want to change:</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">defaultBudget</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">Budget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">budget</span><span class="hl-1">: </span><span class="hl-7">Budget</span><span class="hl-1"> = { ...</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;capacity&#39;</span><span class="hl-1">), </span><span class="hl-4">maxMemoryBytes:</span><span class="hl-1"> </span><span class="hl-9">8</span><span class="hl-1"> * </span><span class="hl-9">1024</span><span class="hl-1"> * </span><span class="hl-9">1024</span><span class="hl-1"> };</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="policy" class="tsd-anchor-link">Policy<a href="#policy" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A <code>Policy</code> holds the rules a job runs under. It is sealed into the plan's digest, so changing a
+field changes the digest.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Values</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>budget</code></td>
+<td>A <code>Budget</code></td>
+<td>The limits for the job</td>
+</tr>
+<tr>
+<td><code>objective</code></td>
+<td><code>latency</code>, <code>capacity</code> or <code>economy</code></td>
+<td>Selects the default budget through <code>defaultBudget</code></td>
+</tr>
+<tr>
+<td><code>lock</code></td>
+<td><code>frozen</code>, <code>prefer</code> or <code>refresh</code></td>
+<td><code>frozen</code> installs exactly what the lock says and requires a <code>sha256</code> on every patch</td>
+</tr>
+<tr>
+<td><code>patches.mode</code></td>
+<td><code>apply</code> (default) or <code>skip</code></td>
+<td><code>skip</code> leaves every patch unapplied</td>
+</tr>
+<tr>
+<td><code>patches.onFailure</code></td>
+<td><code>exit</code> (default) or <code>tolerate</code></td>
+<td><code>exit</code> stops with <code>Conflict</code>. <code>tolerate</code> records the failure and continues</td>
+</tr>
+<tr>
+<td><code>patches.skipPackages</code></td>
+<td>Package names</td>
+<td>Leaves these packages unpatched</td>
+</tr>
+<tr>
+<td><code>patches.maxPerPackage</code></td>
+<td>Default 32</td>
+<td>Patches allowed for one package</td>
+</tr>
+<tr>
+<td><code>patches.maxTotal</code></td>
+<td>Default 500</td>
+<td>Patches allowed in one build</td>
+</tr>
+<tr>
+<td><code>compression</code></td>
+<td><code>{ mode: 'auto' | 'none' | 'required' }</code></td>
+<td>Recorded with the plan</td>
+</tr>
+<tr>
+<td><code>trustScope</code></td>
+<td>A label</td>
+<td>Recorded with the plan</td>
+</tr>
+</tbody>
+</table>
+<p>Leave <code>patches</code> out to apply every patch and stop at the first one that fails.</p>
+<h2 id="target" class="tsd-anchor-link">Target<a href="#target" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A <code>Target</code> names the platform a plan is built for: <code>os</code>, <code>arch</code>, an optional <code>abi</code>, a <code>runtime</code>
+with a name and version, an optional <code>cms</code> (<code>drupal</code>, <code>wordpress</code> or <code>joomla</code>, with a version), and
+optional <code>features</code>. A plan carries its target so the same request on a different platform gives a
+different digest.</p>
+<h2 id="host" class="tsd-anchor-link">Host<a href="#host" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A <code>Host</code> is the set of functions and stores a job uses. <code>createMemoryHost</code> builds one that keeps
+everything in memory.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default from <code>createMemoryHost</code></th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fetch</code></td>
+<td>The global <code>fetch</code>, bound for Workers</td>
+<td>Git and archive downloads</td>
+</tr>
+<tr>
+<td><code>blobs</code></td>
+<td>An in-memory blob store</td>
+<td>Every file the job stores</td>
+</tr>
+<tr>
+<td><code>trees</code></td>
+<td>An in-memory tree store</td>
+<td>Tree manifests</td>
+</tr>
+<tr>
+<td><code>credentials</code></td>
+<td>Returns no credential</td>
+<td>Remotes that need authentication</td>
+</tr>
+</tbody>
+</table>
+<p>Credentials are requested per host and purpose when a request needs one. A remote that answers
+401 or 403 raises <code>AuthRequired</code>.</p>
+<h2 id="related-pages" class="tsd-anchor-link">Related Pages<a href="#related-pages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><a href="security.html">Security</a> lists the checks that run against each limit and remote.
+<a href="plan-and-receipt.html">Plan and Receipt</a> shows how a policy becomes part of a plan's digest.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_libraries.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Libraries</span><span class="docs-pager-desc">Find and fetch the frontend files a site refers to and no package ships.</span></a><a rel="next" class="docs-pager-next" href="../documents/plan-and-receipt.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Plan and Receipt</span><span class="docs-pager-desc">The plan and receipt types, canonical JSON, and the error codes.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#budget">Budget</a></li><li class="docs-toc-h2"><a href="#policy">Policy</a></li><li class="docs-toc-h2"><a href="#target">Target</a></li><li class="docs-toc-h2"><a href="#host">Host</a></li><li class="docs-toc-h2"><a href="#related-pages">Related Pages</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

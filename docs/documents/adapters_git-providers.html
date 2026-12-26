@@ -1,0 +1,192 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Git Providers | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li><li><a href="../documents/adapters_memory-host.html">Memory Host</a></li><li><a href="../documents/adapters_hosts.html">Persistent Hosts</a></li><li><a href="../documents/adapters_git-http.html">Git over HTTP</a></li><li><a href="../documents/adapters_composer.html">Composer</a></li><li><a href="../documents/adapters_archives.html">Archives</a></li><li><a href="../documents/adapters_database.html">Database Dumps</a></li><li><a href="../documents/adapters_git-edits.html">Git Edits</a></li><li><a href="../documents/adapters_git-providers.html" aria-current="page">Git Providers</a></li><li><a href="../documents/adapters_repositories.html">Repositories</a></li><li><a href="../documents/adapters_solver.html">Solver</a></li><li><a href="../documents/adapters_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer-project.html">Composer Projects</a></li><li><a href="../documents/adapters_php.html">PHP Runner</a></li><li><a href="../documents/adapters_drupal.html">Drupal</a></li><li><a href="../documents/adapters_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_joomla.html">Joomla</a></li><li><a href="../documents/adapters_npm.html">npm</a></li><li><a href="../documents/adapters_projects.html">Drupal Projects</a></li><li><a href="../documents/adapters_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_worktree.html">Working Copies</a></li><li><a href="../documents/adapters_reuse.html">Reuse</a></li><li><a href="../documents/adapters_compression.html">Compression</a></li><li><a href="../documents/adapters_libraries.html">Libraries</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="git-providers" class="tsd-anchor-link">Git Providers<a href="#git-providers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>A commit provider creates a commit on one branch of a forge through that forge's own API. The
+provider checks the expected head as part of its write, so a commit made against a stale branch
+fails instead of overwriting it. Four providers ship: GitHub, GitLab, Cloudflare Artifacts and a
+generic provider for any other https remote. <code>providerFor</code> picks one from the remote URL.</p>
+<p>Each provider implements <code>CommitProvider</code>. <a href="adapters_git-edits.html">Git Edits</a> covers the change sets and
+the push path that <code>commitChanges</code> uses directly.</p>
+<h2 id="the-interface" class="tsd-anchor-link">The Interface<a href="#the-interface" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="ts"><span class="hl-5">interface</span><span class="hl-1"> </span><span class="hl-7">CommitProvider</span><span class="hl-1"> {</span><br/><span class="hl-1">	</span><span class="hl-5">readonly</span><span class="hl-1"> </span><span class="hl-4">kind</span><span class="hl-1">: </span><span class="hl-2">&#39;github&#39;</span><span class="hl-1"> | </span><span class="hl-2">&#39;gitlab&#39;</span><span class="hl-1"> | </span><span class="hl-2">&#39;artifacts&#39;</span><span class="hl-1"> | </span><span class="hl-2">&#39;generic&#39;</span><span class="hl-1">;</span><br/><span class="hl-1">	</span><span class="hl-0">commit</span><span class="hl-1">(</span><span class="hl-4">request</span><span class="hl-1">: </span><span class="hl-7">CommitRequest</span><span class="hl-1">, </span><span class="hl-4">ctx</span><span class="hl-1">: </span><span class="hl-7">ProviderContext</span><span class="hl-1">): </span><span class="hl-7">Promise</span><span class="hl-1">&lt;</span><span class="hl-7">CommitResult</span><span class="hl-1">&gt;;</span><br/><span class="hl-1">	</span><span class="hl-0">head</span><span class="hl-1">(</span><span class="hl-4">branch</span><span class="hl-1">: </span><span class="hl-7">string</span><span class="hl-1">, </span><span class="hl-4">ctx</span><span class="hl-1">: </span><span class="hl-7">ProviderContext</span><span class="hl-1">): </span><span class="hl-7">Promise</span><span class="hl-1">&lt;</span><span class="hl-7">string</span><span class="hl-1">&gt;;</span><br/><span class="hl-1">	</span><span class="hl-4">limits</span><span class="hl-1">?: </span><span class="hl-7">ProviderLimits</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+<p><code>commit</code> creates the commit or commits for a request and returns a <code>CommitResult</code>. <code>head</code> returns
+the commit a branch points at. <code>limits</code> holds the per-request ceilings when the provider knows
+them.</p>
+<p><code>ProviderContext</code> carries what a provider needs for one call:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>host</code></td>
+<td>The <code>fetch</code>, <code>credentials</code> and optional <code>clock</code> of the host</td>
+</tr>
+<tr>
+<td><code>meter</code></td>
+<td>The job's <code>BudgetMeter</code>. Each request spends one request from it</td>
+</tr>
+<tr>
+<td><code>signal</code></td>
+<td>Optional <code>AbortSignal</code> that cancels the call</td>
+</tr>
+<tr>
+<td><code>allowRemote</code></td>
+<td>Called with each URL before a request. Returning <code>false</code> refuses it</td>
+</tr>
+</tbody>
+</table>
+<p><code>publicHttpsRemote</code> is the default host policy. It accepts an https URL with no credentials. It
+refuses <code>localhost</code>, <code>.local</code>, <code>.internal</code>, <code>.lan</code> and <code>home.arpa</code> names, private IPv4 addresses,
+IPv6 literals and any name made only of digits and dots.</p>
+<h2 id="choosing-a-provider" class="tsd-anchor-link">Choosing a Provider<a href="#choosing-a-provider" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>providerFor(remoteUrl, options?)</code> returns a provider for the remote.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">providerFor</span><span class="hl-1">, </span><span class="hl-4">publicHttpsRemote</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">ProviderContext</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/git&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">lockText</span><span class="hl-1">: </span><span class="hl-7">string</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">provider</span><span class="hl-1"> = </span><span class="hl-0">providerFor</span><span class="hl-1">(</span><span class="hl-2">&#39;https://github.com/acme/site.git&#39;</span><span class="hl-1">);</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">ctx</span><span class="hl-1">: </span><span class="hl-7">ProviderContext</span><span class="hl-1"> = {</span><br/><span class="hl-1">	</span><span class="hl-4">host:</span><span class="hl-1"> </span><span class="hl-0">createMemoryHost</span><span class="hl-1">(),</span><br/><span class="hl-1">	</span><span class="hl-4">meter:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;economy&#39;</span><span class="hl-1">)),</span><br/><span class="hl-1">	</span><span class="hl-4">allowRemote:</span><span class="hl-1"> </span><span class="hl-4">publicHttpsRemote</span><br/><span class="hl-1">};</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">expectedHead</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-4">provider</span><span class="hl-1">.</span><span class="hl-0">head</span><span class="hl-1">(</span><span class="hl-2">&#39;main&#39;</span><span class="hl-1">, </span><span class="hl-4">ctx</span><span class="hl-1">);</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">result</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-4">provider</span><span class="hl-1">.</span><span class="hl-0">commit</span><span class="hl-1">(</span><br/><span class="hl-1">	{</span><br/><span class="hl-1">		</span><span class="hl-4">branch:</span><span class="hl-1"> </span><span class="hl-2">&#39;main&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">		</span><span class="hl-4">expectedHead</span><span class="hl-1">,</span><br/><span class="hl-1">		</span><span class="hl-4">message:</span><span class="hl-1"> </span><span class="hl-2">&#39;chore: update the lock&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">		</span><span class="hl-4">author:</span><span class="hl-1"> { </span><span class="hl-4">name:</span><span class="hl-1"> </span><span class="hl-2">&#39;Build Bot&#39;</span><span class="hl-1">, </span><span class="hl-4">email:</span><span class="hl-1"> </span><span class="hl-2">&#39;build@example.com&#39;</span><span class="hl-1">, </span><span class="hl-4">date:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">Date</span><span class="hl-1">() },</span><br/><span class="hl-1">		</span><span class="hl-4">changes:</span><span class="hl-1"> [</span><br/><span class="hl-1">			{ </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;write&#39;</span><span class="hl-1">, </span><span class="hl-4">path:</span><span class="hl-1"> </span><span class="hl-2">&#39;composer.lock&#39;</span><span class="hl-1">, </span><span class="hl-4">content:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">TextEncoder</span><span class="hl-1">().</span><span class="hl-0">encode</span><span class="hl-1">(</span><span class="hl-4">lockText</span><span class="hl-1">) }</span><br/><span class="hl-1">		]</span><br/><span class="hl-1">	},</span><br/><span class="hl-1">	</span><span class="hl-4">ctx</span><br/><span class="hl-1">);</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">commit</span><span class="hl-1">, </span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">commits</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>The rules, in order:</p>
+<ol>
+<li>An explicit <code>provider</code> in the options wins.</li>
+<li><code>github.com</code> selects GitHub.</li>
+<li><code>gitlab.com</code>, and any origin listed in <code>gitlabOrigins</code>, select GitLab.</li>
+<li>A host listed in <code>artifactsHosts</code> selects Artifacts.</li>
+<li>Any other https remote is generic. It needs a <code>commitChanges</code> function, or <code>providerFor</code> throws
+<code>TypeError</code>.</li>
+</ol>
+<p><code>providerFor</code> throws <code>TypeError</code> for a URL it cannot parse, and for a path the chosen forge rejects.
+The per-commit ceilings for GitHub and GitLab come in through <code>limits: { maxChanges, maxBytes }</code>.</p>
+<h2 id="github" class="tsd-anchor-link">GitHub<a href="#github" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>createGitHubProvider({ repo, maxChanges?, maxBytes? })</code> takes a repository as <code>owner/name</code>. Commits
+go through the GraphQL <code>createCommitOnBranch</code> mutation, which checks the expected head atomically.</p>
+<p>A commit with a rename, a mode change, a file over the byte ceiling or an explicit author goes
+through the REST git-data path instead. That path writes the blobs, builds a tree on <code>base_tree</code>,
+creates the commit and updates the ref without force. A rename keeps the source entry's blob and
+mode. A chmod reuses the blob with the new mode. Both read the base tree from a recursive listing,
+so file content is never read through the contents API. A truncated listing is refused.</p>
+<h2 id="gitlab" class="tsd-anchor-link">GitLab<a href="#gitlab" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>createGitLabProvider({ repo, origin?, maxChanges?, maxBytes? })</code> writes through the Commits API of
+the project. <code>origin</code> defaults to <code>https://gitlab.com</code>. Each request sends <code>start_sha</code> set to the
+expected head with <code>force: false</code>, so GitLab refuses a commit that would not sit on that head. A
+write becomes <code>create</code> or <code>update</code> after a HEAD check on the file. A rename becomes <code>move</code>, and a chmod
+becomes a <code>chmod</code> action. The
+reply does not include the root tree ID, so <code>tree</code> is undefined in the result.</p>
+<h2 id="cloudflare-artifacts" class="tsd-anchor-link">Cloudflare Artifacts<a href="#cloudflare-artifacts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>createArtifactsProvider({ repo, binding?, accountId?, namespace? })</code> writes to an Artifacts
+repository. Commits need a <code>binding</code> or REST settings, and they need an author, because Git objects
+carry one. A commit reads the head's trees through the namespace binding, rebuilds each directory a
+change touches, and pushes the objects with a receive-pack request that checks the old ref.</p>
+<p>The provider's <code>limits</code> hold the Artifacts limits from the platform documentation:</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>maxBytes</code> per push</td>
+<td>64 MiB</td>
+</tr>
+<tr>
+<td><code>maxObjects</code> per push</td>
+<td>50,000</td>
+</tr>
+<tr>
+<td><code>maxFileBytes</code> per file</td>
+<td>32 MiB</td>
+</tr>
+</tbody>
+</table>
+<p><code>probeLimits(ctx)</code> reads the repository's reply and takes <code>maxObjectsPerPush</code> from it when the reply
+carries one. Without that field the documented figures stay in effect. <code>limits.source</code> is
+<code>response</code> after a probe that found a value, and <code>documented</code> otherwise.</p>
+<h2 id="generic" class="tsd-anchor-link">Generic<a href="#generic" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>createGenericProvider({ remote, commitChanges })</code> works with any https remote. <code>head</code> reads the
+branch from the receive-pack ref advertisement. <code>commit</code> checks the paths and the host policy, then
+passes the request to <code>commitChanges(remote, request, ctx)</code>. That function decides how the write
+reaches the remote. The provider does not push by itself.</p>
+<p>The remote must be https with no user name or password, query or fragment. Otherwise the provider
+throws <code>TypeError</code>.</p>
+<h2 id="forge-api" class="tsd-anchor-link">Forge API<a href="#forge-api" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>createForge({ kind, repo, host?, clone? })</code> makes the calls a site needs beside Git itself: the
+default branch, the open pull or merge requests, commit statuses and webhook registration. It does
+not commit. <code>kind</code> is <code>github</code>, <code>gitlab</code>, <code>bitbucket</code> or <code>gitea</code>. <code>host</code> is the API origin, with
+<code>/api/v3</code> for GitHub Enterprise. GitHub, GitLab and Bitbucket default to their public hosts, and
+Gitea needs one. <code>forgeFor(remoteUrl, options)</code> picks the forge from a remote URL and returns
+<code>undefined</code> for a host with no API. <code>cloneUrl(forge)</code> returns the Git origin.</p>
+<p>Each call leases a credential for the forge host and repository. Bitbucket takes a Basic lease whose
+value is <code>email:token</code>. Gitea takes its <code>token</code> scheme. The other forges take a bearer token.</p>
+<p><code>pullRequests</code> returns the first page only, up to 50 requests. <code>reportStatus</code> clips the description
+and target URL at 255 characters. <code>createHook</code> registers push and pull request events. It refuses an
+empty secret and any URL that is not https.</p>
+<p><code>verifyWebhook(kind, headers, body, secret, options?)</code> checks one delivery. A missing secret or a
+missing authentication header refuses it. HMAC signatures are checked with WebCrypto's verify. The
+GitLab shared token is compared without stopping at the first differing byte. Standard Webhooks
+deliveries from GitLab are refused when their timestamp is more than 300 seconds from <code>options.now</code>
+(the clock, which defaults to <code>Date.now()</code>). A valid signature does not identify a delivery, so a
+replayed body still verifies. A caller that processes each delivery once keeps the delivery ID the
+forge sends and refuses a repeat.</p>
+<p><code>readWebhookEvents(kind, headers, payload)</code> returns the push and pull request events in a delivery.
+A Bitbucket push can name several branches, so it can return several events.</p>
+<h2 id="splitting-requests" class="tsd-anchor-link">Splitting Requests<a href="#splitting-requests" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>GitHub and GitLab split a request that is larger than <code>maxChanges</code> changes or <code>maxBytes</code> bytes into
+ordered commits, oldest first. <code>CommitResult.commits</code> lists the commits created. Artifacts does not
+split. It refuses a request over its ceilings before it sends anything.</p>
+<h2 id="errors" class="tsd-anchor-link">Errors<a href="#errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Raised</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Conflict</code></td>
+<td>The branch no longer points at <code>expectedHead</code>. Retry safe after <code>head()</code> and a rebase</td>
+</tr>
+<tr>
+<td><code>AuthRequired</code></td>
+<td>The forge answers 401, or 403 without a rate-limit header</td>
+</tr>
+<tr>
+<td><code>NetworkFailure</code></td>
+<td>The forge answers 429, or 403 with <code>Retry-After</code> or an exhausted <code>x-ratelimit-remaining</code>. <code>detail.retryAfterMs</code> is set when the reply gives a wait</td>
+</tr>
+<tr>
+<td><code>NetworkFailure</code></td>
+<td>A write fails in transit or the forge answers 5xx, or a reply has the wrong shape. A failed write sets <code>detail.outcome</code> to <code>unknown</code>. Call <code>head()</code> before retrying</td>
+</tr>
+<tr>
+<td><code>Unsatisfiable</code></td>
+<td>The forge answers 404 (repository or branch not found) or 422 (request rejected), or an Artifacts request is over a file, byte or object ceiling</td>
+</tr>
+<tr>
+<td><code>PolicyDenied</code></td>
+<td>The host policy refuses the URL, or a path leaves the repository</td>
+</tr>
+<tr>
+<td><code>TypeError</code></td>
+<td>A repository path, ceiling or remote URL is invalid</td>
+</tr>
+</tbody>
+</table>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_git-edits.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Git Edits</span><span class="docs-pager-desc">Apply file changes to a branch, commit them and push the commit.</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_repositories.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Repositories</span><span class="docs-pager-desc">Composer, Packagist, path, inline and Git package sources, and the repositories skipped.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#the-interface">The Interface</a></li><li class="docs-toc-h2"><a href="#choosing-a-provider">Choosing a Provider</a></li><li class="docs-toc-h2"><a href="#github">GitHub</a></li><li class="docs-toc-h2"><a href="#gitlab">GitLab</a></li><li class="docs-toc-h2"><a href="#cloudflare-artifacts">Cloudflare Artifacts</a></li><li class="docs-toc-h2"><a href="#generic">Generic</a></li><li class="docs-toc-h2"><a href="#forge-api">Forge API</a></li><li class="docs-toc-h2"><a href="#splitting-requests">Splitting Requests</a></li><li class="docs-toc-h2"><a href="#errors">Errors</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
