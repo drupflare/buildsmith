@@ -220,6 +220,22 @@ describe('installLock: archives', () => {
 		]);
 	});
 
+	it('keeps a symlink in a zip that stays inside the package', async () => {
+		const fake = fakeHost();
+		const url = 'https://packages.test/acme-link.zip';
+		fake.served.set(
+			url,
+			zipOf({
+				'acme-link-1.0/bin/tool.sh': { text: '#!/bin/sh' },
+				'acme-link-1.0/bin/tool': { text: 'tool.sh', mode: 0o120777 }
+			})
+		);
+		const lock = lockOf([{ name: 'acme/link', dist: { type: 'zip', url } }]);
+		const result = await installLock(optionsFor(lock, fake));
+		const link = result.manifest.entries.find((e) => e.path === 'vendor/acme/link/bin/tool');
+		expect(link).toMatchObject({ mode: '120000', target: 'tool.sh' });
+	});
+
 	it('installs a tar.gz with the same layout', async () => {
 		const fake = fakeHost();
 		const url = 'https://packages.test/acme-tar.tgz';
@@ -317,7 +333,7 @@ describe('installLock: integrity and provenance', () => {
 		const pinnedUrl = `https://api.github.com/repos/acme/pinned/zipball/${commit}`;
 		const plainUrl = 'https://packages.test/plain.zip';
 		fake.served.set(publisherUrl, zip);
-		fake.served.set(pinnedUrl, zip);
+		fake.served.set(`https://codeload.github.com/acme/pinned/legacy.zip/${commit}`, zip);
 		fake.served.set(plainUrl, zip);
 		const lock = lockOf([
 			{
@@ -334,6 +350,36 @@ describe('installLock: integrity and provenance', () => {
 			'acme/pinned': 'pinned-commit',
 			'acme/plain': 'trust-on-first-use'
 		});
+	});
+
+	it('asks codeload for a GitHub zipball, and the API only with a credential for it', async () => {
+		const commit = 'd'.repeat(40);
+		const api = `https://api.github.com/repos/acme/p/zipball/${commit}`;
+		const codeload = `https://codeload.github.com/acme/p/legacy.zip/${commit}`;
+		const lock = lockOf([
+			{ name: 'acme/p', dist: { type: 'zip', url: api, reference: commit } }
+		]);
+		const zip = zipOf({ 'p-1/a.txt': { text: 'a' } });
+
+		const anonymous = fakeHost();
+		anonymous.served.set(codeload, zip);
+		await installLock(optionsFor(lock, anonymous));
+		expect(anonymous.hits).toEqual([codeload]);
+
+		const leased = fakeHost();
+		leased.served.set(api, zip);
+		await installLock({
+			...optionsFor(lock, leased),
+			host: {
+				fetch: leased.fetch,
+				blobs: createMemoryBlobStore(),
+				credentials: {
+					lease: async ({ host }) =>
+						host === 'api.github.com' ? { scheme: 'bearer' as const, value: 't' } : null
+				}
+			}
+		});
+		expect(leased.hits).toEqual([api]);
 	});
 
 	it('refuses a redirect to a host the policy refuses', async () => {

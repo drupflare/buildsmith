@@ -1,3 +1,4 @@
+export * from './advisories';
 export * from './autoload';
 export * from './candidate';
 export * from './constraint';
@@ -14,6 +15,8 @@ export * from './metadata';
 export * from './patches';
 export * from './php-scan';
 export * from './platform-check';
+export * from './prepared';
+export * from './project';
 export * from './registry';
 export * from './repository';
 export * from './scaffold';

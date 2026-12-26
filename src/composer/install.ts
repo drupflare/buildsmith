@@ -11,7 +11,7 @@ import { applyPatch, parseUnifiedDiff, stripPath } from '../archive/patch';
 import { readZipTree } from '../archive/zip';
 import { BudgetMeter } from '../core/budget';
 import { BuildsmithError, isBuildsmithError } from '../core/errors';
-import { createEventSink } from '../core/events';
+import { createEventSink, nextTurn } from '../core/events';
 import type { Digest } from '../core/hash';
 import { Scheduler } from '../core/scheduler';
 import type { BuildEvent, Host, Policy, Provenance, TreeEntry, TreeManifest } from '../core/types';
@@ -19,7 +19,8 @@ import { publicHttpsRemote } from '../git/transport/http';
 import { readBytes } from '../storage/cas';
 import { assertSafePath, buildManifest } from '../storage/manifest';
 import { Vfs } from '../storage/vfs';
-import { binLinks, installPath } from './installers';
+import { toHttps } from './http';
+import { binLinks, installPath, type InstallerOptions } from './installers';
 import { describeSkips, type LockedPackage, type LockSkip, type ParsedLock } from './lock';
 import { checkPatchSet, type PatchSet, type PatchSpec } from './patches';
 
@@ -40,6 +41,8 @@ export interface InstallOptions {
 	known?: Map<string, Digest>;
 	/** An existing tree to modify. */
 	base?: TreeManifest;
+	/** Installs only these package names; the rest must already be in `base`. */
+	only?: ReadonlySet<string>;
 	/** Reads a `path` dist. Returns the package's files by path inside the package. */
 	pathSources?: (url: string) => Promise<Map<string, Uint8Array | PathFile>>;
 	/** Reads a patch kept in the project, named by a `local:<path>` patch URL. */
@@ -137,40 +140,10 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 	const owners = new Map<string, string>();
 	const counters: InstallStats = { requests: 0, bytes: 0, reused: 0, extracted: 0, files: 0 };
 	const vfs = new Vfs(options.base ?? (await buildManifest([])), host.blobs);
-	// composer/installers may arrive only through the lock, and Composer then still honors its types
-	const lockHasInstallers = [...lock.packages, ...(options.dev ? lock.packagesDev : [])].some(
-		(pkg) => pkg.name === 'composer/installers'
-	);
-	const layout = lockHasInstallers ? { installersActive: true } : {};
-
-	const described = new Map(describeSkips(lock).map((skip) => [skip.name, skip] as const));
-	const skipped: LockSkip[] = [];
-	const requiresExecution: LockSkip[] = [];
-	const excluded = new Map<string, string>();
-	const installs: { pkg: LockedPackage; dist: Dist }[] = [];
-	const candidates: [LockedPackage, boolean][] = [
-		...lock.packages.map((pkg) => [pkg, false] as [LockedPackage, boolean]),
-		...lock.packagesDev.map((pkg) => [pkg, true] as [LockedPackage, boolean])
-	];
-	for (const [pkg, dev] of candidates) {
-		if (dev && options.dev !== true) {
-			excluded.set(pkg.name, 'listed in packages-dev and dev is off');
-			continue;
-		}
-		const verdict = classify(
-			pkg,
-			dev,
-			described.get(pkg.name),
-			options.pathSources !== undefined
-		);
-		if (verdict.skip) {
-			skipped.push(verdict.skip);
-			excluded.set(pkg.name, verdict.skip.reason);
-			continue;
-		}
-		if (verdict.execution) requiresExecution.push(verdict.execution);
-		if (pkg.dist) installs.push({ pkg, dist: pkg.dist });
-	}
+	const layout = installerLayout(lock, options.dev === true);
+	const { installs, skipped, requiresExecution, excluded } = planInstalls(lock, options);
+	const only = options.only;
+	const fetched = only ? installs.filter(({ pkg }) => only.has(pkg.name)) : installs;
 
 	const authHeaders = async (url: URL): Promise<Record<string, string>> => {
 		const lease = await host.credentials.lease({ host: url.host, purpose: 'read' });
@@ -181,8 +154,17 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 		};
 	};
 
+	// anonymous api.github.com allows 60 requests an hour; codeload is where it redirects anyway
+	const direct = async (url: URL): Promise<URL> => {
+		const match = /^\/repos\/([^/]+\/[^/]+)\/zipball\/([0-9a-f]{40})$/.exec(url.pathname);
+		if (url.protocol !== 'https:' || url.host !== 'api.github.com' || !match) return url;
+		const archive = new URL(`https://codeload.github.com/${match[1]}/legacy.zip/${match[2]}`);
+		if (!allowRemote(url) || !allowRemote(archive)) return url;
+		return (await authHeaders(url)).authorization ? url : archive;
+	};
+
 	const download = async (start: URL, label: string): Promise<ReadableStream<Uint8Array>> => {
-		let current = start;
+		let current = await direct(start);
 		for (let hop = 0; ; hop++) {
 			if (current.protocol !== 'https:' || !allowRemote(current)) {
 				throw new BuildsmithError(
@@ -311,7 +293,14 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 				});
 			meter.reserve(archive.byteLength);
 			try {
-				for await (const file of readZipTree(archive, limits, { strip: 'auto' })) {
+				const options = { strip: 'auto', links: 'keep' } as const;
+				for await (const file of readZipTree(archive, limits, options)) {
+					if (file.target !== undefined) {
+						// the whole tree is checked for escaping links before it is returned
+						vfs.symlink(`${dir}/${file.path}`, file.target);
+						counters.files++;
+						continue;
+					}
 					await put(pkg, dir, file.path, file.bytes, file.mode);
 				}
 			} finally {
@@ -380,7 +369,7 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 
 	const patchBody = async (spec: PatchSpec): Promise<ReadableStream<Uint8Array>> => {
 		if (!spec.url.startsWith('local:')) {
-			return download(parseUrl(spec.url), `patch ${spec.description}`);
+			return download(parseUrl(toHttps(spec.url)), `patch ${spec.description}`);
 		}
 		const path = spec.url.slice('local:'.length);
 		// a dependency or lock entry must not name files of the project it is installed into
@@ -585,8 +574,10 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 			task: pkg.name,
 			stage: 'extract',
 			severity: 'info',
-			message: `extracted ${pkg.name}`
+			message: `extracted ${pkg.name}`,
+			step: { done: counters.extracted, total: fetched.length }
 		});
+		if (options.onEvent) await nextTurn();
 		const outcomes = await patchesFor(pkg, dir);
 		return {
 			selected: {
@@ -602,7 +593,7 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 	};
 
 	const scheduler = new Scheduler();
-	for (const { pkg, dist } of installs) {
+	for (const { pkg, dist } of fetched) {
 		scheduler.add({
 			id: pkg.name,
 			origin: dist.type === 'path' ? 'path' : parseUrl(dist.url).host,
@@ -614,7 +605,7 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 		...(signal ? { signal } : {}),
 		concurrency: meter.budget.maxConcurrentFetches
 	});
-	const done = installs.map(({ pkg }) => ran.results.get(pkg.name) as Installed);
+	const done = fetched.map(({ pkg }) => ran.results.get(pkg.name) as Installed);
 	const selected = done.map((entry) => entry.selected);
 
 	const installedNames = new Set(installs.map(({ pkg }) => pkg.name));
@@ -634,7 +625,7 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 	}
 
 	const base = await vfs.commit();
-	const bins = installs.flatMap(({ pkg }) =>
+	const bins = fetched.flatMap(({ pkg }) =>
 		binLinks(pkg, root, layout).map((link) => ({ ...link, package: pkg.name }))
 	);
 	const manifest = bins.length === 0 ? base : await withBinLinks(base, bins);
@@ -649,6 +640,58 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 		known: learned,
 		stats: counters
 	};
+}
+
+/** The installer layout a lock implies: composer/installers is active when the lock installs it. */
+export function installerLayout(lock: ParsedLock, dev = false): InstallerOptions {
+	const active = [...lock.packages, ...(dev ? lock.packagesDev : [])].some(
+		(pkg) => pkg.name === 'composer/installers'
+	);
+	return active ? { installersActive: true } : {};
+}
+
+/**
+ * The packages an install writes. Skips and packages left to a runner are reported, not
+ * installed. `dev` is true for a packages-dev entry.
+ */
+export function planInstalls(
+	lock: ParsedLock,
+	options: Pick<InstallOptions, 'dev' | 'pathSources'>
+): {
+	installs: { pkg: LockedPackage; dist: Dist; dev: boolean }[];
+	skipped: LockSkip[];
+	requiresExecution: LockSkip[];
+	excluded: Map<string, string>;
+} {
+	const described = new Map(describeSkips(lock).map((skip) => [skip.name, skip] as const));
+	const skipped: LockSkip[] = [];
+	const requiresExecution: LockSkip[] = [];
+	const excluded = new Map<string, string>();
+	const installs: { pkg: LockedPackage; dist: Dist; dev: boolean }[] = [];
+	const candidates: [LockedPackage, boolean][] = [
+		...lock.packages.map((pkg) => [pkg, false] as [LockedPackage, boolean]),
+		...lock.packagesDev.map((pkg) => [pkg, true] as [LockedPackage, boolean])
+	];
+	for (const [pkg, dev] of candidates) {
+		if (dev && options.dev !== true) {
+			excluded.set(pkg.name, 'listed in packages-dev and dev is off');
+			continue;
+		}
+		const verdict = classify(
+			pkg,
+			dev,
+			described.get(pkg.name),
+			options.pathSources !== undefined
+		);
+		if (verdict.skip) {
+			skipped.push(verdict.skip);
+			excluded.set(pkg.name, verdict.skip.reason);
+			continue;
+		}
+		if (verdict.execution) requiresExecution.push(verdict.execution);
+		if (pkg.dist) installs.push({ pkg, dist: pkg.dist, dev });
+	}
+	return { installs, skipped, requiresExecution, excluded };
 }
 
 function classify(
