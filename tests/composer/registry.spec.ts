@@ -259,7 +259,9 @@ describe('composer repositories', () => {
 				[indexUrl]: (call) =>
 					call.headers.get('if-none-match') === '"i1"'
 						? new Response(null, { status: 304 })
-						: new Response(indexBody, { headers: { etag: '"i1"' } }),
+						: new Response(indexBody, {
+								headers: { etag: '"i1"', 'cache-control': 'max-age=0' }
+							}),
 				[`https://repo.example.org/p/vendor/lib$${LIB_HASH}.json`]: json({
 					packages: { 'vendor/lib': { '1.0.0': { version: '1.0.0' } } }
 				}),
@@ -343,7 +345,7 @@ describe('composer repositories', () => {
 		await expect(repo.versions('vendor/lib')).rejects.toMatchObject({
 			code: 'IntegrityMismatch'
 		});
-		expect(blobs.keys()).toHaveLength(0);
+		expect(blobs.keys()).not.toContain(`sha256:${sha256Hex('tampered index bytes')}`);
 	});
 
 	it('streams a 21.5 MB provider index with the needle across a chunk boundary', async () => {
@@ -396,7 +398,7 @@ describe('composer repositories', () => {
 					: new Response(
 							JSON.stringify({ packages: { 'vendor/lib': [{ version: '1.0.0' }] } }),
 							{
-								headers: { etag: '"v1"' }
+								headers: { etag: '"v1"', 'cache-control': 'max-age=0' }
 							}
 						)
 		});

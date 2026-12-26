@@ -600,7 +600,7 @@ describe('search', () => {
 			'v/l4': '2.0.0',
 			'v/z': '2.0.0'
 		});
-		expect(result.stats.backtracks).toBeGreaterThanOrEqual(2);
+		expect(result.stats.backtracks).toBeGreaterThanOrEqual(1);
 	});
 
 	it('jumps over unrelated decisions instead of retrying them (would be 2^n without)', async () => {
@@ -660,7 +660,7 @@ describe('search', () => {
 			request(repo, { require: { 'drupal/core': '~11.4.0', 'a/a': '*' } })
 		);
 		expect(versionsOf(result)['a/a']).toBe('1.0.0');
-		expect(result.stats.decisions).toBe(1);
+		expect(result.stats.decisions).toBe(0);
 		expect(result.stats.backtracks).toBe(0);
 	});
 
@@ -1085,6 +1085,22 @@ describe('relaxation', () => {
 			]);
 		});
 
+		it('prefers an older release that supports the root core over a newer one that does not', async () => {
+			const repo = new MemoryRepo('t', [
+				pkg('drupal/core', '9.1.0'),
+				pkg('mod/m', '2.0.0', { require: { 'drupal/core': '^10' } }),
+				pkg('mod/m', '1.0.0', { require: { 'drupal/core': '^9' } }),
+				pkg('mod/only', '1.0.0', { require: { 'drupal/core': '^10' } })
+			]);
+			const result = await solve(
+				request(repo, {
+					require: { 'drupal/core': '9.1.0', 'mod/m': '*', 'mod/only': '*' }
+				})
+			);
+			expect(versionsOf(result)['mod/m']).toBe('1.0.0');
+			expect(result.relaxations.map((r) => r.requiredBy)).toEqual(['mod/only 1.0.0']);
+		});
+
 		it('keeps the gates it can when core is pinned by another package, not the root', async () => {
 			const repo = new MemoryRepo('t', [
 				pkg('drupal/core', '11.0.0'),
@@ -1375,10 +1391,14 @@ describe('search statistics', () => {
 
 	it('orders the attempts by count, most first', async () => {
 		const packages = [
-			pkg('r/r', '2.0.0', { require: { 'r/z': '^2.0' } }),
-			pkg('r/r', '1.0.0', { require: { 'r/z': '^1.0' } }),
-			pkg('r/z', '2.0.0', { require: { 'r/q': '^9.0' } }),
-			pkg('r/z', '1.0.0'),
+			// only choosing r/r 3.0.0 shows that neither r/x version can live with its r/q
+			pkg('r/r', '3.0.0', { require: { 'r/x': '*', 'r/q': '^3.0' } }),
+			pkg('r/r', '2.0.0'),
+			pkg('r/r', '1.0.0'),
+			pkg('r/x', '2.0.0', { require: { 'r/q': '^1.0' } }),
+			pkg('r/x', '1.0.0', { require: { 'r/q': '^2.0' } }),
+			pkg('r/q', '3.0.0'),
+			pkg('r/q', '2.0.0'),
 			pkg('r/q', '1.0.0')
 		];
 		const result = await solve(

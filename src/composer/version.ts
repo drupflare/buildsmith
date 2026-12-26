@@ -224,14 +224,27 @@ function leadingNumber(segment: string): bigint {
 	return BigInt(/^\d+/.exec(segment)?.[0] ?? '0');
 }
 
+// a solve compares the same few thousand versions millions of times
+const segments = new Map<string, string[]>();
+
+function segmentsOf(version: string): string[] {
+	let parts = segments.get(version);
+	if (!parts) {
+		parts = (version[0] === '#' ? version : canonicalize(version)).split('.');
+		if (segments.size >= 50_000) segments.clear();
+		segments.set(version, parts);
+	}
+	return parts;
+}
+
 /** PHP's `version_compare` without an operator: -1, 0 or 1. */
 export function phpVersionCompare(a: string, b: string): number {
 	if (a === '' || b === '') {
 		if (a === '' && b === '') return 0;
 		return a !== '' ? 1 : -1;
 	}
-	const left = (a[0] === '#' ? a : canonicalize(a)).split('.');
-	const right = (b[0] === '#' ? b : canonicalize(b)).split('.');
+	const left = segmentsOf(a);
+	const right = segmentsOf(b);
 	for (let i = 0; i < Math.min(left.length, right.length); i++) {
 		const p = left[i] as string;
 		const q = right[i] as string;

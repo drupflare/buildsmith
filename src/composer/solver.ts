@@ -1,14 +1,16 @@
 /**
  * Composer dependency solver for an unlocked or partly locked request.
  *
- * Selection is greedy with unit propagation: a name whose only remaining candidate is one version
- * gets that version without a decision. Real choices branch in preference order, and a failure
- * returns the set of decisions it depends on so the search jumps back over unrelated decisions.
- * Learned failure combinations are remembered so they are not tried twice.
+ * It works in two steps. First it loads the pool: every package the requirements can reach, fetched
+ * concurrently and pruned by stability, platform and the constraints seen. Then it solves the pool in
+ * memory with a conflict-driven search (see `cdcl.ts`): one variable per package name, dependencies
+ * as nogoods, and each conflict learned so it is never explored twice.
  * @module
  */
 import type { BudgetMeter } from '../core/budget';
 import { BuildsmithError } from '../core/errors';
+import type { Nogood } from './cdcl';
+import { complement, emptyMask, hasBit, Search, setBit, type Mask, type Term } from './cdcl';
 import { parseConstraint, type Constraint } from './constraint';
 import type { LockAlias, LockedPackage, ParsedLock } from './lock';
 import type { Candidate, Repository } from './repository';
@@ -74,8 +76,8 @@ export interface Decision {
 
 /**
  * One relaxation the solver applied. `evidence` is the one-line reason. `ruleId` is one of
- * `relax:core-gate`, `relax:php-gate`, `relax:core-conflict`, `relax:stability`, `relax:dev-link`
- * and `relax:unparsable`.
+ * `relax:extension`, `relax:core-gate`, `relax:php-gate`, `relax:core-conflict`,
+ * `relax:stability`, `relax:dev-link`, `relax:unparsable` and `relax:missing-package`.
  */
 export interface Relaxation {
 	ruleId: string;
@@ -89,13 +91,15 @@ export interface Relaxation {
 /** Counters from one solve. */
 export interface SolveStats {
 	metadataRequests: number;
-	/** Candidates tried at a branch, plus one per relaxation retry. This matches what the meter counts. */
+	/** Versions chosen by the search, plus one per relaxation retry. This matches what the meter counts. */
 	decisions: number;
+	/** Conflicts the search hit and learned from. */
 	backtracks: number;
+	/** Times a learned conflict ruled a choice out before it was tried. */
 	memoHits: number;
-	/** The ten packages with the most candidate attempts, most first. */
+	/** The ten packages with the most choices, most first. */
 	attempts: { name: string; attempts: number }[];
-	/** The deepest chain of branch decisions. */
+	/** The deepest chain of choices. */
 	maxDepth: number;
 	/** Candidate versions read from repositories. */
 	candidatesLoaded: number;
@@ -240,27 +244,6 @@ export function candidateOfLocked(pkg: LockedPackage): Candidate {
 	};
 }
 
-function pseudoCandidate(
-	name: string,
-	version: string,
-	replace: Record<string, string>,
-	provide: Record<string, string>
-): Candidate {
-	return {
-		name,
-		version,
-		type: 'project',
-		require: {},
-		autoload: {},
-		bin: [],
-		extra: {},
-		raw: {},
-		conflict: {},
-		replace,
-		provide
-	};
-}
-
 interface RootAlias {
 	fromNorm: string;
 	alias: string;
@@ -276,86 +259,43 @@ interface Info {
 	unreadable?: string;
 }
 
-interface Req {
+interface Rule {
+	ruleId: string;
+	original: string;
+}
+
+/** The packages this attempt can choose from. */
+interface Pool {
+	/** Versions fetched for a name, whether usable or not. */
+	lists: Map<string, Candidate[]>;
+	/** Candidates that provide or replace a name other than their own. */
+	providers: Map<string, Candidate[]>;
+	/** Candidates the requirements reach and the target can run, by their own name. */
+	used: Map<string, Candidate[]>;
+	chains: Map<Candidate, string[]>;
+	/** Names answered from the lock alone, without asking a repository. */
+	partial: Set<string>;
+}
+
+interface Variable {
+	v: number;
 	name: string;
-	constraint: Constraint;
-	text: string;
-	/** The requiring package, or '' for the root. */
-	byName: string;
-	chain: string[];
-	rule?: { ruleId: string; original: string };
+	cands: Candidate[];
 }
 
-interface Sel {
-	cand: Candidate;
-	why: DecisionReason;
-	chain: string[];
-	because: ReadonlySet<string>;
-	decided: boolean;
-	order: number;
-	fromLock: boolean;
+type Cause =
+	| { kind: 'root'; name: string; text: string; constraint: Constraint }
+	| { kind: 'dep'; by: Candidate; name: string; text: string; constraint: Constraint }
+	| { kind: 'conflict'; by: Candidate | undefined; name: string; text: string }
+	| { kind: 'owner'; name: string };
+
+interface Encoded {
+	search: Search<Cause>;
+	vars: Variable[];
+	byName: Map<string, Variable>;
+	/** Which versions of which packages meet a requirement. */
+	allowed(name: string, text: string, constraint: Constraint): [Variable, Mask][];
 }
-
-interface Entry {
-	pkg: string;
-	cand: Candidate;
-}
-
-interface ConflictDecl {
-	owner: string;
-	constraint: Constraint;
-	text: string;
-}
-
-interface Clash {
-	by: string;
-	kind: 'selected' | 'owner' | 'conflict';
-	culprits: ReadonlySet<string>;
-}
-
-interface Domain {
-	list: Candidate[];
-	culprits: Set<string>;
-	extendable: boolean;
-}
-
-interface Fail {
-	/** The name whose requirement could not be met, when the failure is one empty domain. */
-	name?: string;
-	culprits: Set<string>;
-	explain: () => string;
-	tried: string[];
-}
-
-type Outcome = { state: State; fail?: undefined } | { state?: undefined; fail: Fail };
-
-const EMPTY: ReadonlySet<string> = new Set();
-
-class State {
-	selected = new Map<string, Sel>();
-	reqs = new Map<string, Req[]>();
-	provided = new Map<string, Entry[]>();
-	owners = new Map<string, string>();
-	conflicts = new Map<string, ConflictDecl[]>();
-	pending = new Set<string>();
-	relaxed: Relaxation[] = [];
-	order = 0;
-
-	clone(): State {
-		const next = new State();
-		next.selected = new Map(this.selected);
-		next.reqs = new Map(this.reqs);
-		next.provided = new Map(this.provided);
-		next.owners = new Map(this.owners);
-		next.conflicts = new Map(this.conflicts);
-		next.pending = new Set(this.pending);
-		next.relaxed = this.relaxed;
-		next.order = this.order;
-		return next;
-	}
-}
-
-const label = (c: Candidate): string => `${c.name} ${c.version}`;
 
 function unsatisfiable(explanation: string, failing?: string): BuildsmithError {
 	const first = explanation.split('\n')[0] as string;
@@ -397,6 +337,8 @@ interface Shared {
 	sawMissingExtension: boolean;
 	/** Set when a plain attempt met a required name that no repository offers. */
 	sawMissingPackage: boolean;
+	slots: number;
+	waiters: (() => void)[];
 }
 
 function snapshotOf(shared: Shared): SolveStats {
@@ -423,7 +365,7 @@ function withStats(error: unknown, shared: Shared, force = false): unknown {
 	});
 }
 
-function newShared(): Shared {
+function newShared(concurrency: number): Shared {
 	return {
 		loads: new Map(),
 		stats: {
@@ -439,7 +381,9 @@ function newShared(): Shared {
 		attempts: new Map(),
 		started: Date.now(),
 		sawMissingExtension: false,
-		sawMissingPackage: false
+		sawMissingPackage: false,
+		slots: Math.max(1, concurrency),
+		waiters: []
 	};
 }
 
@@ -462,6 +406,8 @@ function isPhpName(name: string): boolean {
 	return name === 'php' || name === 'php-64bit';
 }
 
+const label = (c: Candidate): string => `${c.name} ${c.version}`;
+
 function warningOf(r: Relaxation): string {
 	if (r.ruleId === 'relax:extension' || r.ruleId === 'relax:missing-package') {
 		return `${r.ruleId}: ${r.evidence}`;
@@ -480,6 +426,12 @@ const RULE_RANK = (ruleId: string): number => {
 	return 5;
 };
 
+function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+	const list = map.get(key);
+	if (list) list.push(value);
+	else map.set(key, [value]);
+}
+
 class Solver {
 	readonly stats: SolveStats;
 	readonly #relax: Relax;
@@ -493,29 +445,18 @@ class Solver {
 	readonly #platform: Record<string, string>;
 	readonly #rootAliases = new Map<string, RootAlias[]>();
 	readonly #locked = new Map<string, Candidate>();
+	readonly #lockProviders = new Set<string>();
 	readonly #update: Set<string> | undefined;
 	readonly #parsed = new Map<string, Constraint | undefined>();
 	readonly #infos = new WeakMap<Candidate, Info>();
 	readonly #platformReasons = new WeakMap<Candidate, string | null>();
-	readonly #loads: Map<string, Promise<Candidate[]>>;
-	readonly #consumed = new Set<string>();
-	readonly #repoLists = new Map<string, Candidate[]>();
-	readonly #providerIndex = new Map<string, Candidate[]>();
-	readonly #discovered = new Set<string>();
-	readonly #staticCache = new Map<string, Candidate[]>();
-	#providerTotal = 0;
-	readonly #nogoods = new Map<string, [string, string][][]>();
-	#nogoodCount = 0;
-	#slots: number;
-	readonly #waiters: (() => void)[] = [];
+	readonly #root: Candidate;
 
-	constructor(request: SolveRequest, relax: Relax = NO_RELAX, shared?: Shared) {
+	constructor(request: SolveRequest, relax: Relax, shared: Shared) {
 		this.#request = request;
 		this.#relax = relax;
-		const own = shared ?? newShared();
-		this.#shared = own;
-		this.stats = own.stats;
-		this.#loads = own.loads;
+		this.#shared = shared;
+		this.stats = shared.stats;
 		this.#meter = request.meter;
 		this.#signal = request.signal;
 		this.#minimum = minimumStabilityOf(request.minimumStability);
@@ -523,7 +464,19 @@ class Solver {
 			request.stabilityFlags ??
 			extractStabilityFlags(request.require, request.requireDev ?? {}, this.#minimum);
 		this.#platform = { ...request.platform };
-		this.#slots = Math.max(1, request.meter.budget.maxConcurrentFetches);
+		this.#root = {
+			name: '',
+			version: request.rootVersion ?? ROOT_DEFAULT_VERSION,
+			type: 'project',
+			require: {},
+			autoload: {},
+			bin: [],
+			extra: {},
+			raw: {},
+			conflict: {},
+			replace: request.rootReplace ?? {},
+			provide: request.rootProvide ?? {}
+		};
 		this.#collectRootAliases();
 		this.#loadLock();
 		this.#update = this.#expandUpdate();
@@ -536,13 +489,12 @@ class Solver {
 				const from = m[1] as string;
 				const alias = m[2] as string;
 				try {
-					const entry = {
+					push(this.#rootAliases, name, {
 						from,
 						alias,
 						fromNorm: normalizeVersion(from),
 						aliasNorm: normalizeVersion(alias)
-					};
-					this.#rootAliases.set(name, [...(this.#rootAliases.get(name) ?? []), entry]);
+					});
 				} catch {
 					throw this.#unreadable(`${name} ${text}`, text);
 				}
@@ -556,7 +508,8 @@ class Solver {
 		for (const pkg of [...lock.packages, ...lock.packagesDev]) {
 			const cand = candidateOfLocked(pkg);
 			this.#locked.set(pkg.name, cand);
-			this.#indexProviders(cand);
+			for (const n of [...Object.keys(cand.provide), ...Object.keys(cand.replace)])
+				this.#lockProviders.add(n);
 		}
 	}
 
@@ -735,13 +688,15 @@ class Solver {
 		return info;
 	}
 
-	#stabilityOk(c: Candidate, info: Info): boolean {
-		const level = this.#flags[c.name] ?? STABILITY_LEVEL[this.#minimum as Stability];
-		return STABILITY_LEVEL[info.stability] <= level || this.#relax.stable.has(c.name);
-	}
-
 	#baseStabilityLevel(c: Candidate): number {
 		return this.#flags[c.name] ?? STABILITY_LEVEL[this.#minimum as Stability];
+	}
+
+	#stabilityOk(c: Candidate, info: Info): boolean {
+		return (
+			STABILITY_LEVEL[info.stability] <= this.#baseStabilityLevel(c) ||
+			this.#relax.stable.has(c.name)
+		);
 	}
 
 	/** Whether a provide or replace link of `c` meets a requirement on the linked name. */
@@ -759,9 +714,7 @@ class Solver {
 		}
 		const own = text === 'self.version' ? c.version : text;
 		const link = this.#tryParse(own);
-		if (!link) {
-			return false;
-		}
+		if (!link) return false;
 		if (!/[\s|,<>=~^*!]/.test(own)) {
 			try {
 				return req.satisfiedBy(normalizeVersion(own));
@@ -786,12 +739,9 @@ class Solver {
 		return isProvidablePlatformName(name) && this.#platform[name] === undefined;
 	}
 
-	/** Whether a known package, or a repository hook, could provide the missing `name`. */
-	#canBeProvided(name: string): boolean {
-		return (
-			this.#providerIndex.has(name) ||
-			(this.#request.repositories as readonly SolverRepository[]).some((r) => r.providers)
-		);
+	/** A platform name the target answers itself, so no package takes part. */
+	#staticPlatform(name: string): boolean {
+		return isPlatformName(name) && !this.#dynamicPlatform(name);
 	}
 
 	/** Extension and library names `c` requires that the target lacks, which a provider may fill. */
@@ -873,144 +823,45 @@ class Solver {
 		}
 	}
 
-	// #endregion
-
-	// #region repositories
-
-	async #limited<T>(fn: () => Promise<T>): Promise<T> {
-		if (this.#slots <= 0) await new Promise<void>((resolve) => this.#waiters.push(resolve));
-		this.#slots--;
-		try {
-			return await fn();
-		} finally {
-			this.#slots++;
-			this.#waiters.shift()?.();
-		}
-	}
-
-	#load(name: string): Promise<Candidate[]> {
-		let pending = this.#loads.get(name);
-		if (!pending) {
-			pending = this.#limited(() => this.#fetch(name));
-			this.#loads.set(name, pending);
-		}
-		return pending;
-	}
-
-	async #fetch(name: string): Promise<Candidate[]> {
-		const merged: Candidate[] = [];
-		const seen = new Set<string>();
-		for (const repo of this.#request.repositories as readonly SolverRepository[]) {
-			this.#signal?.throwIfAborted();
-			this.stats.metadataRequests++;
-			const list = await repo.versions(name, this.#signal);
-			if (list === null) continue;
-			for (const c of list) {
-				if (seen.has(c.version)) continue;
-				seen.add(c.version);
-				merged.push(c);
-				this.stats.candidatesLoaded++;
-			}
-			if (repo.canonical !== false) break;
-		}
-		return merged;
-	}
-
-	#indexProviders(c: Candidate): void {
-		for (const name of new Set([...Object.keys(c.provide), ...Object.keys(c.replace)])) {
-			if (name === c.name || (isPlatformName(name) && !this.#dynamicPlatform(name))) continue;
-			this.#providerTotal++;
-			const list = this.#providerIndex.get(name) ?? [];
-			list.push(c);
-			this.#providerIndex.set(name, list);
-		}
-	}
-
-	/** Versions of a name from the repositories, indexed for provide and replace on first use. */
-	async #repoList(name: string): Promise<Candidate[]> {
-		const list = await this.#load(name);
-		if (!this.#consumed.has(name)) {
-			this.#consumed.add(name);
-			this.#repoLists.set(name, list);
-			for (const c of list) this.#indexProviders(c);
-		}
-		return list;
-	}
-
-	#prefetch(name: string): void {
-		if (isPlatformName(name) || this.#loads.has(name) || this.#locked.has(name)) return;
-		if (this.#locked.size > 0 && this.#providerIndex.has(name)) return;
-		void this.#load(name).catch(() => undefined);
-	}
-
-	async #discoverProviders(name: string): Promise<void> {
-		if (this.#discovered.has(name)) return;
-		this.#discovered.add(name);
-		for (const repo of this.#request.repositories as readonly SolverRepository[]) {
-			if (!repo.providers) continue;
-			this.stats.metadataRequests++;
-			for (const provider of await repo.providers(name, this.#signal))
-				await this.#repoList(provider);
-		}
-	}
-
-	async #isVirtual(name: string): Promise<boolean> {
-		if (isPlatformName(name)) return true;
-		return !this.#locked.has(name) && (await this.#repoList(name)).length === 0;
-	}
-
-	// #endregion
-
-	// #region domains
-
-	#satisfied(state: State, req: Req): boolean {
-		for (const e of state.provided.get(req.name) ?? []) {
-			if (this.#provides(e.cand, req.name, req.constraint)) return true;
-		}
-		return false;
-	}
-
-	#staticOk(c: Candidate, name: string, unsat: readonly Req[]): boolean {
-		const info = this.#info(c);
-		if (info.unreadable !== undefined || !this.#stabilityOk(c, info)) return false;
-		for (const r of unsat) if (!this.#provides(c, name, r.constraint)) return false;
-		if (this.#platformReason(c) !== undefined) return false;
-		for (const n of this.#missingProvidable(c)) {
-			if (this.#canBeProvided(n)) continue;
-			this.#shared.sawMissingExtension = true;
-			if (!this.#relax.extensions) return false;
+	/** Whether the core gates of `c` accept a core the root asks for. True when the root names none. */
+	#fitsRootCore(c: Candidate, cores: readonly Candidate[]): boolean {
+		if (cores.length === 0) return true;
+		for (const [n, raw] of Object.entries(c.require)) {
+			if (!CORE_GATE.test(n)) continue;
+			const gate = this.#tryParse(this.#selfVersion(c, raw));
+			if (gate && !cores.some((core) => this.#provides(core, core.name, gate))) return false;
 		}
 		return true;
 	}
 
-	#staticFilter(
-		name: string,
-		unsat: readonly Req[],
-		pool: Candidate[],
-		mode: string
-	): Candidate[] {
-		const providers = this.#providerIndex.get(name)?.length ?? 0;
-		const texts = [...new Set(unsat.map((r) => r.text))].sort().join('\0');
-		const key = `${name}\0${mode}\0${providers}\0${this.#providerTotal}\0${texts}`;
-		const hit = this.#staticCache.get(key);
-		if (hit) return hit;
-		const out = pool.filter((c) => this.#staticOk(c, name, unsat));
-		out.sort((a, b) => this.#compare(name, a, b));
-		this.#staticCache.set(key, out);
+	/** Versions of the core package the root requirements accept, for ranking relaxed choices. */
+	#rootCores(pool: Pool): Candidate[] {
+		if (!this.#relax.gates) return [];
+		const out: Candidate[] = [];
+		for (const name of ['drupal/core', 'drupal/core-recommended']) {
+			const text = this.#request.require[name];
+			const constraint = text === undefined ? undefined : this.#tryParse(text);
+			if (!constraint) continue;
+			for (const c of pool.used.get(name) ?? [])
+				if (this.#provides(c, name, constraint)) out.push(c);
+		}
 		return out;
 	}
 
-	#compare(name: string, a: Candidate, b: Candidate): number {
-		const realA = a.name === name ? 0 : 1;
-		const realB = b.name === name ? 0 : 1;
-		if (realA !== realB) return realA - realB;
-		if (realA === 1 && a.name !== b.name) return a.name < b.name ? -1 : 1;
+	// preference order: the locked version, maintained, fits the root's core, stability, version
+	#compare(name: string, a: Candidate, b: Candidate, cores: readonly Candidate[]): number {
+		const head = this.#locked.get(name);
+		if (head && (a === head) !== (b === head)) return a === head ? -1 : 1;
 		const abandonedA = a.abandoned ? 1 : 0;
 		const abandonedB = b.abandoned ? 1 : 0;
 		if (abandonedA !== abandonedB) return abandonedA - abandonedB;
+		if (cores.length > 0 && !CORE_GATE.test(name)) {
+			const fitsA = this.#fitsRootCore(a, cores);
+			if (fitsA !== this.#fitsRootCore(b, cores)) return fitsA ? -1 : 1;
+		}
 		const infoA = this.#info(a);
 		const infoB = this.#info(b);
-		const stableFirst = this.#request.preferStable || this.#relax.stable.has(a.name);
+		const stableFirst = this.#request.preferStable || this.#relax.stable.has(name);
 		if (stableFirst && infoA.stability !== infoB.stability) {
 			return STABILITY_LEVEL[infoA.stability] - STABILITY_LEVEL[infoB.stability];
 		}
@@ -1031,269 +882,453 @@ class Solver {
 		}
 	}
 
-	#ownerCulprits(state: State, owner: string): ReadonlySet<string> {
-		return owner === '' ? EMPTY : (state.selected.get(owner)?.because ?? EMPTY);
+	// #endregion
+
+	// #region pool
+
+	async #limited<T>(fn: () => Promise<T>): Promise<T> {
+		const shared = this.#shared;
+		if (shared.slots <= 0) await new Promise<void>((resolve) => shared.waiters.push(resolve));
+		shared.slots--;
+		try {
+			return await fn();
+		} finally {
+			shared.slots++;
+			shared.waiters.shift()?.();
+		}
 	}
 
-	#reqCulprits(state: State, req: Req): ReadonlySet<string> {
-		return this.#ownerCulprits(state, req.byName);
+	#load(name: string): Promise<Candidate[]> {
+		let pending = this.#shared.loads.get(name);
+		if (!pending) {
+			pending = this.#limited(() => this.#fetch(name));
+			// the walk awaits this later; an early rejection must not count as unhandled
+			pending.catch(() => undefined);
+			this.#shared.loads.set(name, pending);
+		}
+		return pending;
 	}
 
-	/** The reason `c` cannot join the current selection, or undefined. */
-	#clash(state: State, c: Candidate): Clash | undefined {
-		const same = state.selected.get(c.name);
-		if (same) return { by: label(same.cand), kind: 'selected', culprits: same.because };
-		for (const n of [c.name, ...Object.keys(c.replace)]) {
-			const owner = state.owners.get(n);
-			if (owner !== undefined && owner !== c.name) {
-				return {
-					by: owner || 'the root package',
-					kind: 'owner',
-					culprits: this.#ownerCulprits(state, owner)
-				};
+	async #fetch(name: string): Promise<Candidate[]> {
+		const merged: Candidate[] = [];
+		const seen = new Set<string>();
+		for (const repo of this.#request.repositories) {
+			this.#signal?.throwIfAborted();
+			this.#meter.checkDeadline();
+			this.stats.metadataRequests++;
+			const list = await repo.versions(name, this.#signal);
+			if (list === null) continue;
+			for (const c of list) {
+				if (seen.has(c.version)) continue;
+				seen.add(c.version);
+				merged.push(c);
+				this.stats.candidatesLoaded++;
 			}
+			if (repo.canonical !== false) break;
 		}
-		const adjust = this.#gateAdjust(c);
-		for (const [n, text] of Object.entries(c.conflict)) {
-			if (isPlatformName(n) || adjust.dropConflicts.has(n)) continue;
-			const constraint = this.#tryParse(this.#selfVersion(c, text));
-			if (!constraint) continue;
-			for (const e of state.provided.get(n) ?? []) {
-				if (e.pkg !== c.name && this.#provides(e.cand, n, constraint)) {
-					return {
-						by: e.pkg || 'the root package',
-						kind: 'conflict',
-						culprits: this.#ownerCulprits(state, e.pkg)
-					};
-				}
-			}
-		}
-		for (const n of new Set([c.name, ...Object.keys(c.provide), ...Object.keys(c.replace)])) {
-			for (const decl of state.conflicts.get(n) ?? []) {
-				if (this.#provides(c, n, decl.constraint)) {
-					return {
-						by: decl.owner || 'the root package',
-						kind: 'conflict',
-						culprits: this.#ownerCulprits(state, decl.owner)
-					};
-				}
-			}
-		}
-		return undefined;
-	}
-
-	#refine(
-		state: State,
-		name: string,
-		unsat: readonly Req[],
-		real: Candidate[],
-		mode: string,
-		providers = true
-	): Domain {
-		const pool = providers
-			? [...real, ...(this.#providerIndex.get(name) ?? []).filter((c) => c.name !== name)]
-			: real;
-		const filtered = this.#staticFilter(name, unsat, pool, mode);
-		const culprits = new Set<string>();
-		for (const r of state.reqs.get(name) ?? [])
-			for (const n of this.#reqCulprits(state, r)) culprits.add(n);
-		const list: Candidate[] = [];
-		for (const c of filtered) {
-			const clash = this.#clash(state, c);
-			if (clash) for (const n of clash.culprits) culprits.add(n);
-			else list.push(c);
-		}
-		if (this.#relax.gates && CORE_GATE.test(name)) this.#preferDeclaredGates(state, name, list);
-		return { list, culprits, extendable: false };
-	}
-
-	/** Among versions of a relaxed core name, try first the ones that keep the most declared gates. */
-	#preferDeclaredGates(state: State, name: string, list: Candidate[]): void {
-		const declared: Constraint[] = [];
-		for (const r of state.reqs.get(name) ?? []) {
-			const original = r.rule ? this.#tryParse(r.rule.original) : undefined;
-			if (original) declared.push(original);
-		}
-		if (declared.length === 0 || list.length < 2) return;
-		const kept = (c: Candidate) => declared.filter((d) => this.#provides(c, name, d)).length;
-		const score = new Map(list.map((c) => [c, kept(c)] as const));
-		list.sort((a, b) => (score.get(b) as number) - (score.get(a) as number));
+		return merged;
 	}
 
 	#pinned(name: string): boolean {
 		return this.#update !== undefined && this.#locked.has(name) && !this.#update.has(name);
 	}
 
-	async #domain(state: State, name: string, unsat: readonly Req[]): Promise<Domain> {
-		if (isPlatformName(name)) {
-			await this.#discoverProviders(name);
-			return this.#refine(state, name, unsat, [], 'platform');
-		}
-		const head = this.#update?.has(name) ? undefined : this.#locked.get(name);
-		if (head && this.#pinned(name)) return this.#refine(state, name, unsat, [head], 'pin');
-		if (head) {
-			const first = this.#refine(state, name, unsat, [head], 'head');
-			if (first.list.length > 0) return { ...first, extendable: true };
-		}
-		if (!head && this.#locked.size > 0 && !this.#update?.has(name)) {
-			const first = this.#refine(state, name, unsat, [], 'providers');
-			if (first.list.length > 0) return { ...first, extendable: true };
-		}
-		const repo = await this.#repoList(name);
-		await this.#discoverProviders(name);
-		return this.#refine(state, name, unsat, repo, 'repo');
+	/** Whether the lock alone answers `name` without asking a repository. */
+	#fromLock(name: string, wants: ReadonlyMap<string, Constraint>): Candidate[] | undefined {
+		if (this.#update?.has(name)) return undefined;
+		const head = this.#locked.get(name);
+		if (!head) return this.#lockProviders.has(name) ? [] : undefined;
+		return [...wants.values()].every((c) => this.#provides(head, name, c)) ? [head] : undefined;
 	}
 
-	async #extend(state: State, name: string, unsat: readonly Req[]): Promise<Candidate[]> {
+	async #list(
+		name: string,
+		wants: ReadonlyMap<string, Constraint>,
+		partial: Set<string>,
+		complete: boolean
+	): Promise<Candidate[]> {
+		if (isPlatformName(name)) return [];
 		const head = this.#update?.has(name) ? undefined : this.#locked.get(name);
-		const repo = (await this.#repoList(name)).filter((c) => c.version !== head?.version);
-		await this.#discoverProviders(name);
-		return this.#refine(state, name, unsat, repo, 'rest', false).list;
+		if (head && this.#pinned(name)) return [head];
+		if (!complete && this.#locked.size > 0) {
+			const kept = this.#fromLock(name, wants);
+			if (kept) {
+				partial.add(name);
+				return kept;
+			}
+		}
+		partial.delete(name);
+		const repo = await this.#load(name);
+		return head ? [head, ...repo.filter((c) => c.version !== head.version)] : repo;
+	}
+
+	/** Loads everything the root links can reach. `complete` ignores the lock shortcut. */
+	async #walk(links: [string, string][], complete: boolean): Promise<Pool> {
+		const pool: Pool = {
+			lists: new Map(),
+			providers: new Map(),
+			used: new Map(),
+			chains: new Map(),
+			partial: new Set()
+		};
+		const wants = new Map<string, Map<string, Constraint>>();
+		const chains = new Map<string, string[]>();
+		let frontier = new Set<string>();
+		const expanded = new Set<Candidate>();
+		const asked = new Set<string>();
+
+		const want = (name: string, text: string, chain: string[]) => {
+			let texts = wants.get(name);
+			if (!texts) wants.set(name, (texts = new Map()));
+			if (texts.has(text)) return;
+			texts.set(text, this.#parse(text, chain.at(-1) ?? 'the root package'));
+			chains.set(`${name}\0${text}`, chain);
+			frontier.add(name);
+			// start the request now, so the next round finds it done
+			if (!isPlatformName(name) && (complete || this.#locked.size === 0)) {
+				void this.#load(name).catch(() => undefined);
+			}
+		};
+
+		const index = (c: Candidate) => {
+			for (const name of new Set([...Object.keys(c.provide), ...Object.keys(c.replace)])) {
+				if (name === c.name || this.#staticPlatform(name)) continue;
+				const list = pool.providers.get(name);
+				if (list?.includes(c)) continue;
+				push(pool.providers, name, c);
+				if (wants.has(name)) frontier.add(name);
+			}
+		};
+
+		const expand = (c: Candidate, chain: string[]) => {
+			expanded.add(c);
+			push(pool.used, c.name, c);
+			pool.chains.set(c, chain);
+			const adjust = this.#gateAdjust(c);
+			for (const [n, raw] of Object.entries(c.require)) {
+				if (this.#staticPlatform(n) || adjust.unparsable.has(`require:${n}`)) continue;
+				const text = adjust.requires.get(n)?.effective ?? this.#selfVersion(c, raw);
+				const shown = raw === 'self.version' ? `self.version (${c.version})` : text;
+				want(n, text, [...chain, `${label(c)} requires ${n} ${shown}`]);
+			}
+		};
+
+		// how far each name has been matched, so a new constraint is not rechecked against the old ones
+		const matched = new Map<string, { texts: number; seen: Set<Candidate> }>();
+		const reach = (name: string) => {
+			const texts = wants.get(name);
+			if (!texts) return;
+			let done = matched.get(name);
+			if (!done) matched.set(name, (done = { texts: 0, seen: new Set() }));
+			const all = [...texts];
+			const fresh = all.slice(done.texts);
+			done.texts = all.length;
+			const offered = [
+				...(pool.lists.get(name) ?? []),
+				...(pool.providers.get(name) ?? []).filter((c) => c.name !== name)
+			];
+			for (const c of offered) {
+				const known = done.seen.has(c);
+				done.seen.add(c);
+				if (expanded.has(c)) continue;
+				const info = this.#info(c);
+				if (info.unreadable !== undefined || !this.#stabilityOk(c, info)) continue;
+				if (this.#platformReason(c) !== undefined) continue;
+				for (const [text, constraint] of known ? fresh : all) {
+					if (!this.#provides(c, name, constraint)) continue;
+					expand(c, chains.get(`${name}\0${text}`) as string[]);
+					break;
+				}
+			}
+		};
+
+		const fill = async (names: string[]) => {
+			const lists = await Promise.all(
+				names.map((n) => this.#list(n, wants.get(n) ?? new Map(), pool.partial, complete))
+			);
+			names.forEach((name, i) => {
+				const list = lists[i] as Candidate[];
+				pool.lists.set(name, list);
+				for (const c of list) index(c);
+			});
+		};
+
+		const { require, requireDev, dev } = this.#request;
+		for (const [name, raw] of links) {
+			if (this.#staticPlatform(name)) continue;
+			const text = this.#selfVersion(this.#root, raw);
+			want(name, text, [this.#rootLink(name, raw)]);
+		}
+		// a require-dev link a retry left out must not pull its packages into the pool
+		void require;
+		void requireDev;
+		void dev;
+
+		for (;;) {
+			while (frontier.size > 0) {
+				this.#signal?.throwIfAborted();
+				const names = [...frontier];
+				frontier = new Set();
+				await fill(names);
+				for (const name of names) reach(name);
+			}
+			// names nothing in the pool satisfies: ask the repositories who provides them
+			const virtual = [...wants.keys()].filter(
+				(n) =>
+					!asked.has(n) &&
+					!pool.providers.has(n) &&
+					(pool.lists.get(n)?.length ?? 0) === 0
+			);
+			const answers: Promise<string[]>[] = [];
+			for (const name of virtual) {
+				asked.add(name);
+				if (pool.partial.has(name)) continue;
+				for (const repo of this.#request.repositories) {
+					if (!repo.providers) continue;
+					this.stats.metadataRequests++;
+					answers.push(this.#limited(() => repo.providers!(name, this.#signal)));
+				}
+			}
+			const found = new Set((await Promise.all(answers)).flat());
+			if (found.size === 0) return pool;
+			await fill([...found]);
+		}
 	}
 
 	// #endregion
 
-	// #region selection
+	// #region encoding
 
-	#addReq(
-		state: State,
-		name: string,
-		text: string,
-		byName: string,
-		chain: string[],
-		rule?: Req['rule']
-	): void {
-		const constraint = this.#parse(text, `${byName || 'the root package'} requirement ${name}`);
-		const req: Req = { name, constraint, text, byName, chain, ...(rule ? { rule } : {}) };
-		state.reqs.set(name, [...(state.reqs.get(name) ?? []), req]);
-		state.pending.add(name);
-		this.#prefetch(name);
+	#rootLink(name: string, raw: string): string {
+		const version =
+			this.#request.rootVersion ??
+			`${ROOT_DEFAULT_VERSION}, the default for a root package without a version`;
+		return `root requires ${name} ${raw === 'self.version' ? `self.version (${version})` : raw}`;
 	}
 
-	#register(state: State, c: Candidate): void {
-		const names = new Set([c.name, ...Object.keys(c.provide), ...Object.keys(c.replace)]);
-		for (const n of names) {
-			if (n !== c.name && isPlatformName(n) && !this.#dynamicPlatform(n)) continue;
-			state.provided.set(n, [...(state.provided.get(n) ?? []), { pkg: c.name, cand: c }]);
-		}
-		for (const n of [c.name, ...Object.keys(c.replace)]) {
-			if (!isPlatformName(n)) state.owners.set(n, c.name);
-		}
+	/** Whether the root package itself provides or replaces what is asked for. */
+	#rootMeets(name: string, constraint: Constraint): boolean {
+		return this.#provides(this.#root, name, constraint);
 	}
 
-	#select(
-		state: State,
-		c: Candidate,
-		reqs: readonly Req[],
-		because: ReadonlySet<string>,
-		decided: boolean,
-		list: readonly Candidate[]
-	): void {
-		const first = reqs[0] as Req;
-		const info = this.#info(c);
-		const fromLock = this.#locked.get(c.name) === c;
-		let why: DecisionReason = first.byName === '' ? 'root' : 'required';
-		if (fromLock) why = 'locked';
-		if (
-			this.#request.preferStable &&
-			info.stability === 'stable' &&
-			list.some((o) => o !== c && this.#info(o).stability !== 'stable' && this.#newer(o, c))
-		) {
-			why = 'preferred-stable';
-		}
-		if (
-			reqs.some(
-				(r) => r.rule && !this.#provides(c, r.name, this.#parse(r.rule.original, r.name))
-			)
-		) {
-			why = 'relaxed';
-		}
-		const set = new Set(because);
-		if (decided) set.add(c.name);
-		const sel: Sel = {
-			cand: c,
-			why,
-			chain: first.chain,
-			because: set,
-			decided,
-			order: state.order++,
-			fromLock
-		};
-		state.selected.set(c.name, sel);
-		this.#register(state, c);
+	/** A required name that no repository has and no package provides. */
+	#missing(pool: Pool, name: string): boolean {
+		return (
+			!isPlatformName(name) &&
+			(pool.lists.get(name)?.length ?? 0) === 0 &&
+			!pool.providers.has(name) &&
+			!pool.partial.has(name)
+		);
+	}
 
-		const adjust = this.#gateAdjust(c);
-		const note = (
-			ruleId: string,
-			n: string,
-			original: string,
-			effective: string,
-			why: string
-		) => {
-			state.relaxed = [
-				...state.relaxed,
-				{ ruleId, package: n, requiredBy: label(c), original, effective, evidence: why }
-			];
-		};
-		for (const [n, raw] of Object.entries(c.conflict)) {
-			const dropped = adjust.dropConflicts.get(n);
-			if (dropped !== undefined) {
-				if (!dropped.post) note(dropped.ruleId, n, raw, '(removed)', dropped.reason);
-				continue;
-			}
-			if (isPlatformName(n)) continue;
-			const bad = adjust.unparsable.get(`conflict:${n}`);
-			if (bad !== undefined) {
-				note('relax:unparsable', n, raw, '(link dropped)', bad);
-				continue;
-			}
-			const text = this.#selfVersion(c, raw);
-			state.conflicts.set(n, [
-				...(state.conflicts.get(n) ?? []),
-				{ owner: c.name, constraint: this.#parse(text, `${label(c)} conflict ${n}`), text }
-			]);
+	#extensionsOk(c: Candidate, pool: Pool): boolean {
+		for (const n of this.#missingProvidable(c)) {
+			if (pool.providers.has(n)) continue;
+			this.#shared.sawMissingExtension = true;
+			if (!this.#relax.extensions) return false;
+		}
+		return true;
+	}
+
+	#encode(pool: Pool, links: [string, string][]): Encoded {
+		const search = new Search<Cause>();
+		const vars: Variable[] = [];
+		const byName = new Map<string, Variable>();
+		const position = new Map<Candidate, number>();
+		const cores = this.#rootCores(pool);
+		for (const [name, used] of pool.used) {
+			const cands = used.filter((c) => this.#extensionsOk(c, pool));
+			if (cands.length === 0) continue;
+			cands.sort((a, b) => this.#compare(name, a, b, cores));
+			const variable = { v: search.addVar(cands.length), name, cands };
+			vars.push(variable);
+			byName.set(name, variable);
+			cands.forEach((c, i) => position.set(c, i));
 		}
 
-		for (const [n, raw] of Object.entries(c.require)) {
-			const bad = adjust.unparsable.get(`require:${n}`);
-			if (bad !== undefined) {
-				note('relax:unparsable', n, raw, '(link dropped)', bad);
+		const cache = new Map<string, [Variable, Mask][]>();
+		const allowed = (name: string, text: string, constraint: Constraint) => {
+			const key = `${name}\0${text}`;
+			const hit = cache.get(key);
+			if (hit) return hit;
+			const masks = new Map<Variable, Mask>();
+			const offer = (c: Candidate) => {
+				const variable = byName.get(c.name);
+				const i = position.get(c);
+				if (!variable || i === undefined || !this.#provides(c, name, constraint)) return;
+				let mask = masks.get(variable);
+				if (!mask) masks.set(variable, (mask = emptyMask(variable.cands.length)));
+				setBit(mask, i);
+			};
+			for (const c of byName.get(name)?.cands ?? []) offer(c);
+			for (const c of pool.providers.get(name) ?? []) if (c.name !== name) offer(c);
+			const out = [...masks];
+			cache.set(key, out);
+			return out;
+		};
+
+		const unmet = (targets: [Variable, Mask][]): Term[] =>
+			targets.map(([x, mask]) => ({ v: x.v, mask: complement(mask, x.cands.length) }));
+
+		for (const [name, raw] of links) {
+			const text = this.#selfVersion(this.#root, raw);
+			if (
+				isPlatformName(name) &&
+				!(this.#dynamicPlatform(name) && pool.providers.has(name))
+			) {
 				continue;
 			}
-			const gate = adjust.requires.get(n);
-			const dynamic = this.#dynamicPlatform(n);
-			if (dynamic && this.#relax.extensions && !this.#canBeProvided(n)) {
-				note(
-					'relax:extension',
-					n,
-					raw,
-					'(unmet)',
-					`${n} is not provided by the target, required by ${label(c)}`
-				);
-				continue;
+			const constraint = this.#parse(text, `the root package requirement ${name}`);
+			if (this.#rootMeets(name, constraint)) continue;
+			if (this.#missing(pool, name)) {
+				this.#shared.sawMissingPackage = true;
+				if (this.#relax.missing) continue;
 			}
-			if (isPlatformName(n) && !dynamic) {
-				if (gate && !gate.post) note(gate.ruleId, n, raw, gate.effective, gate.reason);
-				continue;
-			}
-			let text = this.#selfVersion(c, raw);
-			let rule: Req['rule'];
-			if (gate) {
-				if (!gate.post) note(gate.ruleId, n, text, gate.effective, gate.reason);
-				rule = { ruleId: gate.ruleId, original: text };
-				text = gate.effective;
-			}
-			this.#addReq(
-				state,
-				n,
+			search.add(unmet(allowed(name, text, constraint)), {
+				kind: 'root',
+				name,
 				text,
-				c.name,
-				[
-					...first.chain,
-					`${label(c)} requires ${n} ${raw === 'self.version' ? `self.version (${c.version})` : text}`
-				],
-				rule
-			);
+				constraint
+			});
+		}
+
+		for (const variable of vars) {
+			const requires = new Map<
+				string,
+				{ mask: Mask; by: Candidate; name: string; text: string; constraint: Constraint }
+			>();
+			const conflicts = new Map<
+				string,
+				{ mask: Mask; by: Candidate; name: string; text: string; constraint: Constraint }
+			>();
+			const note = (
+				group: typeof requires,
+				c: Candidate,
+				i: number,
+				name: string,
+				text: string
+			) => {
+				const key = `${name}\0${text}`;
+				let entry = group.get(key);
+				if (!entry) {
+					const constraint = this.#parse(text, `${label(c)} link ${name}`);
+					entry = {
+						mask: emptyMask(variable.cands.length),
+						by: c,
+						name,
+						text,
+						constraint
+					};
+					group.set(key, entry);
+				}
+				setBit(entry.mask, i);
+			};
+			variable.cands.forEach((c, i) => {
+				const adjust = this.#gateAdjust(c);
+				for (const [n, raw] of Object.entries(c.require)) {
+					if (this.#staticPlatform(n) || adjust.unparsable.has(`require:${n}`)) continue;
+					if (this.#dynamicPlatform(n) && !pool.providers.has(n)) continue;
+					if (this.#missing(pool, n)) {
+						this.#shared.sawMissingPackage = true;
+						if (this.#relax.missing) continue;
+					}
+					const text = adjust.requires.get(n)?.effective ?? this.#selfVersion(c, raw);
+					note(requires, c, i, n, text);
+				}
+				for (const [n, raw] of Object.entries(c.conflict)) {
+					if (isPlatformName(n) || adjust.dropConflicts.has(n)) continue;
+					if (adjust.unparsable.has(`conflict:${n}`)) continue;
+					note(conflicts, c, i, n, this.#selfVersion(c, raw));
+				}
+			});
+			for (const r of requires.values()) {
+				if (this.#rootMeets(r.name, r.constraint)) continue;
+				const terms = [
+					{ v: variable.v, mask: r.mask },
+					...unmet(allowed(r.name, r.text, r.constraint))
+				];
+				search.add(terms, {
+					kind: 'dep',
+					by: r.by,
+					name: r.name,
+					text: r.text,
+					constraint: r.constraint
+				});
+			}
+			for (const r of conflicts.values()) {
+				for (const [other, mask] of allowed(r.name, r.text, r.constraint)) {
+					if (other === variable) continue;
+					search.add(
+						[
+							{ v: variable.v, mask: r.mask },
+							{ v: other.v, mask }
+						],
+						{ kind: 'conflict', by: r.by, name: r.name, text: r.text }
+					);
+				}
+			}
+		}
+
+		this.#encodeOwners(search, vars, byName);
+		for (const [name, raw] of Object.entries(this.#request.rootConflict ?? {})) {
+			if (isPlatformName(name)) continue;
+			const text = this.#selfVersion(this.#root, raw);
+			const constraint = this.#parse(text, `root conflict ${name}`);
+			for (const [other, mask] of allowed(name, text, constraint)) {
+				search.add([{ v: other.v, mask }], {
+					kind: 'conflict',
+					by: undefined,
+					name,
+					text
+				});
+			}
+		}
+		return { search, vars, byName, allowed };
+	}
+
+	// only one selected package may be, or replace, a given name
+	#encodeOwners(search: Search<Cause>, vars: Variable[], byName: Map<string, Variable>): void {
+		const owners = new Map<string, Map<Variable, Mask>>();
+		for (const variable of vars) {
+			variable.cands.forEach((c, i) => {
+				for (const n of Object.keys(c.replace)) {
+					if (n === c.name || isPlatformName(n)) continue;
+					let map = owners.get(n);
+					if (!map) owners.set(n, (map = new Map()));
+					let mask = map.get(variable);
+					if (!mask) map.set(variable, (mask = emptyMask(variable.cands.length)));
+					setBit(mask, i);
+				}
+			});
+		}
+		const rootReplaced = Object.keys(this.#request.rootReplace ?? {});
+		const names = new Set([...owners.keys(), ...rootReplaced]);
+		for (const name of names) {
+			const list = [...(owners.get(name) ?? [])];
+			const real = byName.get(name);
+			if (real) {
+				const mask = emptyMask(real.cands.length);
+				for (let i = 0; i < real.cands.length; i++) setBit(mask, i);
+				list.push([real, mask]);
+			}
+			const cause: Cause = { kind: 'owner', name };
+			if (rootReplaced.includes(name)) {
+				for (const [x, mask] of list) search.add([{ v: x.v, mask }], cause);
+				continue;
+			}
+			for (let a = 0; a < list.length; a++) {
+				for (let b = a + 1; b < list.length; b++) {
+					const [x, mx] = list[a] as [Variable, Mask];
+					const [y, my] = list[b] as [Variable, Mask];
+					search.add(
+						[
+							{ v: x.v, mask: mx },
+							{ v: y.v, mask: my }
+						],
+						cause
+					);
+				}
+			}
 		}
 	}
 
@@ -1301,278 +1336,195 @@ class Solver {
 
 	// #region search
 
-	async #propagate(state: State): Promise<{ fail?: Fail; open: [string, number][] }> {
-		for (;;) {
-			this.#signal?.throwIfAborted();
-			const open: [string, number][] = [];
-			const stalled: [string, Domain][] = [];
-			let progressed = false;
-			for (const name of [...state.pending]) {
-				const reqs = state.reqs.get(name) as Req[];
-				const unsat = reqs.filter((r) => !this.#satisfied(state, r));
-				if (unsat.length === 0) {
-					state.pending.delete(name);
-					continue;
-				}
-				const dom = await this.#domain(state, name, unsat);
-				if (dom.list.length === 0) {
-					// a virtual name with no known provider cannot be met later; failing now keeps the
-					// blame on the requirer instead of on every decision made since
-					const virtual = await this.#isVirtual(name);
-					if (virtual && this.#providerIndex.has(name)) {
-						stalled.push([name, dom]);
-						continue;
-					}
-					if (virtual && !isPlatformName(name)) {
-						this.#shared.sawMissingPackage = true;
-						if (this.#relax.missing) {
-							this.#dropMissing(state, name, unsat);
-							progressed = true;
-							continue;
-						}
-					}
-					return { fail: this.#failEmpty(state, name, unsat, dom), open };
-				}
-				if (dom.list.length === 1 && !dom.extendable) {
-					this.#select(
-						state,
-						dom.list[0] as Candidate,
-						unsat,
-						dom.culprits,
-						false,
-						dom.list
-					);
-					progressed = true;
-					continue;
-				}
-				open.push([name, dom.list.length + (dom.extendable ? 1 : 0)]);
+	// among versions of a relaxed core name, try first the one that keeps the most declared gates
+	#chooser(encoded: Encoded) {
+		return (v: number, domain: Mask, current: (u: number) => Mask): number => {
+			const variable = encoded.vars[v] as Variable;
+			const offered = variable.cands.map((_, i) => i).filter((i) => hasBit(domain, i));
+			if (!this.#relax.gates || !CORE_GATE.test(variable.name)) return offered[0] as number;
+			const declared: Constraint[] = [];
+			for (const other of encoded.vars) {
+				const mask = current(other.v);
+				if (hasBit(mask, other.cands.length)) continue;
+				const left = other.cands.filter((_, i) => hasBit(mask, i));
+				if (left.length !== 1) continue;
+				const only = left[0] as Candidate;
+				const raw = only.require[variable.name];
+				const parsed =
+					raw === undefined ? undefined : this.#tryParse(this.#selfVersion(only, raw));
+				if (parsed) declared.push(parsed);
 			}
-			if (progressed) continue;
-			if (open.length === 0 && stalled.length > 0) {
-				const [name, dom] = stalled[0] as [string, Domain];
-				return {
-					fail: this.#failEmpty(state, name, state.reqs.get(name) as Req[], dom),
-					open
-				};
+			let best = offered[0] as number;
+			let kept = -1;
+			for (const i of offered) {
+				const c = variable.cands[i] as Candidate;
+				const n = declared.filter((d) => this.#provides(c, variable.name, d)).length;
+				if (n > kept) {
+					kept = n;
+					best = i;
+				}
 			}
-			return { open };
-		}
+			return best;
+		};
 	}
 
-	/** Drops every unmet requirement on a name no repository offers, recording each. */
-	#dropMissing(state: State, name: string, unsat: readonly Req[]): void {
-		const dropped = new Set(unsat);
-		for (const r of unsat) {
-			const by =
-				r.byName === ''
-					? 'the root package'
-					: state.selected.get(r.byName)
-						? label((state.selected.get(r.byName) as Sel).cand)
-						: r.byName;
-			state.relaxed = [
-				...state.relaxed,
-				{
-					ruleId: 'relax:missing-package',
-					package: name,
-					requiredBy: r.byName === '' ? 'root' : by,
-					original: r.text,
-					effective: '(dropped)',
-					evidence: `${name} ${r.text} is required by ${by} but no repository offers it`
-				}
-			];
-		}
-		state.reqs.set(
-			name,
-			(state.reqs.get(name) as Req[]).filter((r) => !dropped.has(r))
-		);
-		state.pending.delete(name);
-	}
-
-	async #search(state: State, depth: number): Promise<Outcome> {
-		const { fail, open } = await this.#propagate(state);
-		if (fail) return { fail };
-		if (open.length === 0) return { state };
-		let best = open[0] as [string, number];
-		for (const entry of open) if (entry[1] < best[1]) best = entry;
-		const name = best[0];
-		const reqs = state.reqs.get(name) as Req[];
-		const unsat = reqs.filter((r) => !this.#satisfied(state, r));
-		const dom = await this.#domain(state, name, unsat);
-		return this.#decide(state, name, unsat, dom, depth);
-	}
-
-	async #decide(
-		state: State,
-		name: string,
-		unsat: readonly Req[],
-		dom: Domain,
-		depth: number
-	): Promise<Outcome> {
-		if (depth > this.stats.maxDepth) this.stats.maxDepth = depth;
-		const tried: string[] = [];
-		const culprits = new Set<string>();
-		let last: Fail | undefined;
-
-		const run = async (list: Candidate[]): Promise<Outcome | undefined> => {
-			for (const c of list) {
-				const dead = this.#deadOnArrival(state, c);
-				if (dead) {
-					for (const n of dead.culprits) if (n !== c.name) culprits.add(n);
-					last = {
-						name: c.name,
-						culprits: new Set(dead.culprits),
-						explain: () => dead.why,
-						tried: []
-					};
-					continue;
-				}
+	#run(encoded: Encoded) {
+		const { search, vars } = encoded;
+		const result = search.solve({
+			decision: (v) => {
 				this.#meter.spend('decisions');
 				this.#meter.checkDeadline();
 				this.#signal?.throwIfAborted();
 				this.stats.decisions++;
-				this.#shared.attempts.set(c.name, (this.#shared.attempts.get(c.name) ?? 0) + 1);
-				tried.push(c.version);
-				const hit = this.#memoHit(state, c);
-				if (hit) {
-					this.stats.memoHits++;
-					for (const n of hit) if (n !== c.name) culprits.add(n);
-					continue;
-				}
-				const child = state.clone();
-				this.#select(child, c, unsat, dom.culprits, true, list);
-				const out = await this.#search(child, depth + 1);
-				if (out.state) return out;
-				if (!out.fail.culprits.has(c.name)) return out;
+				const name = (vars[v] as Variable).name;
+				this.#shared.attempts.set(name, (this.#shared.attempts.get(name) ?? 0) + 1);
+			},
+			conflict: () => {
 				this.stats.backtracks++;
-				this.#learn(child, out.fail.culprits);
-				for (const n of out.fail.culprits) if (n !== c.name) culprits.add(n);
-				last = out.fail;
-			}
-			return undefined;
-		};
-
-		let out = await run(dom.list);
-		if (out) return out;
-		if (dom.extendable) {
-			out = await run(await this.#extend(state, name, unsat));
-			if (out) return out;
-		}
-		for (const n of dom.culprits) culprits.add(n);
-		const previous = last;
-		return {
-			fail: {
-				...(previous?.name ? { name: previous.name } : {}),
-				culprits,
-				explain:
-					previous?.explain ??
-					(() =>
-						`Every version of ${name} conflicts with an earlier choice or a remembered failure.`),
-				tried: [...(previous?.tried ?? []), `${name}: ${tried.join(', ')}`]
-			}
-		};
-	}
-
-	/** A candidate that needs a different version of a package already selected is not worth a branch. */
-	#deadOnArrival(
-		state: State,
-		c: Candidate
-	): { culprits: ReadonlySet<string>; why: string } | undefined {
-		const adjust = this.#gateAdjust(c);
-		for (const [n, raw] of Object.entries(c.require)) {
-			const sel = state.selected.get(n);
-			if (!sel || adjust.unparsable.has(`require:${n}`)) continue;
-			const text = adjust.requires.get(n)?.effective ?? this.#selfVersion(c, raw);
-			const constraint = this.#tryParse(text);
-			if (constraint && !this.#provides(sel.cand, n, constraint)) {
-				return {
-					culprits: sel.because,
-					why: `${label(c)} requires ${n} ${text}, but ${label(sel.cand)} is already selected.`
-				};
-			}
-		}
-		return undefined;
-	}
-
-	#memoHit(state: State, c: Candidate): string[] | undefined {
-		const list = this.#nogoods.get(`${c.name}@${c.version}`);
-		if (!list) return undefined;
-		for (const ng of list) {
-			const holds = ng.every(([n, v]) =>
-				n === c.name ? v === c.version : state.selected.get(n)?.cand.version === v
-			);
-			if (holds) return ng.map(([n]) => n);
-		}
-		return undefined;
-	}
-
-	#learn(child: State, culprits: ReadonlySet<string>): void {
-		if (culprits.size > 12 || this.#nogoodCount >= 5000) return;
-		const ng: [string, string][] = [];
-		for (const n of culprits) {
-			const sel = child.selected.get(n);
-			if (!sel || !sel.decided) return;
-			ng.push([n, sel.cand.version]);
-		}
-		this.#nogoodCount++;
-		for (const [n, v] of ng) {
-			const key = `${n}@${v}`;
-			this.#nogoods.set(key, [...(this.#nogoods.get(key) ?? []), ng]);
-		}
+				this.#meter.checkDeadline();
+				this.#signal?.throwIfAborted();
+			},
+			choose: this.#chooser(encoded)
+		});
+		this.stats.memoHits += search.learnedUses;
+		this.stats.maxDepth = Math.max(this.stats.maxDepth, search.maxLevel - 1);
+		return result;
 	}
 
 	// #endregion
 
 	// #region failures
 
-	#failEmpty(state: State, name: string, unsat: readonly Req[], dom: Domain): Fail {
-		return {
-			name,
-			culprits: new Set(dom.culprits),
-			explain: () => this.#explainEmpty(state, name, unsat),
-			tried: []
-		};
+	#causesOf(conflict: Nogood<Cause>): Cause[] {
+		const out: Cause[] = [];
+		const seen = new Set<Nogood<Cause>>();
+		const queue = [conflict];
+		while (queue.length > 0) {
+			const nogood = queue.shift() as Nogood<Cause>;
+			if (seen.has(nogood)) continue;
+			seen.add(nogood);
+			if (nogood.cause.from) queue.push(...nogood.cause.from);
+			else out.push(nogood.cause.input);
+		}
+		return out;
 	}
 
-	#classify(state: State, name: string, c: Candidate, unsat: readonly Req[]): string {
+	/** Names the requirement the failure turns on and explains why nothing meets it. */
+	#explain(pool: Pool, encoded: Encoded, conflict: Nogood<Cause>): BuildsmithError {
+		const causes = this.#causesOf(conflict);
+		type Link = Extract<Cause, { kind: 'root' | 'dep' }>;
+		const links = causes.filter((c): c is Link => c.kind === 'root' || c.kind === 'dep');
+		const chainOf = (c: Link): string[] => {
+			if (c.kind === 'root') {
+				const raw = this.#request.require[c.name] ?? this.#request.requireDev?.[c.name];
+				return [this.#rootLink(c.name, raw ?? c.text)];
+			}
+			const raw = c.by.require[c.name];
+			const shown = raw === 'self.version' ? `self.version (${c.by.version})` : c.text;
+			return [...(pool.chains.get(c.by) ?? []), `${label(c.by)} requires ${c.name} ${shown}`];
+		};
+		const deepest = (list: Link[]) =>
+			[...list].sort((a, b) => chainOf(b).length - chainOf(a).length)[0];
+		const empty = links.filter(
+			(c) => encoded.allowed(c.name, c.text, c.constraint).length === 0
+		);
+		let primary = deepest(empty);
+		if (!primary) {
+			const texts = new Map<string, Set<string>>();
+			for (const c of links) {
+				let set = texts.get(c.name);
+				if (!set) texts.set(c.name, (set = new Set()));
+				set.add(c.text);
+			}
+			const contested = links.filter((c) => (texts.get(c.name) as Set<string>).size > 1);
+			primary = deepest(contested.length > 0 ? contested : links);
+		}
+		if (!primary) {
+			const other = causes[0];
+			const name = other?.name ?? '';
+			return unsatisfiable(
+				`Every version of ${name} conflicts with something the root package needs.`,
+				name
+			);
+		}
+		const name = primary.name;
+		const reqs = [primary, ...links.filter((c) => c !== primary && c.name === name)];
+		const lines = [
+			this.#explainEmpty(
+				pool,
+				name,
+				reqs.map((r) => ({ ...r, chain: chainOf(r) }))
+			)
+		];
+		const rootText = this.#request.require[name] ?? this.#request.requireDev?.[name];
+		if (rootText !== undefined) {
+			const text = this.#selfVersion(this.#root, rootText);
+			const picked = encoded.allowed(
+				name,
+				text,
+				this.#parse(text, `root requirement ${name}`)
+			)[0];
+			const only = picked?.[0].cands.find((_, i) => hasBit(picked[1], i));
+			for (const r of reqs) {
+				if (r.kind !== 'dep' || !only || this.#provides(only, name, r.constraint)) continue;
+				lines.push(
+					`${label(r.by)} requires ${name} ${r.text}, but ${label(only)} is already selected.`
+				);
+				break;
+			}
+		}
+		for (const c of causes) {
+			if (c.kind === 'conflict') {
+				lines.push(
+					`${c.by ? label(c.by) : 'The root package'} conflicts with ${c.name} ${c.text}.`
+				);
+				break;
+			}
+		}
+		for (const c of causes) {
+			if (c.kind === 'owner') {
+				lines.push(`Only one selected package may provide the name ${c.name}.`);
+				break;
+			}
+		}
+		return unsatisfiable(lines.join('\n'), name);
+	}
+
+	#classify(pool: Pool, name: string, c: Candidate, unsat: readonly Constraint[]): string {
 		const info = this.#info(c);
 		if (info.unreadable) return info.unreadable;
 		if (!this.#stabilityOk(c, info)) {
 			return `is ${info.stability}, below the allowed stability ${this.#flags[c.name] === undefined ? this.#minimum : 'set for this package'}`;
 		}
-		for (const r of unsat) {
-			if (!this.#provides(c, name, r.constraint)) return `does not match ${r.text}`;
-		}
 		const platform = this.#platformReason(c);
 		if (platform) return platform;
 		for (const n of this.#missingProvidable(c)) {
-			if (!this.#canBeProvided(n)) {
+			if (!pool.providers.has(n)) {
 				return `requires ${n} ${c.require[n]}, which the target lacks and no known package provides`;
 			}
 		}
-		const clash = this.#clash(state, c);
-		if (clash) {
-			return clash.kind === 'selected'
-				? `another version is already selected (${clash.by})`
-				: clash.kind === 'owner'
-					? `its name is owned by ${clash.by}`
-					: `conflicts with ${clash.by}`;
-		}
-		return 'was not usable';
+		return unsat.every((r) => this.#provides(c, name, r))
+			? 'was ruled out by other requirements'
+			: 'does not match';
 	}
 
-	#explainEmpty(state: State, name: string, unsat: readonly Req[]): string {
+	#explainEmpty(
+		pool: Pool,
+		name: string,
+		unsat: readonly { text: string; constraint: Constraint; chain: string[] }[]
+	): string {
 		const lines: string[] = [];
-		const first = unsat[0] as Req;
+		const first = unsat[0] as { chain: string[] };
 		lines.push(`${first.chain.join('; ')}.`);
 		for (const r of unsat.slice(1, 4)) lines.push(`Also: ${r.chain.join('; ')}.`);
 		const head = this.#locked.get(name);
-		const pool = new Map<string, Candidate>();
-		if (head) pool.set(head.version, head);
-		for (const c of this.#repoLists.get(name) ?? [])
-			if (!pool.has(c.version)) pool.set(c.version, c);
-		for (const c of this.#providerIndex.get(name) ?? []) pool.set(`${c.name} ${c.version}`, c);
+		const known = new Map<string, Candidate>();
+		if (head) known.set(head.version, head);
+		for (const c of pool.lists.get(name) ?? [])
+			if (!known.has(c.version)) known.set(c.version, c);
+		for (const c of pool.providers.get(name) ?? []) known.set(label(c), c);
 		const wanted = [...new Set(unsat.map((r) => r.text))].join(' and ');
-		if (pool.size === 0) {
+		if (known.size === 0) {
 			lines.push(
 				isPlatformName(name)
 					? `${name} is not on the target, and no known package provides or replaces it.`
@@ -1585,13 +1537,16 @@ class Solver {
 				`${name} is locked at ${head?.version} and is not in the update list. Add it to the update list to let it move.`
 			);
 		}
-		const all = [...pool.values()];
-		const matches = (c: Candidate) => unsat.every((r) => this.#provides(c, name, r.constraint));
+		const all = [...known.values()];
+		const constraints = unsat.map((r) => r.constraint);
+		const matches = (c: Candidate) => constraints.every((r) => this.#provides(c, name, r));
 		const usable = all.filter(matches);
 		const others = all.filter((c) => !matches(c));
 		const show = (c: Candidate) => {
 			const who = c.name === name ? c.version : `${label(c)} (provides ${name})`;
-			return `  ${who}: ${this.#classify(state, name, c, unsat)}`;
+			const reason = this.#classify(pool, name, c, constraints);
+			const missed = unsat.find((r) => !this.#provides(c, name, r.constraint));
+			return `  ${who}: ${reason === 'does not match' && missed ? `does not match ${missed.text}` : reason}`;
 		};
 		const listed = (list: Candidate[], cap: number) => {
 			for (const c of list.slice(0, cap)) lines.push(show(c));
@@ -1615,16 +1570,16 @@ class Solver {
 
 	// #endregion
 
+	// #region result
+
 	/** Core links and conflicts of the selected packages that the selected core falls outside of. */
-	#exceededGates(state: State, sels: readonly Sel[]): Relaxation[] {
+	#exceededGates(
+		providerOf: (n: string) => Candidate | undefined,
+		sels: readonly Candidate[]
+	): Relaxation[] {
 		if (!this.#relax.gates) return [];
 		const out: Relaxation[] = [];
-		const providerOf = (n: string): Candidate | undefined => {
-			for (const e of state.provided.get(n) ?? []) if (e.pkg !== '') return e.cand;
-			return undefined;
-		};
-		for (const sel of sels) {
-			const c = sel.cand;
+		for (const c of sels) {
 			for (const [n, raw] of Object.entries(c.require)) {
 				if (!CORE_GATE.test(n)) continue;
 				const have = providerOf(n);
@@ -1662,155 +1617,195 @@ class Solver {
 		return out;
 	}
 
-	#snapshot(): SolveStats {
-		return snapshotOf(this.#shared);
+	#missingNote(pool: Pool, name: string, text: string, by: Candidate | undefined): Relaxation {
+		return {
+			ruleId: 'relax:missing-package',
+			package: name,
+			requiredBy: by ? label(by) : 'root',
+			original: text,
+			effective: '(dropped)',
+			evidence: `${name} ${text} is required by ${by ? label(by) : 'the root package'} but no repository offers it`
+		};
 	}
 
-	async run(): Promise<SolveResult> {
-		try {
-			return await this.#solve();
-		} catch (error) {
-			throw withStats(error, this.#shared);
-		}
+	#extensionNote(name: string, text: string, by: Candidate | undefined): Relaxation {
+		return {
+			ruleId: 'relax:extension',
+			package: name,
+			requiredBy: by ? label(by) : 'root',
+			original: text,
+			effective: '(unmet)',
+			evidence: `${name} is not provided by the target, required by ${by ? label(by) : 'the root package'}`
+		};
 	}
 
-	async #solve(): Promise<SolveResult> {
-		const req = this.#request;
-		const root = new State();
-		const rootCand = pseudoCandidate(
-			'',
-			req.rootVersion ?? ROOT_DEFAULT_VERSION,
-			req.rootReplace ?? {},
-			req.rootProvide ?? {}
-		);
-		const rootNote =
-			req.rootVersion === undefined
-				? `${ROOT_DEFAULT_VERSION}, the default for a root package without a version`
-				: req.rootVersion;
-		const rootChain = (name: string, text: string) => [
-			`root requires ${name} ${text === 'self.version' ? `self.version (${rootNote})` : text}`
-		];
-		this.#register(root, rootCand);
-		for (const n of Object.keys(req.rootReplace ?? {})) root.owners.set(n, '');
-		for (const [n, raw] of Object.entries(req.rootConflict ?? {})) {
-			if (isPlatformName(n)) continue;
-			const text = this.#selfVersion(rootCand, raw);
-			root.conflicts.set(n, [
-				...(root.conflicts.get(n) ?? []),
-				{ owner: '', constraint: this.#parse(text, `root conflict ${n}`), text }
-			]);
-		}
-
-		const links: [string, string][] = [
-			...Object.entries(req.require),
-			...(req.dev ? Object.entries(req.requireDev ?? {}) : [])
-		];
-		for (const [name, raw] of links) {
-			const text = this.#selfVersion(rootCand, raw);
-			if (
-				isPlatformName(name) &&
-				!(this.#dynamicPlatform(name) && this.#canBeProvided(name))
-			) {
-				this.#checkRootPlatform(name, text, root);
+	/** The relaxations one selected package needed. */
+	#notes(pool: Pool, c: Candidate): Relaxation[] {
+		const adjust = this.#gateAdjust(c);
+		const out: Relaxation[] = [];
+		const note = (
+			ruleId: string,
+			n: string,
+			original: string,
+			effective: string,
+			why: string
+		) =>
+			out.push({
+				ruleId,
+				package: n,
+				requiredBy: label(c),
+				original,
+				effective,
+				evidence: why
+			});
+		for (const [n, raw] of Object.entries(c.conflict)) {
+			const dropped = adjust.dropConflicts.get(n);
+			if (dropped !== undefined) {
+				if (!dropped.post) note(dropped.ruleId, n, raw, '(removed)', dropped.reason);
 				continue;
 			}
-			this.#addReq(root, name, text, '', rootChain(name, raw));
+			const bad = adjust.unparsable.get(`conflict:${n}`);
+			if (bad !== undefined) note('relax:unparsable', n, raw, '(link dropped)', bad);
 		}
-		for (const [name, raw] of Object.entries(req.rootConflict ?? {})) {
-			if (!isPlatformName(name)) continue;
-			const text = this.#selfVersion(rootCand, raw);
-			const have = this.#platform[name];
-			if (
-				have !== undefined &&
-				this.#parse(text, `root conflict ${name}`).satisfiedBy(
-					this.#platformVersion(name, have)
-				)
-			) {
-				throw unsatisfiable(
-					`root conflicts with ${name} ${text}, and the target provides ${name} ${have}.`
-				);
+		for (const [n, raw] of Object.entries(c.require)) {
+			const bad = adjust.unparsable.get(`require:${n}`);
+			if (bad !== undefined) {
+				note('relax:unparsable', n, raw, '(link dropped)', bad);
+				continue;
+			}
+			const gate = adjust.requires.get(n);
+			if (this.#dynamicPlatform(n) && !pool.providers.has(n)) {
+				out.push(this.#extensionNote(n, raw, c));
+				continue;
+			}
+			if (gate && !gate.post) {
+				note(gate.ruleId, n, this.#selfVersion(c, raw), gate.effective, gate.reason);
+			}
+			if (this.#relax.missing && this.#missing(pool, n)) {
+				out.push(this.#missingNote(pool, n, this.#selfVersion(c, raw), c));
 			}
 		}
-
-		for (const [name] of links) {
-			if (!isPlatformName(name) && !this.#locked.has(name)) await this.#repoList(name);
-		}
-
-		const outcome = await this.#search(root, 0);
-		if (!outcome.state) {
-			const fail = outcome.fail;
-			const tried = fail.tried.length > 0 ? `\nTried: ${fail.tried.join('; ')}` : '';
-			throw unsatisfiable(fail.explain() + tried, fail.name);
-		}
-		return this.#result(outcome.state);
+		return out;
 	}
 
-	#checkRootPlatform(name: string, text: string, root: State): void {
-		if (name === 'hhvm') return;
-		const have = this.#platform[name];
-		const constraint = this.#parse(text, `root requirement ${name}`);
-		if (have === undefined) {
-			if (isProvidablePlatformName(name)) {
-				this.#shared.sawMissingExtension = true;
-				if (this.#relax.extensions) {
-					root.relaxed = [
-						...root.relaxed,
-						{
-							ruleId: 'relax:extension',
-							package: name,
-							requiredBy: 'root',
-							original: text,
-							effective: '(unmet)',
-							evidence: `${name} is not provided by the target, required by the root package`
-						}
-					];
-					return;
+	#result(
+		pool: Pool,
+		encoded: Encoded,
+		model: Int32Array,
+		links: [string, string][],
+		rootNotes: Relaxation[]
+	): SolveResult {
+		const chosen = new Map<string, Candidate>();
+		for (const x of encoded.vars) {
+			const i = model[x.v] as number;
+			if (i >= 0) chosen.set(x.name, x.cands[i] as Candidate);
+		}
+		const satisfiers = (name: string, constraint: Constraint): Candidate[] => {
+			const offered = [
+				chosen.get(name),
+				...(pool.providers.get(name) ?? []).filter(
+					(c) => c.name !== name && chosen.get(c.name) === c
+				)
+			];
+			return offered.filter(
+				(c): c is Candidate => c !== undefined && this.#provides(c, name, constraint)
+			);
+		};
+
+		interface Selected {
+			cand: Candidate;
+			chain: string[];
+			byRoot: boolean;
+			rules: { name: string; rule: Rule }[];
+		}
+		const selected = new Map<string, Selected>();
+		const platformBy = new Map<string, Set<string>>();
+		const queue: {
+			name: string;
+			text: string;
+			chain: string[];
+			byRoot: boolean;
+			rule?: Rule;
+		}[] = [];
+		const enqueue = (
+			name: string,
+			text: string,
+			chain: string[],
+			byRoot: boolean,
+			rule?: Rule
+		) => {
+			queue.push({ name, text, chain, byRoot, ...(rule ? { rule } : {}) });
+		};
+		for (const [name, raw] of links) {
+			if (this.#staticPlatform(name)) continue;
+			enqueue(name, this.#selfVersion(this.#root, raw), [this.#rootLink(name, raw)], true);
+		}
+		for (let head = 0; head < queue.length; head++) {
+			const req = queue[head] as (typeof queue)[number];
+			const constraint = this.#parse(req.text, req.chain.at(-1) as string);
+			if (this.#rootMeets(req.name, constraint)) continue;
+			for (const c of satisfiers(req.name, constraint)) {
+				if (isPlatformName(req.name)) {
+					let names = platformBy.get(c.name);
+					if (!names) platformBy.set(c.name, (names = new Set()));
+					names.add(req.name);
+				}
+				const have = selected.get(c.name);
+				if (have) {
+					if (req.rule) have.rules.push({ name: req.name, rule: req.rule });
+					continue;
+				}
+				selected.set(c.name, {
+					cand: c,
+					chain: req.chain,
+					byRoot: req.byRoot,
+					rules: req.rule ? [{ name: req.name, rule: req.rule }] : []
+				});
+				const adjust = this.#gateAdjust(c);
+				for (const [n, raw] of Object.entries(c.require)) {
+					if (this.#staticPlatform(n) || adjust.unparsable.has(`require:${n}`)) continue;
+					if (this.#dynamicPlatform(n) && !pool.providers.has(n)) continue;
+					const declared = this.#selfVersion(c, raw);
+					const gate = adjust.requires.get(n);
+					const text = gate?.effective ?? declared;
+					const shown = raw === 'self.version' ? `self.version (${c.version})` : text;
+					enqueue(
+						n,
+						text,
+						[...req.chain, `${label(c)} requires ${n} ${shown}`],
+						false,
+						gate ? { ruleId: gate.ruleId, original: declared } : undefined
+					);
 				}
 			}
-			throw unsatisfiable(`root requires ${name} ${text}, which the target lacks.`);
 		}
-		if (!this.#platformMeets(name, constraint, have)) {
-			throw unsatisfiable(
-				`root requires ${name} ${text} but the target provides ${name} ${have}.`
+
+		const sels = [...selected.values()];
+		const cands = sels.map((s) => s.cand);
+		const providing = (n: string): Candidate[] =>
+			cands.filter(
+				(c) => c.name === n || c.provide[n] !== undefined || c.replace[n] !== undefined
 			);
-		}
-	}
 
-	#result(state: State): SolveResult {
-		const sels = [...state.selected.values()].sort((a, b) => a.order - b.order);
-
-		const byName = (name: string): string[] =>
-			(state.provided.get(name) ?? []).map((e) => e.pkg).filter((p) => p !== '');
 		const nonDev = new Set<string>();
-		const queue: string[] = [];
-		const tracked = (name: string) => !isPlatformName(name) || this.#dynamicPlatform(name);
-		for (const [name] of Object.entries(this.#request.require)) {
-			if (tracked(name)) queue.push(...byName(name));
-		}
-		while (queue.length > 0) {
-			const pkg = queue.pop() as string;
-			if (nonDev.has(pkg)) continue;
-			nonDev.add(pkg);
-			const sel = state.selected.get(pkg) as Sel;
-			for (const dep of Object.keys(sel.cand.require)) {
-				if (tracked(dep)) queue.push(...byName(dep));
-			}
+		const tracked = (n: string) => !this.#staticPlatform(n);
+		const walk: Candidate[] = [];
+		for (const name of Object.keys(this.#request.require))
+			if (tracked(name)) walk.push(...providing(name));
+		while (walk.length > 0) {
+			const c = walk.pop() as Candidate;
+			if (nonDev.has(c.name)) continue;
+			nonDev.add(c.name);
+			for (const dep of Object.keys(c.require))
+				if (tracked(dep)) walk.push(...providing(dep));
 		}
 
-		const byOrder = (a: Candidate, b: Candidate) =>
+		const byName = (a: Candidate, b: Candidate) =>
 			a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
-		const packages = sels
-			.filter((s) => nonDev.has(s.cand.name))
-			.map((s) => s.cand)
-			.sort(byOrder);
-		const packagesDev = sels
-			.filter((s) => !nonDev.has(s.cand.name))
-			.map((s) => s.cand)
-			.sort(byOrder);
 
 		const aliases: LockAlias[] = [];
 		for (const [name, list] of this.#rootAliases) {
-			const sel = state.selected.get(name);
+			const sel = selected.get(name);
 			if (!sel) continue;
 			const norm = this.#info(sel.cand).norm;
 			for (const a of list) {
@@ -1828,22 +1823,31 @@ class Solver {
 		const names = Object.keys(STABILITY_LEVEL) as Stability[];
 		const unstable: Relaxation[] = sels
 			.filter(
-				(sel) =>
-					this.#relax.stable.has(sel.cand.name) &&
-					STABILITY_LEVEL[this.#info(sel.cand).stability] >
-						this.#baseStabilityLevel(sel.cand)
+				(s) =>
+					this.#relax.stable.has(s.cand.name) &&
+					STABILITY_LEVEL[this.#info(s.cand).stability] > this.#baseStabilityLevel(s.cand)
 			)
-			.map((sel) => ({
+			.map((s) => ({
 				ruleId: 'relax:stability',
-				package: sel.cand.name,
-				requiredBy: (sel.chain.at(-1) ?? 'root').split(' requires ')[0] as string,
-				original: `stability ${names.find((n) => STABILITY_LEVEL[n] === this.#baseStabilityLevel(sel.cand))}`,
-				effective: `${this.#info(sel.cand).stability} ${sel.cand.version}`,
+				package: s.cand.name,
+				requiredBy: (s.chain.at(-1) ?? 'root').split(' requires ')[0] as string,
+				original: `stability ${names.find((n) => STABILITY_LEVEL[n] === this.#baseStabilityLevel(s.cand))}`,
+				effective: `${this.#info(s.cand).stability} ${s.cand.version}`,
 				evidence: 'no version at the allowed stability fits'
 			}));
+
+		const rootMissing = this.#relax.missing
+			? links
+					.filter(([name]) => this.#missing(pool, name))
+					.map(([name, raw]) =>
+						this.#missingNote(pool, name, this.#selfVersion(this.#root, raw), undefined)
+					)
+			: [];
 		const relaxations = [
-			...state.relaxed,
-			...this.#exceededGates(state, sels),
+			...rootNotes,
+			...rootMissing,
+			...cands.flatMap((c) => this.#notes(pool, c)),
+			...this.#exceededGates((n) => providing(n)[0], cands),
 			...unstable,
 			...this.#relax.dropped
 		]
@@ -1851,35 +1855,66 @@ class Solver {
 			.sort((a, b) => RULE_RANK(a[0].ruleId) - RULE_RANK(b[0].ruleId) || a[1] - b[1])
 			.map(([r]) => r);
 
+		const reasonOf = (s: Selected): DecisionReason => {
+			const c = s.cand;
+			const info = this.#info(c);
+			if (
+				s.rules.some(
+					(r) => !this.#provides(c, r.name, this.#parse(r.rule.original, r.name))
+				)
+			)
+				return 'relaxed';
+			if (
+				this.#request.preferStable &&
+				info.stability === 'stable' &&
+				(encoded.byName.get(c.name)?.cands ?? []).some(
+					(o) => o !== c && this.#info(o).stability !== 'stable' && this.#newer(o, c)
+				)
+			) {
+				return 'preferred-stable';
+			}
+			if (this.#locked.get(c.name) === c) return 'locked';
+			return s.byRoot ? 'root' : 'required';
+		};
+
+		// preferred-stable also covers a minimum stability that let newer unstable versions into the pool
+		const unstableNewer = (c: Candidate) =>
+			this.#request.preferStable &&
+			this.#info(c).stability === 'stable' &&
+			(pool.lists.get(c.name) ?? []).some(
+				(o) =>
+					o !== c &&
+					this.#info(o).stability !== 'stable' &&
+					this.#stabilityOk(o, this.#info(o)) &&
+					this.#newer(o, c)
+			);
+
 		return {
-			packages,
-			packagesDev,
+			packages: cands.filter((c) => nonDev.has(c.name)).sort(byName),
+			packagesDev: cands.filter((c) => !nonDev.has(c.name)).sort(byName),
 			aliases,
 			decisions: sels.map((s) => {
-				const satisfiesPlatform = [...state.reqs.keys()].filter(
-					(n) =>
-						isPlatformName(n) &&
-						(state.provided.get(n) ?? []).some((e) => e.pkg === s.cand.name)
-				);
+				const platform = platformBy.get(s.cand.name);
+				const why = reasonOf(s);
 				return {
 					name: s.cand.name,
 					version: s.cand.version,
-					why: s.why,
+					why: why !== 'relaxed' && unstableNewer(s.cand) ? 'preferred-stable' : why,
 					chain: s.chain,
-					...(satisfiesPlatform.length > 0 ? { satisfiesPlatform } : {})
+					...(platform ? { satisfiesPlatform: [...platform] } : {})
 				};
 			}),
 			relaxations,
 			derived: relaxations.length > 0,
-			abandoned: sels
-				.filter((s) => s.cand.abandoned)
-				.map((s) => ({
-					name: s.cand.name,
-					version: s.cand.version,
-					replacement: typeof s.cand.abandoned === 'string' ? s.cand.abandoned : undefined
+			abandoned: cands
+				.filter((c) => c.abandoned)
+				.map((c) => ({
+					name: c.name,
+					version: c.version,
+					replacement: typeof c.abandoned === 'string' ? c.abandoned : undefined
 				})),
-			reused: sels.filter((s) => s.fromLock).map((s) => s.cand.name),
-			stats: this.#snapshot(),
+			reused: cands.filter((c) => this.#locked.get(c.name) === c).map((c) => c.name),
+			stats: snapshotOf(this.#shared),
 			minimumStability: this.#minimum,
 			stabilityFlags: this.#flags,
 			preferStable: this.#request.preferStable ?? false,
@@ -1899,18 +1934,92 @@ class Solver {
 			warnings: relaxations.map(warningOf)
 		};
 	}
+
+	// #endregion
+
+	/** Root platform links the target answers. Returns the ones a retry left unmet. */
+	#checkRootPlatform(links: [string, string][], pool: Pool): Relaxation[] {
+		const out: Relaxation[] = [];
+		for (const [name, raw] of links) {
+			if (!isPlatformName(name) || name === 'hhvm') continue;
+			if (this.#dynamicPlatform(name) && pool.providers.has(name)) continue;
+			const text = this.#selfVersion(this.#root, raw);
+			const have = this.#platform[name];
+			const constraint = this.#parse(text, `root requirement ${name}`);
+			if (have === undefined) {
+				if (isProvidablePlatformName(name)) {
+					this.#shared.sawMissingExtension = true;
+					if (this.#relax.extensions) {
+						out.push(this.#extensionNote(name, text, undefined));
+						continue;
+					}
+				}
+				throw unsatisfiable(`root requires ${name} ${text}, which the target lacks.`);
+			}
+			if (!this.#platformMeets(name, constraint, have)) {
+				throw unsatisfiable(
+					`root requires ${name} ${text} but the target provides ${name} ${have}.`
+				);
+			}
+		}
+		for (const [name, raw] of Object.entries(this.#request.rootConflict ?? {})) {
+			if (!isPlatformName(name)) continue;
+			const text = this.#selfVersion(this.#root, raw);
+			const have = this.#platform[name];
+			if (
+				have !== undefined &&
+				this.#parse(text, `root conflict ${name}`).satisfiedBy(
+					this.#platformVersion(name, have)
+				)
+			) {
+				throw unsatisfiable(
+					`root conflicts with ${name} ${text}, and the target provides ${name} ${have}.`
+				);
+			}
+		}
+		return out;
+	}
+
+	async run(): Promise<SolveResult> {
+		try {
+			return await this.#solve();
+		} catch (error) {
+			throw withStats(error, this.#shared);
+		}
+	}
+
+	async #solve(): Promise<SolveResult> {
+		const req = this.#request;
+		const links: [string, string][] = [
+			...Object.entries(req.require),
+			...(req.dev ? Object.entries(req.requireDev ?? {}) : [])
+		];
+		for (let complete = false; ; complete = true) {
+			const pool = await this.#walk(links, complete);
+			const rootNotes = this.#checkRootPlatform(links, pool);
+			const encoded = this.#encode(pool, links);
+			const result = this.#run(encoded);
+			if (result.model) {
+				return this.#result(pool, encoded, result.model, links, rootNotes);
+			}
+			// the lock shortcut left versions out, so try again with every one before giving up
+			if (!complete && pool.partial.size > 0) continue;
+			throw this.#explain(pool, encoded, result.conflict);
+		}
+	}
 }
 
 /**
  * Chooses a package set for the root requirements from the repositories, preferring locked
- * versions that still fit. Selection is greedy with propagation and a bounded, memoized backtrack.
+ * versions that still fit and then the newest ones.
  *
  * The plain solve runs first. Only when it fails does the solver retry with escalating, recorded
  * relaxations, in this order: extensions the target lacks, core and php gates, stability for the
  * failing package, require-dev links, unparsable links, and last of all required names that no
  * repository offers. Each retry adds one to `stats.decisions` and spends one `decisions` unit, and
- * so does each candidate tried at a branch. A relaxed result has `derived: true`, and every
- * relaxation is in `relaxations` and `warnings`. An unreadable root link is never relaxed.
+ * so does each version the search chooses. Metadata is fetched once across retries. A relaxed
+ * result has `derived: true`, and every relaxation is in `relaxations` and `warnings`. An
+ * unreadable root link is never relaxed.
  *
  * @throws {BuildsmithError} `Unsatisfiable` with `detail.explanation` when no set fits,
  * `UnsupportedFeature` for an unreadable root link or platform version, and `BudgetExhausted`
@@ -1925,7 +2034,7 @@ type Attempt =
 
 // the plain solve first, then each relaxation step adds to the one before and stops at the first success
 async function solveRelaxing(request: SolveRequest): Promise<SolveResult> {
-	const shared = newShared();
+	const shared = newShared(request.meter.budget.maxConcurrentFetches);
 	let first = true;
 	const attempt = async (relax: Relax, req: SolveRequest = request): Promise<Attempt> => {
 		try {
@@ -1964,7 +2073,7 @@ async function solveRelaxing(request: SolveRequest): Promise<SolveResult> {
 	const stable = new Set<string>();
 	const widenStability = async (from: Attempt): Promise<Attempt> => {
 		let out = from;
-		for (let i = 0; i < 8 && out.fail; i++) {
+		for (let i = 0; i < 32 && out.fail; i++) {
 			const name = out.fail.detail?.failing as string | undefined;
 			if (!name || stable.has(name)) break;
 			stable.add(name);

@@ -1,5 +1,6 @@
 import type { BudgetMeter } from '../core/budget';
 import { BuildsmithError } from '../core/errors';
+import { sha256Hex } from '../core/hash';
 import type { Host } from '../core/types';
 import { publicHttpsRemote } from '../git/transport/http';
 import {
@@ -33,12 +34,16 @@ export interface RegistryOptions {
 	meter: BudgetMeter;
 	/** Decides which hosts a request may use. Default `publicHttpsRemote`. */
 	allowRemote?: (url: URL) => boolean;
-	/** Bodies and validators by URL. Share one map between repositories to reuse them. */
+	/** Stored bodies and validators by URL. Share one cache to reuse them; see `openDocumentCache`. */
 	cache?: DocumentCache;
 	/** Largest JSON document accepted, in bytes. Default 4 MiB. */
 	maxDocumentBytes?: number;
 	/** Largest provider index accepted, in bytes. Default 32 MiB. */
 	maxIndexBytes?: number;
+	/** Milliseconds a stored document is fresh when the server sends no `max-age`. Default ten minutes. */
+	freshMs?: number;
+	/** Answers from the cache only and sends no request. A document that was never stored throws. */
+	offline?: boolean;
 }
 
 /** Options for a Composer HTTP repository. */
@@ -103,12 +108,18 @@ export function composerRepository(options: ComposerRepositoryOptions): SolverRe
 	const dev = options.dev === true;
 	const documentCap = options.maxDocumentBytes ?? DOCUMENT_CAP;
 	const indexCap = options.maxIndexBytes ?? INDEX_CAP;
+	let access: Access = { headers: {} };
 	const fetchOptions = (maxBytes: number, signal?: AbortSignal): FetchOptions => ({
 		meter,
 		allowRemote,
 		maxBytes,
 		cache,
 		accept: 'application/json',
+		headers: access.headers,
+		authHost: access.authHost,
+		...(access.scope ? { scope: access.scope } : {}),
+		freshMs: options.freshMs,
+		offline: options.offline === true,
 		...(signal ? { signal } : {})
 	});
 	const indexOptions = (signal?: AbortSignal) => fetchOptions(indexCap, signal);
@@ -126,6 +137,7 @@ export function composerRepository(options: ComposerRepositoryOptions): SolverRe
 		return root;
 	};
 	const readRoot = async (signal?: AbortSignal): Promise<Json> => {
+		access = await accessFor(host, packagesUrl);
 		const doc = await guardedFetch(host, packagesUrl, fetchOptions(documentCap, signal));
 		if (!doc) {
 			throw new BuildsmithError('NetworkFailure', `no packages.json at ${packagesUrl}`, {
@@ -175,16 +187,15 @@ export function composerRepository(options: ComposerRepositoryOptions): SolverRe
 	): Promise<Json[]> => {
 		const template = doc['metadata-url'];
 		if (typeof template !== 'string') return [];
-		const out: Json[] = [];
-		for (const target of dev ? [name, `${name}~dev`] : [name]) {
+		const documents = (dev ? [name, `${name}~dev`] : [name]).map(async (target) => {
 			const fetched = await guardedFetch(
 				host,
 				at(template, { package: target }),
 				fetchOptions(documentCap, signal)
 			);
-			if (fetched) out.push(...recordsFor(documentOf(fetched.bytes, target), name));
-		}
-		return out;
+			return fetched ? recordsFor(documentOf(fetched.bytes, target), name) : [];
+		});
+		return (await Promise.all(documents)).flat();
 	};
 
 	const load = async (name: string, signal?: AbortSignal): Promise<Candidate[] | null> => {
@@ -273,7 +284,9 @@ export function packageRepository(definitions: readonly Json[]): Repository {
 		}
 		const dist = distOf(definition.dist);
 		const source = sourceOf(definition.source);
-		if (!dist && !source) throw refuse(`${name} has neither a dist nor a source`);
+		if (!dist && !source && definition.type !== 'metapackage') {
+			throw refuse(`${name} has neither a dist nor a source`);
+		}
 		if (dist) publicUrl(dist.url, `${name} dist`);
 		if (source) publicUrl(source.url, `${name} source`);
 		byName.set(name, [...(byName.get(name) ?? []), candidateOf(name, definition)]);
@@ -616,6 +629,21 @@ function documentOf(bytes: Uint8Array, source: string): Json {
 
 function fill(template: string, values: Record<string, string>): string {
 	return template.replace(/%(\w+)%/g, (all, key: string) => values[key] ?? all);
+}
+
+type Access = { headers: Record<string, string>; authHost?: string; scope?: string };
+
+/**
+ * The credential the host leases for a repository URL, as a request header bound to that URL's
+ * host. The scope is a digest of the header and keys the in-memory cache for that host only.
+ */
+async function accessFor(host: Pick<Host, 'credentials'>, url: string): Promise<Access> {
+	const authHost = new URL(url).host;
+	const lease = await host.credentials.lease({ host: authHost, purpose: 'read' });
+	if (!lease) return { headers: {}, authHost };
+	const value =
+		lease.scheme === 'bearer' ? `Bearer ${lease.value}` : `Basic ${btoa(lease.value)}`;
+	return { headers: { authorization: value }, authHost, scope: sha256Hex(value) };
 }
 
 function refuse(message: string): BuildsmithError {
