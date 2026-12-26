@@ -11,7 +11,7 @@ export interface TreeChange {
  * @param current - Existing path-to-content-identity mapping.
  * @param incoming - Incoming path-to-content-identity mapping.
  * @returns Changes in path order, including unchanged files.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function diffTrees(
 	current: ReadonlyMap<string, string>,
@@ -46,7 +46,7 @@ export interface Conflict {
  * @param owners - Path to the owner that currently holds it.
  * @param claimant - The owner making the sync.
  * @returns One conflict per incoming path held by someone else, in incoming order.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function detectConflicts(
 	incoming: readonly string[],
@@ -72,7 +72,7 @@ export const DEFAULT_POLL_MINUTES = 60;
  *
  * @param minutes - The interval a caller asked for.
  * @returns The interval to schedule, or 0 for no polling.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function clampInterval(minutes: number): number {
 	if (!Number.isFinite(minutes) || minutes <= 0) return 0;
@@ -96,7 +96,7 @@ export interface PollState {
  * @param nowMs - Epoch milliseconds.
  * @param limit - Most remotes to return in one batch. Defaults to 3.
  * @returns The ids to poll now.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function duePolls(states: readonly PollState[], nowMs: number, limit = 3): string[] {
 	return states
@@ -115,7 +115,7 @@ export function duePolls(states: readonly PollState[], nowMs: number, limit = 3)
  * @param attempt - The consecutive refusal count, starting at 1.
  * @param retryAfterSeconds - The provider's `Retry-After`, when it sent one.
  * @returns Milliseconds to wait.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function backoffMs(attempt: number, retryAfterSeconds?: number | null): number {
 	if (retryAfterSeconds !== undefined && retryAfterSeconds !== null && retryAfterSeconds > 0) {

@@ -31,7 +31,7 @@ async function object(type: GitPushObject['type'], data: Uint8Array): Promise<Gi
 	return { type, data, id: Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('') };
 }
 
-/** Creates a Git blob from UTF-8 text or bytes. @param content - Blob contents. @returns The blob and its object ID. @since 1.0.0 */
+/** Creates a Git blob from UTF-8 text or bytes. @param content - Blob contents. @returns The blob and its object ID. @since 0.1.0 */
 export async function createGitBlob(content: string | Uint8Array): Promise<GitObject> {
 	return object(
 		'blob',
@@ -44,7 +44,7 @@ export async function createGitBlob(content: string | Uint8Array): Promise<GitOb
  *
  * @param entries - Immediate children, in any order.
  * @returns The tree and its object ID.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function createGitTree(entries: readonly GitObjectTreeEntry[]): Promise<GitObject> {
 	const seen = new Set<string>();
@@ -94,7 +94,7 @@ export async function createGitTree(entries: readonly GitObjectTreeEntry[]): Pro
  * @param committer - Committer identity.
  * @param message - Commit message.
  * @returns The commit and its object ID.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function createGitCommit(
 	tree: string,

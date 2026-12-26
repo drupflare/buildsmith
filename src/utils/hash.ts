@@ -3,7 +3,7 @@
  *
  * @param input - Bytes or text to hash.
  * @returns The digest as lowercase hexadecimal.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function sha256(input: string | Uint8Array): Promise<string> {
 	const bytes =

@@ -49,7 +49,7 @@ interface Action {
  * @param options - Project path, origin and optional per-commit ceilings.
  * @returns A commit provider for the project.
  * @throws {TypeError} If the project path, origin or a ceiling is invalid.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function createGitLabProvider(options: GitLabProviderOptions): CommitProvider {
 	const { repo } = options;

@@ -93,7 +93,7 @@ async function bounded(response: Response, limit: number): Promise<Uint8Array> {
  *
  * @param options - Remote, scoped token, branch, expected head, new objects, and byte limit.
  * @returns The object ID of the published commit.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function pushGitObjects(options: GitPushOptions): Promise<string> {
 	const { remote, ref, expectedHead, maxBytes } = options;

@@ -147,7 +147,7 @@ function endpoints(forge: Forge): Endpoints {
  * @param forge - Repository and host settings.
  * @returns An https clone URL.
  * @throws {TypeError} If the path or host does not fit the forge, or the explicit clone is not https.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function cloneUrl(forge: Forge): string {
 	if (forge.clone !== undefined) {
@@ -175,7 +175,7 @@ export function cloneUrl(forge: Forge): string {
  * @param forge - Repository and host settings.
  * @returns The forge calls.
  * @throws {TypeError} If the path or host does not fit the forge.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function createForge(forge: Forge): ForgeClient {
 	const ep = endpoints(forge);

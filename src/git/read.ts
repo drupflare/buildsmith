@@ -44,7 +44,7 @@ function requestHeaders(repository: GitRepository): Record<string, string> {
  * @param path - Repository-relative file path.
  * @param fetcher - Optional HTTP implementation.
  * @returns The file, or null when an Artifacts binding reports it absent.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function readGitFile(
 	repository: GitRepository,
@@ -86,7 +86,7 @@ export async function readGitFile(
  * @param page - GitLab page number, beginning at 1.
  * @param fetcher - Optional HTTP implementation.
  * @returns Tree entries and an optional next GitLab page.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function listGitTree(
 	repository: GitRepository,

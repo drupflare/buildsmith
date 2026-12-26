@@ -6,7 +6,7 @@ export type ParsedVersion = { parts: number[]; stability: string };
  *
  * @param raw - Version to parse.
  * @returns The parsed version, or `undefined` for unsupported syntax.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function parseVersion(raw: string): ParsedVersion | undefined {
 	const match = /^v?(\d+(?:\.\d+)*)(-(?:alpha|beta|rc)\d*)?$/i.exec(raw.trim());
@@ -22,7 +22,7 @@ export function parseVersion(raw: string): ParsedVersion | undefined {
  * @param a - First parsed version.
  * @param b - Second parsed version.
  * @returns A negative number, zero, or a positive number.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function compareVersions(a: ParsedVersion, b: ParsedVersion): number {
 	for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {

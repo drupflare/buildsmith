@@ -54,7 +54,7 @@ export interface GitHubProviderOptions {
  * @param options - Repository path and optional per-commit ceilings.
  * @returns A commit provider for the repository.
  * @throws {TypeError} If the repository path or a ceiling is invalid.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function createGitHubProvider(options: GitHubProviderOptions): CommitProvider {
 	const { repo } = options;
@@ -389,7 +389,7 @@ const b64url = (bytes: Uint8Array) =>
  * @param options - App ID, PKCS#8 private key and the current time in milliseconds.
  * @returns The compact JWT.
  * @throws {TypeError} If the key is PKCS#1 or not PEM.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function githubAppJwt(options: GitHubAppJwtOptions): Promise<string> {
 	if (options.privateKey.includes('BEGIN RSA PRIVATE KEY'))
@@ -421,7 +421,7 @@ export async function githubAppJwt(options: GitHubAppJwtOptions): Promise<string
  * @param options - The App JWT and installation ID.
  * @returns The token and its expiry as GitHub reports it.
  * @throws {BuildsmithError} `AuthRequired` when GitHub refuses the JWT, `NetworkFailure` otherwise.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function githubInstallationToken(
 	ctx: ProviderContext,

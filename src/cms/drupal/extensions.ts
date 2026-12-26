@@ -12,7 +12,7 @@ export interface DrupalExtension {
  * @param paths - Repository-relative paths.
  * @param sources - Optional mapping of info paths to their text.
  * @returns Extension roots ordered by path depth.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function drupalExtensions(
 	paths: readonly string[],

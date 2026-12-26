@@ -5,7 +5,7 @@
  * @param entries - Minified package versions in registry order.
  * @returns Expanded version records.
  * @throws {TypeError} If an entry is not an object.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function expandMinified(entries: readonly unknown[]): Record<string, unknown>[] {
 	const result: Record<string, unknown>[] = [];
@@ -38,7 +38,7 @@ export function expandMinified(entries: readonly unknown[]): Record<string, unkn
  * @param name - Composer vendor/package name.
  * @returns The metadata URL.
  * @throws {TypeError} If the package name is invalid.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function metadataUrl(name: string): string {
 	if (!/^[a-z0-9]([_.-]?[a-z0-9]+)*\/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$/.test(name)) {

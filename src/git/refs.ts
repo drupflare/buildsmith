@@ -7,7 +7,7 @@ import { delim, encodePacket, flush, gitProtocolError, joinPackets, pktReader } 
  *
  * @param listing - Text returned by `git ls-remote --tags --refs`.
  * @returns The highest stable tag, or `null`.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function latestRelease(listing: string): string | null {
 	let latest: { tag: string; parts: bigint[] } | undefined;

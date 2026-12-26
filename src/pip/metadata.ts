@@ -4,7 +4,7 @@
  * @param name - Distribution name.
  * @returns The normalized name.
  * @throws {TypeError} If the name is invalid.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function normalizePythonName(name: string): string {
 	if (!/^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(name))

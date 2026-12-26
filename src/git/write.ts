@@ -46,7 +46,7 @@ function validatePath(path: string): void {
  * @param changes - File operations with last-commit IDs for existing files.
  * @param fetcher - Optional HTTP implementation.
  * @returns Created commit and the parent reported by GitLab.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function commitGitLab(
 	repository: GitRepository,

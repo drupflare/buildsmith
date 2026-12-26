@@ -30,7 +30,7 @@ export interface GenericProviderOptions {
  * @param options - Remote URL and the commit function.
  * @returns A commit provider for the remote.
  * @throws {TypeError} If the remote is not an https URL without credentials, a query or a fragment.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function createGenericProvider(options: GenericProviderOptions): CommitProvider {
 	const url = parseRemote(options.remote);

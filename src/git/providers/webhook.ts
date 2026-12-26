@@ -144,7 +144,7 @@ async function standardWebhook(
  * @param secret - The secret the hook was registered with. Empty refuses every delivery.
  * @param options - The clock and tolerance for the Standard Webhooks timestamp.
  * @returns Whether the delivery verified, and how.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function verifyWebhook(
 	provider: ForgeKind,
@@ -205,7 +205,7 @@ const bare = (ref: string): string => ref.replace(/^refs\/heads\//, '');
  * @param headers - The delivery's headers, which name the event.
  * @param payload - The parsed JSON body.
  * @returns The events, in delivery order. Empty when a push names no ref.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function readWebhookEvents(
 	provider: ForgeKind,

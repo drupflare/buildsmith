@@ -18,7 +18,7 @@ const DOCUMENT_CAP = 16 * 1024 * 1024;
  * @param registry - Registry base URL. Default `https://registry.npmjs.org`.
  * @returns The npm registry metadata URL.
  * @throws {TypeError} If the name contains unsupported characters.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function npmMetadataUrl(name: string, registry: string = NPM_REGISTRY): string {
 	if (!NAME.test(name) || name.length > 214) throw new TypeError('Invalid npm package name');

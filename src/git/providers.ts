@@ -74,7 +74,7 @@ function headers(token?: string): Record<string, string> {
  * @param fetcher - Optional fetch implementation for the host.
  * @returns The provider's commit object ID.
  * @throws {GitProviderError} If the provider rejects the request or returns an invalid object ID.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function resolveRef(
 	repository: GitRepository,
@@ -163,7 +163,7 @@ function artifactsRestUrl(repository: GitRepository, endpoint: string): URL {
  * @param path - Repository-relative file path.
  * @param fetcher - Optional fetch implementation for REST access.
  * @returns File contents, or null if absent.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function readArtifactsFile(
 	repository: GitRepository,
@@ -209,7 +209,7 @@ export async function readArtifactsFile(
  * @param repository - Artifacts repository with a namespace binding or REST settings.
  * @param fetcher - Optional fetch implementation for REST access.
  * @returns The provider-returned Git remote.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function artifactsRemote(
 	repository: GitRepository,
@@ -249,7 +249,7 @@ export async function artifactsRemote(
  * @param fetcher - Optional fetch implementation for the host.
  * @returns The new commit ID.
  * @throws {GitProviderError} If GitHub rejects the commit or returns an invalid response.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function commitGitHub(
 	repository: GitRepository,
@@ -332,7 +332,7 @@ export async function commitGitHub(
  * @param commit - Full 40-character commit ID.
  * @returns The archive URL.
  * @throws {TypeError} If the repository or commit is invalid.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function snapshotArchiveUrl(repository: GitRepository, commit: string): string {
 	if (repository.provider === 'artifacts')

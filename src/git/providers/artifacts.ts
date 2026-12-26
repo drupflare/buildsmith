@@ -77,7 +77,7 @@ type Children = (hash: string) => Promise<Map<string, Entry>>;
  * @param options - Repository name, and a binding or account and namespace.
  * @returns A commit provider for the Artifacts repository.
  * @throws {TypeError} If the repository name is invalid or neither a binding nor REST settings are given.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function createArtifactsProvider(options: ArtifactsProviderOptions): ArtifactsProvider {
 	const { repo, binding } = options;

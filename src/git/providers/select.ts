@@ -32,7 +32,7 @@ export interface ProviderSelection {
  * @returns A commit provider for the remote.
  * @throws {TypeError} If the URL is invalid, a generic remote has no `commitChanges`, or the path
  * does not fit the chosen forge.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function providerFor(remoteUrl: string, options: ProviderSelection = {}): CommitProvider {
 	let url: URL;
@@ -93,7 +93,7 @@ export interface ForgeSelection {
  * @param options - Explicit choice and the self-hosted origins.
  * @returns The repository and API host, or undefined when the host has no forge API.
  * @throws {TypeError} If the URL does not parse.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function forgeFor(remoteUrl: string, options: ForgeSelection = {}): Forge | undefined {
 	let url: URL;

@@ -31,7 +31,7 @@ export interface GitSshOptions {
  * @param service - Git protocol endpoint.
  * @param options - Authentication and required host-key verification.
  * @returns The connected session and channel.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export function connectGitSsh(
 	url: string,
@@ -142,7 +142,7 @@ export async function connectGitSsh(
  * @param repository - Repository path on the remote server.
  * @returns The SSH channel returned by the session.
  * @throws {TypeError} If the service or repository path is unsafe.
- * @since 1.0.0
+ * @since 0.1.0
  */
 export async function openGitSsh<T>(
 	session: GitSshSession<T>,
