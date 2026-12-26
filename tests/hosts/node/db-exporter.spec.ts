@@ -4,9 +4,9 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { countRows } from '../../../src/cms/drupal/export';
 import { digestOf } from '../../../src/core/hash';
 import { nativeDbExporter } from '../../../src/hosts/node/db-exporter';
-import { countRows } from '../../../src/provision/export';
 
 const hasSqlite = spawnSync('sqlite3', ['-version']).status === 0;
 

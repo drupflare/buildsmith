@@ -3,9 +3,9 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MAX_BUNDLE_BYTES } from '../../cms/drupal/bundle';
 import { BuildsmithError } from '../../core/errors';
-import { MAX_BUNDLE_BYTES } from '../../provision/bundle';
-import type { DatabaseFile, DbExporter } from '../../provision/export';
+import type { DatabaseFile, DbExporter } from '../../storage/sqlite-dump';
 
 /** Options for {@link nativeDbExporter}. */
 export interface NativeDbExporterOptions {

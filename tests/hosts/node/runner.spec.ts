@@ -8,7 +8,7 @@ import { digestOf } from '../../../src/core/hash';
 import type { ExecutionJob } from '../../../src/core/types';
 import { createMemoryHost } from '../../../src/hosts/memory';
 import { createNativeRunner } from '../../../src/hosts/node/runner';
-import { buildPrelude } from '../../../src/provision/runner';
+import { buildPrelude } from '../../../src/php/runner';
 import { putBytes } from '../../../src/storage/cas';
 import { makeTree } from '../../utils/tree';
 
@@ -170,6 +170,15 @@ fwrite(STDERR, $input['secrets']['pw']);`;
 		} finally {
 			delete process.env.BUILDSMITH_TEST_LEAK;
 		}
+	});
+
+	it('keeps the result and removes a tree the script left read-only', async () => {
+		const { runner, handle, job, tmpRoot } = await setup();
+		const script = `<?php mkdir('locked'); file_put_contents('locked/f', 'x'); chmod('locked', 0555);`;
+		const result = await runner.run(await job(script), handle, signal());
+		expect(result.exitCode).toBe(0);
+		const { readdirSync } = await import('node:fs');
+		expect(readdirSync(tmpRoot)).toEqual([]);
 	});
 
 	it('removes its temp directory unless asked to keep it, and refuses resume and other languages', async () => {

@@ -25,7 +25,7 @@ import {
 	redact,
 	secretValues,
 	type OutputSource
-} from '../../provision/runner';
+} from '../../php/runner';
 import { readBytes } from '../../storage/cas';
 import { linkEscapes } from '../../storage/links';
 import { assertSafePath } from '../../storage/manifest';
@@ -220,7 +220,8 @@ export function createNativeRunner(options: NativeRunnerOptions): Runner {
 				limits
 			};
 		} finally {
-			if (options.keep !== true) await rm(dir, { recursive: true, force: true });
+			// a leftover job directory must not cost the caller a finished result
+			if (options.keep !== true) await removeJob(dir).catch(() => undefined);
 		}
 	}
 
@@ -333,4 +334,17 @@ function diskSource(root: string): OutputSource {
 			return { files: files.sort(), dirs: dirs.sort() };
 		}
 	};
+}
+
+/** Removes a job directory. Drupal leaves `sites/default` read-only, which `rm` cannot empty. */
+async function removeJob(dir: string): Promise<void> {
+	const unlock = async (path: string): Promise<void> => {
+		await chmod(path, 0o755);
+		for (const entry of await readdir(path, { withFileTypes: true })) {
+			// a link is not a directory here, so nothing outside the job is touched
+			if (entry.isDirectory()) await unlock(join(path, entry.name));
+		}
+	};
+	await unlock(dir);
+	await rm(dir, { recursive: true, force: true });
 }
