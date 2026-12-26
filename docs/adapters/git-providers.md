@@ -132,6 +132,33 @@ reaches the remote. The provider does not push by itself.
 The remote must be https with no user name or password, query or fragment. Otherwise the provider
 throws `TypeError`.
 
+## Forge API
+
+`createForge({ kind, repo, host?, clone? })` makes the calls a site needs beside Git itself: the
+default branch, the open pull or merge requests, commit statuses and webhook registration. It does
+not commit. `kind` is `github`, `gitlab`, `bitbucket` or `gitea`. `host` is the API origin, with
+`/api/v3` for GitHub Enterprise. GitHub, GitLab and Bitbucket default to their public hosts, and
+Gitea needs one. `forgeFor(remoteUrl, options)` picks the forge from a remote URL and returns
+`undefined` for a host with no API. `cloneUrl(forge)` returns the Git origin.
+
+Each call leases a credential for the forge host and repository. Bitbucket takes a Basic lease whose
+value is `email:token`. Gitea takes its `token` scheme. The other forges take a bearer token.
+
+`pullRequests` returns the first page only, up to 50 requests. `reportStatus` clips the description
+and target URL at 255 characters. `createHook` registers push and pull request events. It refuses an
+empty secret and any URL that is not https.
+
+`verifyWebhook(kind, headers, body, secret, options?)` checks one delivery. A missing secret or a
+missing authentication header refuses it. HMAC signatures are checked with WebCrypto's verify. The
+GitLab shared token is compared without stopping at the first differing byte. Standard Webhooks
+deliveries from GitLab are refused when their timestamp is more than 300 seconds from `options.now`
+(the clock, which defaults to `Date.now()`). A valid signature does not identify a delivery, so a
+replayed body still verifies. A caller that processes each delivery once keeps the delivery ID the
+forge sends and refuses a repeat.
+
+`readWebhookEvents(kind, headers, payload)` returns the push and pull request events in a delivery.
+A Bitbucket push can name several branches, so it can return several events.
+
 ## Splitting Requests
 
 GitHub and GitLab split a request that is larger than `maxChanges` changes or `maxBytes` bytes into

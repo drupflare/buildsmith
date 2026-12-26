@@ -1,5 +1,6 @@
 import type { ArtifactsBinding } from '../providers';
 import { createArtifactsProvider } from './artifacts';
+import type { Forge, ForgeKind } from './forge';
 import { createGenericProvider, type CommitChanges } from './generic';
 import { createGitHubProvider } from './github';
 import { createGitLabProvider } from './gitlab';
@@ -71,4 +72,54 @@ function detect(url: URL, options: ProviderSelection): CommitProvider['kind'] {
 		return 'gitlab';
 	if ((options.artifactsHosts ?? []).includes(url.hostname)) return 'artifacts';
 	return 'generic';
+}
+
+/** How {@link forgeFor} chooses a forge API. Origins name self-hosted GitLab and Gitea instances. */
+export interface ForgeSelection {
+	/** An explicit forge. It overrides detection by host. */
+	provider?: ForgeKind;
+	/** Origins of self-hosted GitLab instances. */
+	gitlabOrigins?: readonly string[];
+	/** Origins of Gitea or Forgejo instances. */
+	giteaOrigins?: readonly string[];
+}
+
+/**
+ * Chooses the forge API for a remote URL. An explicit `provider` wins. Otherwise `github.com`,
+ * `bitbucket.org`, `gitlab.com` and the configured origins select their forge. A remote on any other
+ * host has no forge API and returns `undefined`.
+ *
+ * @param remoteUrl - The repository's Git remote URL.
+ * @param options - Explicit choice and the self-hosted origins.
+ * @returns The repository and API host, or undefined when the host has no forge API.
+ * @throws {TypeError} If the URL does not parse.
+ * @since 1.0.0
+ */
+export function forgeFor(remoteUrl: string, options: ForgeSelection = {}): Forge | undefined {
+	let url: URL;
+	try {
+		url = new URL(remoteUrl);
+	} catch {
+		throw new TypeError('Invalid Git remote URL');
+	}
+	const repo = url.pathname.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '');
+	const kind = options.provider ?? detectForge(url, options);
+	if (kind === undefined) return undefined;
+	let host: string | undefined;
+	if (kind === 'gitea' || (kind === 'gitlab' && url.hostname !== 'gitlab.com')) host = url.origin;
+	else if (kind === 'github' && url.hostname !== 'github.com') host = `${url.origin}/api/v3`;
+	return host === undefined ? { kind, repo } : { kind, repo, host };
+}
+
+function detectForge(url: URL, options: ForgeSelection): ForgeKind | undefined {
+	if (url.hostname === 'github.com') return 'github';
+	if (url.hostname === 'bitbucket.org') return 'bitbucket';
+	if (
+		url.hostname === 'gitlab.com' ||
+		(options.gitlabOrigins ?? []).some((origin) => new URL(origin).origin === url.origin)
+	)
+		return 'gitlab';
+	if ((options.giteaOrigins ?? []).some((origin) => new URL(origin).origin === url.origin))
+		return 'gitea';
+	return undefined;
 }
