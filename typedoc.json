@@ -14,6 +14,7 @@
 		"src/libraries/index.ts",
 		"src/make/index.ts",
 		"src/patches/index.ts",
+		"src/db/index.ts",
 		"src/npm/index.ts",
 		"src/hosts/node/index.ts",
 		"src/hosts/cloudflare/index.ts",
@@ -51,7 +52,8 @@
 		"docs/adapters/worktree.md",
 		"docs/adapters/wordpress.md",
 		"docs/adapters/joomla.md",
-		"docs/adapters/detect.md"
+		"docs/adapters/detect.md",
+		"docs/adapters/database.md"
 	],
 	"favicon": "docs/favicon.ico",
 	"customJs": "scripts/docs/render.js",

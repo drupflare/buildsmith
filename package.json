@@ -11,6 +11,8 @@
 		"./core": "./src/core/index.ts",
 		"./storage": "./src/storage/index.ts",
 		"./archive": "./src/archive/index.ts",
+		"./db": "./src/db/index.ts",
+		"./migrate": "./src/migrate/index.ts",
 		"./hosts/memory": "./src/hosts/memory/index.ts",
 		"./hosts/node": "./src/hosts/node/index.ts",
 		"./hosts/cloudflare": "./src/hosts/cloudflare/index.ts",
@@ -113,8 +115,9 @@
 		"*.{ts,js,mjs,css,md,json,jsonc}": "prettier --write"
 	},
 	"dependencies": {
-		"@drupflare/anachron": "file:../anachron",
+		"@drupflare/anachron": "^0.2.0",
 		"@drupflare/untarl": "^0.2.0",
+		"@drupflare/workforce": "^0.3.2",
 		"@noble/hashes": "^2.5.0",
 		"edgeport": "^1.1.0",
 		"fflate": "^0.8.4",
