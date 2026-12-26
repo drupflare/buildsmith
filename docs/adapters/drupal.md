@@ -4,7 +4,7 @@ Buildsmith installs Drupal into a prepared tree, updates its database and packs 
 one DFTB1 bundle:
 
 - `planBuild` lists the steps of a build from a request.
-- `provisionDrupal` installs a site, and `updateDrupal` runs its database updates.
+- `provisionDrupal` installs a site, and `updateDrupal` runs its updates, config import and deploy hooks.
 - `exportBundle` packs an installed site; `encodeBundle` and `decodeBundle` read the format.
 
 The tree comes from [Composer Projects](composer-project.md) and the scripts run on a
@@ -192,15 +192,21 @@ out. Custom code, `libraries` and extensions unpacked by hand under `modules`, `
 
 For a tree in the store, `preparedFromTree(tree, host, { root })` reads the input back from
 `composer.lock` and `vendor/composer/installed.json`. `root` is the folder the project sits under,
-and `webroot: ''` in the delivery options means the project is served from its root. A project with
-no Composer files has no locked packages; one with a `composer.json` and no lock is refused.
+and `webroot: ''` in the delivery options means the project is served from its root. A tree with no
+`composer.lock` has no locked packages; one with a lock and no `installed.json` is refused.
+
+Modules and themes uploaded on their own, at the top of the tree or one folder down with no core
+beside them, are delivered too: each mounts under `modules/custom`, `themes/custom` or
+`profiles/custom` according to the `type` in its info file. A Drupal 7 extension mounts the same way, judged by
+the files beside its `.info`, and its code is delivered as uploaded. The `composer.json`
+requirements of a lone extension are not resolved.
 
 ## Updating a Database
 
-`updateDrupal(options)` runs the pending hook updates and post updates of an installed site on a
-copy of its sqlite database. Pass `webroot` and `database` from a provisioning outcome. The
-database runs the updates through core's own update functions, then the report lists what ran,
-what failed and what is still pending.
+`updateDrupal(options)` does what `drush deploy` does to a copy of a site's sqlite database, without
+Drush. It runs the pending hook updates and post updates, imports configuration when you name a
+directory, rebuilds the caches and runs the pending `hook_deploy_NAME` functions. It needs Drupal
+10.3 or newer. Pass `webroot` and `database` from a provisioning outcome.
 
 ```ts
 import {
@@ -222,6 +228,8 @@ const update = await updateDrupal({
 	tree,
 	webroot: outcome.webroot,
 	database: outcome.databasePath,
+	// the directory that holds core.extension.yml; leave it out to import nothing
+	config: 'config/sync',
 	runner,
 	host,
 	meter: new BudgetMeter(defaultBudget('latency'))
@@ -230,16 +238,182 @@ const update = await updateDrupal({
 if (update.report.ok && update.database !== null) store(update.database);
 ```
 
-The database is returned only when every update ran and none is pending. A failed or incomplete
-run puts the saved copy back, so the result carries no half-applied schema. The input tree and
-database do not change. The report names the functions that failed. It does not carry the exception
-text, which Drupal logs only when the logger is enabled.
+The database is returned only when everything succeeded. If an update fails or stays pending, the
+config import is rejected or a deploy hook throws, `database` is `null` and the input database is
+the one to keep. `report.ran` lists the update and deploy functions that finished,
+`report.configChanges` counts the configuration objects that changed and `report.failed` names what
+went wrong. A failed update hook reports only its name; Drupal logs the exception text when the
+logger is enabled.
+
+A provisioned tree has no `settings.php`, because that file holds the hash salt. The update writes
+one for the job, pointed at the site database, and does not return it. A `settings.php` that already
+defines `$databases` is used as it is.
+
+The config directory must come from the same site: Drupal rejects an import whose `system.site` UUID
+differs from the database.
 
 | Raised              | When                                                                       |
 | ------------------- | -------------------------------------------------------------------------- |
 | `PolicyDenied`      | The database path is not `sites/<dir>/files/.ht.sqlite` under the web root |
 | `IntegrityMismatch` | The tree has no database at that path, or the run wrote no report          |
+| `Unsatisfiable`     | No `autoload.php`, or `config` holds no `core.extension.yml`               |
 | `ExecutionRequired` | The update script exits non-zero                                           |
+
+## Importing a Site
+
+`importSite(options)` imports an uploaded Drupal site into a stock target from `provisionDrupal`.
+The target gets anachron's runtime, the source's modules, themes and files, and a database that
+anachron's site converter fills from the source. The source can be SQLite bytes or a MySQL or
+PostgreSQL dump. A dump is converted to SQL first, and the job runs that SQL into a new SQLite
+file.
+
+```ts
+import {
+	BudgetMeter,
+	defaultBudget,
+	type Digest,
+	type Runner,
+	type TreeHandle
+} from '@drupflare/buildsmith/core';
+import { importSite, type ProvisionOutcome } from '@drupflare/buildsmith/cms/drupal';
+import { createMemoryHost } from '@drupflare/buildsmith/hosts/memory';
+
+declare const runner: Runner;
+declare const tree: TreeHandle;
+declare const sourceTree: TreeHandle;
+declare const filesTree: TreeHandle;
+declare const anachron: TreeHandle;
+declare const sourceBytes: Uint8Array;
+declare const outcome: ProvisionOutcome;
+declare function store(digest: Digest): void;
+
+const host = createMemoryHost();
+const imported = await importSite({
+	tree,
+	webroot: outcome.webroot,
+	database: outcome.databasePath,
+	source: { sqlite: sourceBytes },
+	sourceTree,
+	filesTree,
+	anachron,
+	runner,
+	host,
+	meter: new BudgetMeter(defaultBudget('latency'))
+});
+
+if (imported.report.ok && imported.tree !== null) store(imported.tree);
+```
+
+The runner must list `IMPORT_OPERATION` in its capabilities. The caller supplies `anachron` as a
+tree holding the `src/`, `bin/` and `composer.json` of `drupflare/anachron` 0.2 or newer, which
+the npm and Composer packages both ship. `sourceTree` is the uploaded
+site root. The source can be a Drupal 7 through 12 site. Its contributed and custom modules,
+themes and profiles are copied in unchanged, at the paths they have in the upload.
+`filesTree` holds the contents of the source's files directory. Its `.ht.sqlite` files are left
+out, since the target database replaces them.
+
+The job runs in the target's project root. It writes a `settings.php` for the site database, as
+the update does, and runs `bin/convert-site.php` from anachron. The converter refuses a target
+that already holds content, so give it a fresh install.
+
+`report.ok` is true when the converter exits 0. `report.converter` is anachron's own report:
+the detected version, the modules enabled and missing, rows per table and what was skipped. On
+success, `tree` holds the site tree with the copied code, the anachron runtime, the converted
+database and the generated settings. `database` is the converted database alone. On failure both
+are `null`, and `report.converter.error` says why. The input tree never changes.
+
+| Raised              | When                                                                       |
+| ------------------- | -------------------------------------------------------------------------- |
+| `PolicyDenied`      | The database path is not `sites/<dir>/files/.ht.sqlite` under the web root |
+| `IntegrityMismatch` | The target has no database at that path, or the run wrote no database      |
+| `Unsatisfiable`     | The anachron tree has no `bin/convert-site.php` or its site converter      |
+| `ExecutionRequired` | PHP stopped before it wrote a report                                       |
+
+## Updating in Steps
+
+`planDrupalUpdate`, `runDrupalUpdateUnit` and `runDrupalConfigStep` run the same update as
+`updateDrupal`, one piece per PHP process. Use them when one call cannot run the whole update, such as
+a host that cuts each request after a short slice. The only state between calls is the tree and the
+sandbox string the previous pass returned. Store both.
+
+The order is: every hook update, then the post updates, then the configuration import, then the deploy
+hooks. Each step after the plan is one call. Flush the caches yourself before the deploy hooks, as
+`drush deploy` does; these functions do not flush.
+
+```ts
+import {
+	BudgetMeter,
+	defaultBudget,
+	type Runner,
+	type TreeHandle
+} from '@drupflare/buildsmith/core';
+import { createMemoryHost } from '@drupflare/buildsmith/hosts/memory';
+import {
+	type ProvisionOutcome,
+	planDrupalUpdate,
+	runDrupalConfigStep,
+	runDrupalUpdateUnit,
+	type UpdateUnit
+} from '@drupflare/buildsmith/cms/drupal';
+
+declare const runner: Runner;
+declare const tree: TreeHandle;
+declare const outcome: ProvisionOutcome;
+
+const host = createMemoryHost();
+const run = {
+	webroot: outcome.webroot,
+	database: outcome.databasePath,
+	runner,
+	host,
+	meter: new BudgetMeter(defaultBudget('latency'))
+};
+
+const plan = await planDrupalUpdate({ ...run, tree });
+let current = tree;
+
+async function pass(unit: UpdateUnit): Promise<void> {
+	let sandbox: string | null = null;
+	for (;;) {
+		const step = await runDrupalUpdateUnit({
+			...run,
+			tree: current,
+			digest: plan.digest,
+			unit,
+			sandbox
+		});
+		if (step.outcome === 'refused' || step.outcome === 'aborted') {
+			throw new Error(step.error ?? 'the unit failed');
+		}
+		current = step.tree;
+		if (step.outcome === 'done') return;
+		sandbox = step.sandbox;
+	}
+}
+
+for (const u of plan.updates) await pass({ kind: 'update', ...u });
+for (const fn of plan.postUpdates) await pass({ kind: 'post_update', fn });
+
+for (;;) {
+	const step = await runDrupalConfigStep({ ...run, tree: current, config: 'config/sync' });
+	if (step.phase === 'failed') throw new Error(step.errors.join('; '));
+	current = step.tree;
+	if (step.phase === 'done') break;
+}
+
+for (const fn of plan.deployHooks) await pass({ kind: 'deploy', fn });
+```
+
+Each unit call runs one hook pass in its own process. A pass that is not finished returns `outcome:
+'partial'`, a sandbox and the tree with the database written. A refused or aborted pass returns the input
+tree, so the database stays as it was. A plan built before a code change is refused with
+`error` naming the stale plan; plan again. The config step imports up to `budget` operations per call
+(10 by default) and rebuilds the changelist from the directory on each call. An extension change ends a
+call early.
+
+`planDrupalUpdate` does not change the tree and can run again at any time. It throws
+`ExecutionRequired` when the code cannot be planned. The unit and config calls throw `PolicyDenied`,
+`IntegrityMismatch`, `Unsatisfiable` or `ExecutionRequired` under the same conditions as `updateDrupal`.
 
 ## The DFTB1 Bundle
 
