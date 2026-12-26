@@ -1,0 +1,480 @@
+import { bytePair } from '../archive/gzip';
+import type { BlobStore, Digest, Host, TreeEntry, TreeManifest } from '../core/types';
+import { readBytes } from '../storage/cas';
+
+/** Something a person should check, with a code a program can switch on. */
+export interface DetectionProblem {
+	code: 'no-cms' | 'several-roots' | 'invalid-json' | 'unreadable-dump' | 'dump-without-tables';
+	/** A plain sentence a person can act on. */
+	message: string;
+}
+
+/** What a tree holds and where its project starts. Paths are tree-relative unless noted. */
+export interface Detection {
+	cms: 'drupal' | 'wordpress' | 'joomla' | 'unknown';
+	version?: string;
+	kind: 'site' | 'project' | 'profile' | 'module' | 'theme' | 'plugin' | 'unknown';
+	/** the directory the project starts at, '' for the tree root */
+	root: string;
+	/** relative to `root`, '' when the root is served */
+	webroot: string;
+	/** Drupal install profile, when the tree names it without PHP */
+	profile?: string;
+	hasLock: boolean;
+	dbDumpPath?: string;
+	filesPath?: string;
+	problems: DetectionProblem[];
+}
+
+type Cms = Detection['cms'];
+type Kind = Detection['kind'];
+
+interface File {
+	path: string;
+	digest: Digest;
+	size: number;
+}
+
+/** A directory a CMS or extension marker sits in. */
+interface Anchor {
+	dir: string;
+	cms: Cms;
+	kind: Kind;
+	version?: string;
+	name?: string;
+	webRoot?: string;
+}
+
+interface Ctx {
+	files: Map<string, File>;
+	text(path: string): Promise<string | undefined>;
+}
+
+const CORE_MARKERS: { suffix: string; cms: Cms; version(source: string): string | undefined }[] = [
+	{
+		suffix: 'core/lib/Drupal.php',
+		cms: 'drupal',
+		version: (source) => source.match(/const VERSION\s*=\s*'([^']+)'/)?.[1]
+	},
+	{
+		suffix: 'includes/bootstrap.inc',
+		cms: 'drupal',
+		version: (source) => source.match(/define\(\s*'VERSION'\s*,\s*'([^']+)'/)?.[1]
+	},
+	{
+		suffix: 'wp-includes/version.php',
+		cms: 'wordpress',
+		version: (source) => source.match(/\$wp_version\s*=\s*'([^']+)'/)?.[1]
+	},
+	{ suffix: 'libraries/src/Version.php', cms: 'joomla', version: joomlaVersion }
+];
+
+const JOOMLA_KINDS: Record<string, Kind | undefined> = {
+	module: 'module',
+	plugin: 'plugin',
+	template: 'theme'
+};
+
+const COMPOSER_CMS: [string[], Cms][] = [
+	[['drupal/core', 'drupal/core-recommended'], 'drupal'],
+	[['johnpbloch/wordpress-core', 'roots/wordpress-core', 'roots/wordpress'], 'wordpress']
+];
+
+const DUMP_EXCLUDED = new Set(['vendor', 'core', 'contrib', 'test', 'tests']);
+const DUMP_SCAN_BYTES = 16 * 1024 * 1024;
+
+const FILES_DIRS: Record<Cms, RegExp | undefined> = {
+	drupal: /^((?:.*\/)?sites\/[^/]+\/files)\//,
+	wordpress: /^((?:.*\/)?wp-content\/uploads)\//,
+	joomla: undefined,
+	unknown: undefined
+};
+
+/**
+ * Reads a project tree and says what it is, without running PHP. Reads only the marker files,
+ * never the whole tree. Returns `problems` for anything a person should check.
+ */
+export async function detect(
+	manifest: TreeManifest,
+	host: Pick<Host, 'blobs'>
+): Promise<Detection> {
+	const files = new Map<string, File>();
+	for (const entry of manifest.entries) {
+		if (isFile(entry))
+			files.set(entry.path, { path: entry.path, digest: entry.digest, size: entry.size });
+	}
+	const ctx: Ctx = { files, text: (path) => textOf(host.blobs, files.get(path)) };
+	const problems: DetectionProblem[] = [];
+
+	const anchor =
+		pick(await coreAnchors(ctx), 'core trees', problems) ??
+		pick(await extensionAnchors(ctx), 'extension roots', problems) ??
+		(await composerAnchor(ctx, problems));
+
+	const dbDumpPath = await findDump(ctx, host.blobs, problems);
+	if (anchor === undefined) {
+		problems.push({
+			code: 'no-cms',
+			message: 'No Drupal, WordPress or Joomla core, extension or composer.json was found.'
+		});
+		const none: Detection = {
+			cms: 'unknown',
+			kind: 'unknown',
+			root: '',
+			webroot: '',
+			hasLock: files.has('composer.lock'),
+			problems
+		};
+		if (dbDumpPath !== undefined) none.dbDumpPath = dbDumpPath;
+		return none;
+	}
+
+	const root = rootOf(anchor.dir, files);
+	const detection: Detection = {
+		cms: anchor.cms,
+		kind: anchor.kind,
+		root,
+		webroot: anchor.kind === 'site' ? relative(anchor.dir, root) : (anchor.webRoot ?? ''),
+		hasLock: files.has(join(root, 'composer.lock')),
+		problems
+	};
+	if (anchor.version !== undefined) detection.version = anchor.version;
+	if (anchor.kind === 'profile' && anchor.name !== undefined) detection.profile = anchor.name;
+	else if (anchor.cms === 'drupal') {
+		// an exported config directory names the installed profile
+		const exported = [...files.keys()].find(
+			(path) =>
+				(path === 'core.extension.yml' || path.endsWith('/core.extension.yml')) &&
+				!/(^|\/)(core|vendor|tests|contrib)\//.test(path)
+		);
+		const name = exported && (await ctx.text(exported))?.match(/^profile:\s*(\w+)/m)?.[1];
+		if (name) detection.profile = name;
+	}
+	const filesPath = filesDir(files, anchor.cms, anchor.dir);
+	if (filesPath !== undefined) detection.filesPath = filesPath;
+	if (dbDumpPath !== undefined) detection.dbDumpPath = dbDumpPath;
+	return detection;
+}
+
+function isFile(entry: TreeEntry): entry is TreeEntry & { digest: Digest } {
+	return entry.digest !== undefined && (entry.mode === '100644' || entry.mode === '100755');
+}
+
+async function textOf(blobs: BlobStore, file: File | undefined): Promise<string | undefined> {
+	if (file === undefined) return undefined;
+	const bytes = await readBytes(blobs, file.digest);
+	return bytes === null ? undefined : new TextDecoder().decode(bytes);
+}
+
+async function coreAnchors(ctx: Ctx): Promise<Anchor[]> {
+	const found: Anchor[] = [];
+	for (const path of ctx.files.keys()) {
+		for (const marker of CORE_MARKERS) {
+			const dir = dirBefore(path, marker.suffix);
+			if (dir === undefined) continue;
+			const source = await ctx.text(path);
+			const version = source === undefined ? undefined : marker.version(source);
+			found.push(withVersion({ dir, cms: marker.cms, kind: 'site' }, version));
+		}
+	}
+	return found;
+}
+
+async function extensionAnchors(ctx: Ctx): Promise<Anchor[]> {
+	const found: Anchor[] = [];
+	for (const path of ctx.files.keys()) {
+		const name = basename(path);
+		const dir = dirname(path);
+		if (name.endsWith('.info.yml')) {
+			const type = (await ctx.text(path))?.match(/^type:\s*(\w+)/m)?.[1];
+			found.push({
+				dir,
+				cms: 'drupal',
+				kind: kindOf(type),
+				name: name.slice(0, -'.info.yml'.length)
+			});
+		} else if (name.endsWith('.info')) {
+			const source = await ctx.text(path);
+			if (source === undefined || !/^core\s*=\s*7\./m.test(source)) continue;
+			found.push(await d7Anchor(ctx, path, dir, source));
+		} else if (name === 'style.css') {
+			const source = await ctx.text(path);
+			if (source !== undefined && /^\s*Theme Name:/m.test(source)) {
+				found.push({ dir, cms: 'wordpress', kind: 'theme' });
+			}
+		} else if (name.endsWith('.php') && isMainPluginFile(path)) {
+			const source = await ctx.text(path);
+			if (source !== undefined && /^[\s*]*Plugin Name:/m.test(source)) {
+				found.push({ dir, cms: 'wordpress', kind: 'plugin' });
+			}
+		} else if (
+			name.endsWith('.xml') &&
+			/^(mod_|plg_|com_|tpl_)|^templateDetails\.xml$/.test(name)
+		) {
+			const type = (await ctx.text(path))?.match(/<extension\b[^>]*\btype="([^"]+)"/)?.[1];
+			if (type !== undefined)
+				found.push({ dir, cms: 'joomla', kind: JOOMLA_KINDS[type] ?? 'unknown' });
+		}
+	}
+	return found;
+}
+
+async function d7Anchor(ctx: Ctx, path: string, dir: string, source: string): Promise<Anchor> {
+	const name = basename(path).slice(0, -'.info'.length);
+	const type = source.match(/^type\s*=\s*(\w+)/m)?.[1];
+	let kind = kindOf(type);
+	if (type === undefined) {
+		if (ctx.files.has(join(dir, `${name}.profile`))) kind = 'profile';
+		else if (ctx.files.has(join(dir, `${name}.module`))) kind = 'module';
+		else if (/^regions\[/m.test(source)) kind = 'theme';
+	}
+	return { dir, cms: 'drupal', kind, name };
+}
+
+function isMainPluginFile(path: string): boolean {
+	const dir = dirname(path);
+	return dir === '' || basename(path) === `${basename(dir)}.php`;
+}
+
+/** A composer.json with no core in the tree. A locked version wins over a constraint. */
+async function composerAnchor(ctx: Ctx, problems: DetectionProblem[]): Promise<Anchor | undefined> {
+	const paths = [...ctx.files.keys()].filter((path) => basename(path) === 'composer.json');
+	const best = shallowest(paths.map((path) => ({ dir: dirname(path) })));
+	if (best === undefined) return undefined;
+	const json = await parseJson(ctx, join(best.dir, 'composer.json'), problems);
+	const lock = await parseJson(ctx, join(best.dir, 'composer.lock'), problems);
+	const type = json?.type;
+	const anchor: Anchor = {
+		dir: best.dir,
+		cms: 'unknown',
+		kind: type === 'project' || type === 'drupal-project' ? 'project' : 'unknown'
+	};
+	const location = scaffoldWebRoot(json);
+	if (location !== undefined) anchor.webRoot = location;
+
+	const locked = [
+		...(Array.isArray(lock?.packages) ? lock.packages : []),
+		...(Array.isArray(lock?.['packages-dev']) ? lock['packages-dev'] : [])
+	].find((pkg: { name?: unknown }) => cmsOfPackage(String(pkg.name)) !== undefined) as
+		{ name: string; version?: unknown } | undefined;
+	if (locked !== undefined) {
+		anchor.cms = cmsOfPackage(locked.name) ?? 'unknown';
+		if (typeof locked.version === 'string') anchor.version = locked.version.replace(/^v/, '');
+		return anchor;
+	}
+	const required = Object.keys({
+		...(json?.require as object | undefined),
+		...(json?.['require-dev'] as object | undefined)
+	});
+	const named = required.find((name) => cmsOfPackage(name) !== undefined);
+	if (named !== undefined) anchor.cms = cmsOfPackage(named) ?? 'unknown';
+	return anchor;
+}
+
+function cmsOfPackage(name: string): Cms | undefined {
+	return COMPOSER_CMS.find(([names]) => names.includes(name))?.[1];
+}
+
+function scaffoldWebRoot(json: Record<string, unknown> | undefined): string | undefined {
+	const extra = json?.extra as { 'drupal-scaffold'?: { locations?: { 'web-root'?: unknown } } };
+	const location = extra?.['drupal-scaffold']?.locations?.['web-root'];
+	return typeof location === 'string'
+		? location.replace(/^\.\//, '').replace(/\/$/, '')
+		: undefined;
+}
+
+async function parseJson(
+	ctx: Ctx,
+	path: string,
+	problems: DetectionProblem[]
+): Promise<Record<string, unknown> | undefined> {
+	const source = await ctx.text(path);
+	if (source === undefined) return undefined;
+	try {
+		return JSON.parse(source) as Record<string, unknown>;
+	} catch {
+		problems.push({
+			code: 'invalid-json',
+			message: `${path} is not valid JSON, so its contents were not read.`
+		});
+		return undefined;
+	}
+}
+
+/** The shallowest anchor wins. More than one distinct directory is a problem to report. */
+function pick(anchors: Anchor[], label: string, problems: DetectionProblem[]): Anchor | undefined {
+	const best = shallowest(anchors);
+	if (best === undefined) return undefined;
+	const dirs = [...new Set(anchors.map((anchor) => anchor.dir))];
+	if (dirs.length > 1) {
+		problems.push({
+			code: 'several-roots',
+			message: `Found ${dirs.length} ${label} (${dirs.map(show).join(', ')}). Using ${show(best.dir)}, the shallowest.`
+		});
+	}
+	return best;
+}
+
+async function findDump(
+	ctx: Ctx,
+	blobs: BlobStore,
+	problems: DetectionProblem[]
+): Promise<string | undefined> {
+	const candidates = [...ctx.files.values()]
+		.filter((file) => /\.sql(\.gz)?$/i.test(file.path))
+		.filter(
+			(file) => !file.path.split('/').some((part) => DUMP_EXCLUDED.has(part.toLowerCase()))
+		)
+		.sort((a, b) => b.size - a.size || (a.path < b.path ? -1 : 1));
+	for (const file of candidates) {
+		try {
+			if (await holdsCreateTable(blobs, file)) return file.path;
+		} catch {
+			problems.push({
+				code: 'unreadable-dump',
+				message: `${file.path} could not be read as SQL, so it was skipped.`
+			});
+		}
+	}
+	if (candidates.length > 0) {
+		problems.push({
+			code: 'dump-without-tables',
+			message: 'Found SQL files, but none holds a CREATE TABLE statement.'
+		});
+	}
+	return undefined;
+}
+
+async function holdsCreateTable(blobs: BlobStore, file: File): Promise<boolean> {
+	const stored = await blobs.get(file.digest);
+	if (stored === null) return false;
+	const plain = /\.gz$/i.test(file.path)
+		? stored.pipeThrough(bytePair(new DecompressionStream('gzip')))
+		: stored;
+	const reader = plain.getReader();
+	const decoder = new TextDecoder();
+	let seen = 0;
+	let tail = '';
+	try {
+		// a dump that writes no CREATE TABLE in its first 16 MiB is treated as having none
+		while (seen < DUMP_SCAN_BYTES) {
+			const next = await reader.read();
+			if (next.done) break;
+			seen += next.value.byteLength;
+			const text = tail + decoder.decode(next.value, { stream: true });
+			if (/create\s+table/i.test(text)) return true;
+			tail = text.slice(-32);
+		}
+		return false;
+	} finally {
+		await reader.cancel();
+	}
+}
+
+function filesDir(files: Map<string, File>, cms: Cms, anchorDir: string): string | undefined {
+	if (cms === 'joomla') {
+		const images = join(anchorDir, 'images');
+		return [...files.keys()].some((path) => path.startsWith(`${images}/`)) ? images : undefined;
+	}
+	const pattern = FILES_DIRS[cms];
+	if (pattern === undefined) return undefined;
+	const found = new Set<string>();
+	for (const path of files.keys()) {
+		const dir = path.match(pattern)?.[1];
+		if (dir !== undefined) found.add(dir);
+	}
+	const preferred = [...found].find((dir) => dir.endsWith('sites/default/files'));
+	return preferred ?? [...found].sort()[0];
+}
+
+/**
+ * The nearest composer.json above the anchor, widened to a wrapper folder when every file sits
+ * under one. The wrapper widens only down to the anchor.
+ */
+function rootOf(anchorDir: string, files: Map<string, File>): string {
+	let root = '';
+	for (const candidate of ancestors(anchorDir)) {
+		if (files.has(join(candidate, 'composer.json'))) {
+			root = candidate;
+			break;
+		}
+	}
+	const segments = anchorDir === '' ? [] : anchorDir.split('/');
+	const paths = [...files.keys()];
+	for (let depth = root === '' ? 0 : root.split('/').length; depth < segments.length; depth++) {
+		const next = segments.slice(0, depth + 1).join('/');
+		if (!paths.every((path) => path.startsWith(`${next}/`))) break;
+		root = next;
+	}
+	return root;
+}
+
+function ancestors(dir: string): string[] {
+	const out: string[] = [];
+	let current = dir;
+	for (;;) {
+		out.push(current);
+		if (current === '') return out;
+		current = dirname(current);
+	}
+}
+
+function shallowest<T extends { dir: string }>(items: T[]): T | undefined {
+	let best: T | undefined;
+	for (const item of items) {
+		if (best === undefined || depth(item.dir) < depth(best.dir)) best = item;
+	}
+	return best;
+}
+
+function depth(dir: string): number {
+	return dir === '' ? 0 : dir.split('/').length;
+}
+
+function dirBefore(path: string, suffix: string): string | undefined {
+	if (path === suffix) return '';
+	if (path.endsWith(`/${suffix}`)) return path.slice(0, -suffix.length - 1);
+	return undefined;
+}
+
+function joomlaVersion(source: string): string | undefined {
+	const part = (name: string) =>
+		source.match(new RegExp(`const ${name}_VERSION\\s*=\\s*'?(\\d+)`))?.[1];
+	const major = part('MAJOR');
+	const minor = part('MINOR');
+	const patch = part('PATCH');
+	return major === undefined || minor === undefined || patch === undefined
+		? undefined
+		: `${major}.${minor}.${patch}`;
+}
+
+function kindOf(type: string | undefined): Kind {
+	return type === 'module' || type === 'theme' || type === 'profile' ? type : 'unknown';
+}
+
+function withVersion(anchor: Anchor, version: string | undefined): Anchor {
+	return version === undefined ? anchor : { ...anchor, version };
+}
+
+function join(dir: string, name: string): string {
+	return dir === '' ? name : `${dir}/${name}`;
+}
+
+function dirname(path: string): string {
+	const at = path.lastIndexOf('/');
+	return at < 0 ? '' : path.slice(0, at);
+}
+
+function basename(path: string): string {
+	return path.slice(path.lastIndexOf('/') + 1);
+}
+
+function relative(path: string, base: string): string {
+	if (base === '') return path;
+	if (path === base) return '';
+	return path.slice(base.length + 1);
+}
+
+function show(dir: string): string {
+	return dir === '' ? 'the tree root' : dir;
+}
