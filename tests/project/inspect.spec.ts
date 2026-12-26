@@ -183,6 +183,37 @@ describe('importArchive', () => {
 		expect(steps).toBe(3);
 	});
 
+	it('gives a divert the site folder of a file under sites/<dir>/, but not sites/all', async () => {
+		const seen: Record<string, string | undefined> = {};
+		const host = { blobs: createMemoryBlobStore() };
+		await importArchive(
+			sourceOf(
+				zipSync(
+					{
+						'site/web/sites/default/files/a.bin': enc('a'),
+						'site/web/sites/all/modules/x/x.info.yml': enc('name: x'),
+						'site/web/sites/sites.php': enc('<?php'),
+						'site/web/core/lib/Drupal.php': enc('<?php')
+					},
+					{ level: 0 }
+				)
+			),
+			{ ...host, trees: createTreeOverBlobs(host.blobs) },
+			{
+				divert: ({ path, siteDir }) => {
+					seen[path] = siteDir;
+					return async (body) => {
+						await new Response(body).arrayBuffer();
+					};
+				}
+			}
+		);
+		expect(seen['site/web/sites/default/files/a.bin']).toBe('default');
+		expect(Object.keys(seen)).toHaveLength(4);
+		expect(seen['site/web/sites/all/modules/x/x.info.yml']).toBeUndefined();
+		expect(seen['site/web/sites/sites.php']).toBeUndefined();
+	});
+
 	it('hands a bare dump to its sink and leaves the tree empty', async () => {
 		const sql = enc('CREATE TABLE users (uid int);\n');
 		const { result, sunk, paths } = await importAll(sql);
@@ -240,6 +271,36 @@ describe('inspectArchive', () => {
 		expectSite(report);
 		// the sniff, then windows, not one request for each header and file
 		expect(source.reads.length).toBeLessThanOrEqual(4);
+	});
+
+	it('reports the sites of a multisite zip and the dump each one uses', async () => {
+		const { report } = await inspectAll(
+			zipSync(
+				{
+					'site/web/core/lib/Drupal.php': enc(
+						"<?php class Drupal { const VERSION = '11.4.11'; }"
+					),
+					'site/web/sites/sites.php': enc("<?php\n$sites['shop.example.com'] = 'shop';"),
+					'site/web/sites/shop/settings.php': enc(
+						"<?php\n$databases['default']['default'] = array('database' => 'shop_db', 'username' => 'u', 'password' => 'SECRET', 'host' => 'h');"
+					),
+					'site/web/sites/shop/files/a.bin': enc('a'),
+					'site/shop.sql': enc('USE shop_db;\nCREATE TABLE users (uid int);\n')
+				},
+				{ level: 0 }
+			)
+		);
+		expect(report.sites).toEqual([
+			{
+				siteDir: 'shop',
+				hosts: ['shop.example.com'],
+				aliases: [],
+				filesPath: 'site/web/sites/shop/files',
+				databaseName: 'shop_db',
+				database: { path: 'site/shop.sql', bytes: expect.any(Number) }
+			}
+		]);
+		expect(JSON.stringify(report)).not.toContain('SECRET');
 	});
 
 	it.each([

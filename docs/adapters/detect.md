@@ -111,6 +111,29 @@ is not a problem.
 | `unreadable-dump`     | A `.sql` file could not be read           |
 | `dump-without-tables` | No `.sql` file holds a `CREATE TABLE`     |
 | `no-cms`              | No CMS core, extension or project is here |
+| `dump-without-site`   | Several sites, and a dump names none      |
+
+## Multisite Trees
+
+A Drupal tree with a `sites/<dir>/settings.php` file reports `sites`, one entry for each site. An
+entry has the folder name as `siteDir`. `hosts` lists the names the site answers to, primary first.
+The names come from `sites/sites.php`, or from the folder name when it has a dot in it. `aliases` is
+`hosts` without the primary. The entry also has `filesPath`, `privatePath` and `configDir` when those
+folders are in the tree, and `databaseName`, the `database` value from settings.php.
+
+settings.php is read as text and never run. Only the database name is kept. No account, host or salt
+appears in the result or in a problem.
+
+A site's `database` is the largest dump with a `CREATE TABLE` whose database name matches its
+`databaseName`. The name comes from the `USE`, `-- Database:` or `-- Host: ... Database:` header of
+the dump. A dump with no such header is matched by its file name. A dump that matches no site is not
+assigned to one. When the tree has more than one site, that dump is reported as `dump-without-site`.
+
+`file_private_path` and `config_sync_directory` resolve from the Drupal root, the folder above
+`sites`. An absolute path is not mapped to the tree.
+
+The top-level `filesPath` and `dbDumpPath` keep their meaning: one files folder and one dump. A
+one-site tree reports one entry in `sites` and its top-level fields do not change.
 
 ## Inspecting an Upload
 
@@ -183,6 +206,9 @@ const step = await importArchive(source, host, {
 			: undefined
 });
 ```
+
+The entry passed to `divert` has `siteDir` when its file sits under `sites/<dir>/`, the folder name
+only. `sites/all` does not count.
 
 Files up to 1 MiB are read first and handed to their sinks four at a time. A larger file streams to
 its sink while the read waits. A call returns after `stepBytes` or after `stepFiles` files, 5000 by

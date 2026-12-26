@@ -19,7 +19,10 @@ describe('detect', () => {
 			'wrap/web/core/lib/Drupal.php':
 				"<?php\nfinal class Drupal {\n\tconst VERSION = '10.3.1';\n}",
 			'wrap/web/sites/default/files/logo.png': 'png',
-			'wrap/backup/site.sql': 'CREATE TABLE node (nid int);'
+			'wrap/backup/site.sql': 'CREATE TABLE node (nid int);',
+			// larger than the site's dump, and still not the database
+			'wrap/web/modules/custom/shop/shop.info.yml': 'type: module',
+			'wrap/web/modules/custom/shop/data/seed.sql': `CREATE TABLE seed (a int);${' '.repeat(200)}`
 		});
 		expect(found).toMatchObject({
 			cms: 'drupal',
@@ -166,6 +169,97 @@ describe('detect', () => {
 			root: 'akismet',
 			webroot: ''
 		});
+	});
+
+	it('splits a multisite tree into sites and matches each dump by database name', async () => {
+		const found = await detectFiles({
+			'web/core/lib/Drupal.php': "const VERSION = '10.3.1';",
+			'web/sites/sites.php':
+				"<?php\n$sites['shop.example.com'] = 'shop';\n$sites['blog.example.com'] = 'blog';",
+			'web/sites/default/settings.php':
+				"<?php\n$databases['default']['default'] = array('database' => 'main', 'username' => 'u1', 'password' => 'p1', 'host' => 'db1');",
+			'web/sites/shop/settings.php':
+				"<?php\n$databases['default']['default'] = array('database' => 'shop_db', 'username' => 'u2', 'password' => 'SECRET2', 'host' => 'db2');\n$settings['config_sync_directory'] = '../config/shop';\n$settings['file_private_path'] = '../private/shop';",
+			'web/sites/blog/settings.php':
+				"<?php\n$databases['default']['default'] = array('database' => 'blog_db', 'username' => 'u3', 'password' => 'p3', 'host' => 'db3');",
+			'web/sites/shop/files/a.png': 'a',
+			'web/sites/blog/files/b.png': 'b',
+			'config/shop/core.extension.yml': 'profile: standard',
+			'private/shop/k.txt': 'k',
+			'dumps/shop_db.sql': 'USE `shop_db`;\nCREATE TABLE node (nid int);',
+			'dumps/blog.sql': '-- Host: db3    Database: blog_db\nCREATE TABLE posts (id int);',
+			'dumps/mystery.sql': 'CREATE TABLE x (y int);'
+		});
+		const byDir = Object.fromEntries(found.sites!.map((site) => [site.siteDir, site]));
+		expect(found.sites).toHaveLength(3);
+		expect(byDir.shop).toEqual({
+			siteDir: 'shop',
+			hosts: ['shop.example.com'],
+			aliases: [],
+			filesPath: 'web/sites/shop/files',
+			privatePath: 'private/shop',
+			configDir: 'config/shop',
+			databaseName: 'shop_db',
+			database: { path: 'dumps/shop_db.sql', bytes: expect.any(Number) }
+		});
+		expect(byDir.blog).toEqual({
+			siteDir: 'blog',
+			hosts: ['blog.example.com'],
+			aliases: [],
+			filesPath: 'web/sites/blog/files',
+			databaseName: 'blog_db',
+			database: { path: 'dumps/blog.sql', bytes: expect.any(Number) }
+		});
+		expect(byDir.default).toEqual({
+			siteDir: 'default',
+			hosts: [],
+			aliases: [],
+			databaseName: 'main'
+		});
+		expect(found.problems.map((p) => p.code)).toEqual(['dump-without-site']);
+		expect(found.problems[0]!.message).toContain('dumps/mystery.sql');
+		expect(JSON.stringify(found)).not.toMatch(/SECRET2|db[123]|u[123]|p[13]/);
+	});
+
+	it('reports a one-site tree as one site and keeps the top-level fields', async () => {
+		const found = await detectFiles({
+			'web/core/lib/Drupal.php': "const VERSION = '10.3.1';",
+			'web/sites/default/settings.php':
+				"<?php\n$databases['default']['default'] = array('database' => 'drupal', 'username' => 'u', 'password' => 'p', 'host' => 'h');",
+			'web/sites/default/files/a.png': 'a',
+			'backup/site.sql': 'USE drupal;\nCREATE TABLE node (nid int);'
+		});
+		expect(found).toMatchObject({
+			dbDumpPath: 'backup/site.sql',
+			filesPath: 'web/sites/default/files',
+			problems: []
+		});
+		expect(found.sites).toEqual([
+			{
+				siteDir: 'default',
+				hosts: [],
+				aliases: [],
+				filesPath: 'web/sites/default/files',
+				databaseName: 'drupal',
+				database: { path: 'backup/site.sql', bytes: expect.any(Number) }
+			}
+		]);
+	});
+
+	it('matches a dump by its file name when it has no database header', async () => {
+		const found = await detectFiles({
+			'web/core/lib/Drupal.php': "const VERSION = '10.3.1';",
+			'web/sites/a/settings.php':
+				"<?php\n$databases['default']['default'] = array('database' => 'site_a');",
+			'web/sites/b/settings.php':
+				"<?php\n$databases['default']['default'] = array('database' => 'site_b');",
+			'dumps/site_a.sql.gz': gzipSync(enc('CREATE TABLE t (i int);')),
+			'dumps/site_b.sql': 'CREATE TABLE t (i int);'
+		});
+		const byDir = Object.fromEntries(found.sites!.map((site) => [site.siteDir, site]));
+		expect(byDir.a!.database?.path).toBe('dumps/site_a.sql.gz');
+		expect(byDir.b!.database?.path).toBe('dumps/site_b.sql');
+		expect(found.problems).toEqual([]);
 	});
 
 	it('reports a tree with no CMS marker as unknown', async () => {

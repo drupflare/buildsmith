@@ -24,6 +24,8 @@ export interface ImportEntry {
 	size: number;
 	/** The format of the source the file came from. */
 	format: ArchiveFormat;
+	/** The `sites/<dir>/` folder the file sits under, except `sites/all`. */
+	siteDir?: string;
 }
 
 /**
@@ -62,6 +64,7 @@ export interface ImportOptions {
 
 const encoder = new TextEncoder();
 const STEP_FILES = 5000;
+const SITE_FOLDER = /(?:^|\/)sites\/([^/]+)\/[^/]+/;
 // a worker holds six connections open and the archive read is one of them
 const WRITES = 4;
 const BUFFERED_WRITE = 1024 * 1024;
@@ -97,7 +100,13 @@ export async function importArchive(
 		body: () => Promise<ReadableStream<Uint8Array>>
 	) => {
 		assertSafePath(path);
-		const sink = options.divert?.({ path, size, format });
+		const siteDir = SITE_FOLDER.exec(path)?.[1];
+		const sink = options.divert?.({
+			path,
+			size,
+			format,
+			...(siteDir !== undefined && siteDir !== 'all' ? { siteDir } : {})
+		});
 		if (sink) {
 			diverted.entries++;
 			diverted.bytes += size;

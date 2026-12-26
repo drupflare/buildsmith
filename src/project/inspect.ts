@@ -114,6 +114,8 @@ function isMarker(path: string): boolean {
 		return true;
 	}
 	if (parts.length > 6) return false;
+	if (name === 'sites.php' && parts.at(-2) === 'sites') return true;
+	if (name === 'settings.php' && parts.at(-3) === 'sites') return true;
 	if (/\.(info|info\.yml|profile|module)$/.test(name)) return true;
 	if (parts.length > 4) return false;
 	// a theme's stylesheet, a plugin's main file or a joomla manifest

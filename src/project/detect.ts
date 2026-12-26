@@ -1,12 +1,36 @@
 import { bytePair } from '../archive/gzip';
 import type { BlobStore, Digest, Host, TreeEntry, TreeManifest } from '../core/types';
+import { parseSitesPhp } from '../migrate/discover';
 import { readBytes } from '../storage/cas';
 
 /** Something a person should check, with a code a program can switch on. */
 export interface DetectionProblem {
-	code: 'no-cms' | 'several-roots' | 'invalid-json' | 'unreadable-dump' | 'dump-without-tables';
+	code:
+		| 'no-cms'
+		| 'several-roots'
+		| 'invalid-json'
+		| 'unreadable-dump'
+		| 'dump-without-tables'
+		| 'dump-without-site';
 	/** A plain sentence a person can act on. */
 	message: string;
+}
+
+/**
+ * One Drupal site of a multisite tree. Paths are tree-relative. Only the database name is read
+ * from settings.php; no account, host or salt is kept.
+ */
+export interface DrupalSite {
+	siteDir: string;
+	/** The names the site answers to, primary first. Empty when only `sites/<dir>/` names it. */
+	hosts: string[];
+	/** `hosts` without the primary. */
+	aliases: string[];
+	filesPath?: string;
+	privatePath?: string;
+	configDir?: string;
+	databaseName?: string;
+	database?: { path: string; bytes: number };
 }
 
 /** What a tree holds and where its project starts. Paths are tree-relative unless noted. */
@@ -23,6 +47,8 @@ export interface Detection {
 	hasLock: boolean;
 	dbDumpPath?: string;
 	filesPath?: string;
+	/** Set for a Drupal tree with a `sites/<dir>/settings.php`, one entry per site. */
+	sites?: DrupalSite[];
 	problems: DetectionProblem[];
 }
 
@@ -82,6 +108,11 @@ const COMPOSER_CMS: [string[], Cms][] = [
 
 const DUMP_EXCLUDED = new Set(['vendor', 'core', 'contrib', 'test', 'tests']);
 const DUMP_SCAN_BYTES = 16 * 1024 * 1024;
+const DUMP_HEAD_CHARS = 64 * 1024;
+const BUNDLED = /(?:^|\/)(vendor|node_modules|core|contrib|tests?)\//;
+const SITES_MARKER = /^(?:(.*)\/)?sites\/(?:sites\.php|[^/]+\/settings\.php)$/;
+const SITE_DIR = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+const DATABASE_NAME = /\$databases\b[\s\S]*?['"]database['"]\s*=>\s*['"]([^'"]+)['"]/;
 
 const FILES_DIRS: Record<Cms, RegExp | undefined> = {
 	drupal: /^((?:.*\/)?sites\/[^/]+\/files)\//,
@@ -153,6 +184,10 @@ export async function detect(
 	const filesPath = filesDir(files, anchor.cms, anchor.dir);
 	if (filesPath !== undefined) detection.filesPath = filesPath;
 	if (dbDumpPath !== undefined) detection.dbDumpPath = dbDumpPath;
+	if (anchor.cms === 'drupal') {
+		const sites = await drupalSites(ctx, host.blobs, anchor.dir, problems);
+		if (sites !== undefined) detection.sites = sites;
+	}
 	return detection;
 }
 
@@ -315,17 +350,29 @@ function pick(anchors: Anchor[], label: string, problems: DetectionProblem[]): A
 	return best;
 }
 
+/** The SQL files a tree might hold a database in, largest first. */
+function sqlCandidates(ctx: Ctx): File[] {
+	// sql a module, theme or profile ships is its own, never the site's database
+	const extensions = new Set(
+		[...ctx.files.keys()]
+			.filter((path) => /\.info(\.yml)?$/.test(path))
+			.map((path) => path.slice(0, path.lastIndexOf('/') + 1))
+	);
+	const shipped = (path: string) => [...extensions].some((dir) => path.startsWith(dir));
+	return [...ctx.files.values()]
+		.filter((file) => /\.sql(\.gz)?$/i.test(file.path) && !shipped(file.path))
+		.filter(
+			(file) => !file.path.split('/').some((part) => DUMP_EXCLUDED.has(part.toLowerCase()))
+		)
+		.sort((a, b) => b.size - a.size || (a.path < b.path ? -1 : 1));
+}
+
 async function findDump(
 	ctx: Ctx,
 	blobs: BlobStore,
 	problems: DetectionProblem[]
 ): Promise<string | undefined> {
-	const candidates = [...ctx.files.values()]
-		.filter((file) => /\.sql(\.gz)?$/i.test(file.path))
-		.filter(
-			(file) => !file.path.split('/').some((part) => DUMP_EXCLUDED.has(part.toLowerCase()))
-		)
-		.sort((a, b) => b.size - a.size || (a.path < b.path ? -1 : 1));
+	const candidates = sqlCandidates(ctx);
 	for (const file of candidates) {
 		try {
 			if (await holdsCreateTable(blobs, file)) return file.path;
@@ -345,12 +392,17 @@ async function findDump(
 	return undefined;
 }
 
-async function holdsCreateTable(blobs: BlobStore, file: File): Promise<boolean> {
+async function plainOf(blobs: BlobStore, file: File): Promise<ReadableStream<Uint8Array> | null> {
 	const stored = await blobs.get(file.digest);
-	if (stored === null) return false;
-	const plain = /\.gz$/i.test(file.path)
+	if (stored === null) return null;
+	return /\.gz$/i.test(file.path)
 		? stored.pipeThrough(bytePair(new DecompressionStream('gzip')))
 		: stored;
+}
+
+async function holdsCreateTable(blobs: BlobStore, file: File): Promise<boolean> {
+	const plain = await plainOf(blobs, file);
+	if (plain === null) return false;
 	const reader = plain.getReader();
 	const decoder = new TextDecoder();
 	let seen = 0;
@@ -369,6 +421,168 @@ async function holdsCreateTable(blobs: BlobStore, file: File): Promise<boolean> 
 	} finally {
 		await reader.cancel();
 	}
+}
+
+/** The sites of a multisite Drupal tree under the anchor, or undefined without a settings file. */
+async function drupalSites(
+	ctx: Ctx,
+	blobs: BlobStore,
+	anchorDir: string,
+	problems: DetectionProblem[]
+): Promise<DrupalSite[] | undefined> {
+	const sitesDir = sitesDirOf(ctx, anchorDir);
+	if (sitesDir === undefined) return undefined;
+	const siteDirs = [
+		...new Set(
+			[...ctx.files.keys()]
+				.map((path) => siteDirOf(path, sitesDir))
+				.filter((dir): dir is string => dir !== undefined && SITE_DIR.test(dir))
+		)
+	];
+	if (siteDirs.length === 0) return undefined;
+
+	const named = new Map<string, string[]>();
+	for (const [name, dir] of parseSitesPhp((await ctx.text(join(sitesDir, 'sites.php'))) ?? '')) {
+		named.set(dir, [...(named.get(dir) ?? []), name.toLowerCase()]);
+	}
+	// settings paths resolve from the Drupal root, the folder above `sites`
+	const root = dirname(sitesDir);
+	const sites: DrupalSite[] = [];
+	for (const siteDir of siteDirs) {
+		const lower = siteDir.toLowerCase();
+		const names = [...new Set(named.get(siteDir) ?? (siteDir.includes('.') ? [lower] : []))];
+		const primary = names.includes(lower) ? lower : names[0];
+		const hosts = primary === undefined ? [] : [primary, ...names.filter((n) => n !== primary)];
+		const base = join(sitesDir, siteDir);
+		const settings = (await ctx.text(join(base, 'settings.php'))) ?? '';
+		const site: DrupalSite = { siteDir, hosts, aliases: hosts.slice(1) };
+		const filesPath = join(base, 'files');
+		if (hasFilesUnder(ctx, filesPath)) site.filesPath = filesPath;
+		const privatePath = treeDirOf(ctx, root, settingOf(settings, 'file_private_path'));
+		if (privatePath !== undefined) site.privatePath = privatePath;
+		const configDir = treeDirOf(ctx, root, settingOf(settings, 'config_sync_directory'));
+		if (configDir !== undefined) site.configDir = configDir;
+		const databaseName = settings.match(DATABASE_NAME)?.[1];
+		if (databaseName !== undefined) site.databaseName = databaseName;
+		sites.push(site);
+	}
+	await matchDumps(ctx, blobs, sites, problems);
+	return sites;
+}
+
+/** The `sites` folder under the anchor that holds a settings file or sites.php, the shallowest. */
+function sitesDirOf(ctx: Ctx, anchorDir: string): string | undefined {
+	const found: { dir: string }[] = [];
+	for (const path of ctx.files.keys()) {
+		if (BUNDLED.test(path) || (anchorDir !== '' && !path.startsWith(`${anchorDir}/`))) continue;
+		const match = SITES_MARKER.exec(path);
+		if (match) found.push({ dir: match[1] ?? '' });
+	}
+	const best = shallowest(found);
+	return best === undefined ? undefined : join(best.dir, 'sites');
+}
+
+/** The folder name when `path` is `<sitesDir>/<name>/settings.php`. */
+function siteDirOf(path: string, sitesDir: string): string | undefined {
+	if (!path.startsWith(`${sitesDir}/`)) return undefined;
+	return /^([^/]+)\/settings\.php$/.exec(path.slice(sitesDir.length + 1))?.[1];
+}
+
+function settingOf(settings: string, name: string): string | undefined {
+	return settings.match(
+		new RegExp(`\\$settings\\[\\s*['"]${name}['"]\\s*\\]\\s*=\\s*['"]([^'"]+)['"]`)
+	)?.[1];
+}
+
+/** The tree folder a settings value names; undefined for an absolute path or an empty folder. */
+function treeDirOf(ctx: Ctx, root: string, value: string | undefined): string | undefined {
+	if (value === undefined || value.startsWith('/')) return undefined;
+	const dir = resolveFrom(root, value);
+	return dir !== undefined && hasFilesUnder(ctx, dir) ? dir : undefined;
+}
+
+/** `rel` joined onto `base` with `.` and `..` resolved; undefined when it climbs above the tree. */
+function resolveFrom(base: string, rel: string): string | undefined {
+	const parts = base === '' ? [] : base.split('/');
+	for (const part of rel.split('/')) {
+		if (part === '..') {
+			if (parts.length === 0) return undefined;
+			parts.pop();
+		} else if (part !== '.' && part !== '') parts.push(part);
+	}
+	return parts.join('/');
+}
+
+function hasFilesUnder(ctx: Ctx, dir: string): boolean {
+	return [...ctx.files.keys()].some((path) => path.startsWith(`${dir}/`));
+}
+
+/**
+ * Gives each site the largest dump that holds tables and names its database. A dump that names no
+ * site is listed as a problem when the tree has several sites, and is not guessed at.
+ */
+async function matchDumps(
+	ctx: Ctx,
+	blobs: BlobStore,
+	sites: DrupalSite[],
+	problems: DetectionProblem[]
+): Promise<void> {
+	const unmatched: string[] = [];
+	for (const file of sqlCandidates(ctx)) {
+		const facts = await dumpFacts(blobs, file);
+		if (!facts?.holds) continue;
+		const named = sites.filter((site) => site.databaseName === facts.name);
+		if (named.length === 0) unmatched.push(file.path);
+		for (const site of named) site.database ??= { path: file.path, bytes: file.size };
+	}
+	if (sites.length < 2) return;
+	for (const path of unmatched) {
+		problems.push({
+			code: 'dump-without-site',
+			message: `${path} names no site's database, so it was not matched to a site.`
+		});
+	}
+}
+
+async function dumpFacts(
+	blobs: BlobStore,
+	file: File
+): Promise<{ name: string; holds: boolean } | undefined> {
+	try {
+		const name = await dumpDatabase(blobs, file);
+		return { name, holds: await holdsCreateTable(blobs, file) };
+	} catch {
+		return undefined;
+	}
+}
+
+/** The database a dump names in its header, else the dump's file name. */
+async function dumpDatabase(blobs: BlobStore, file: File): Promise<string> {
+	const head = await dumpHead(blobs, file);
+	return (
+		head.match(/^\s*USE\s+[`"]?([^`"\s;]+)[`"]?\s*;/im)?.[1] ??
+		head.match(/^--\s*Database:\s*(\S+)/im)?.[1] ??
+		head.match(/^--\s*Host:.*?\bDatabase:\s*(\S+)/im)?.[1] ??
+		basename(file.path).replace(/\.sql(\.gz)?$/i, '')
+	);
+}
+
+async function dumpHead(blobs: BlobStore, file: File): Promise<string> {
+	const plain = await plainOf(blobs, file);
+	if (plain === null) return '';
+	const reader = plain.getReader();
+	const decoder = new TextDecoder();
+	let text = '';
+	try {
+		while (text.length < DUMP_HEAD_CHARS) {
+			const next = await reader.read();
+			if (next.done) break;
+			text += decoder.decode(next.value, { stream: true });
+		}
+	} finally {
+		await reader.cancel();
+	}
+	return text;
 }
 
 function filesDir(files: Map<string, File>, cms: Cms, anchorDir: string): string | undefined {
