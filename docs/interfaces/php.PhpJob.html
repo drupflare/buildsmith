@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">PhpJob</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#input">input</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#label">label</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#onslice">onSlice</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">output</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">stderr</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">stdout</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#operation">operation</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#outputs">outputs</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#remedy">remedy</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#script">script</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#secrets">secrets</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#tree">tree</a><span class="tsd-signature-symbol">:</span> <a href="core.TreeHandle.html" class="tsd-signature-type tsd-kind-interface">TreeHandle</a><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L98">src/php/job.ts:98</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L98">src/php/job.ts:98</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -42,57 +42,57 @@
 <h3 class="tsd-anchor-link" id="input"><code class="tsd-tag">Optional</code><span>input</span><a href="#input" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">input</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">unknown</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L103">src/php/job.ts:103</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L103">src/php/job.ts:103</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="label"><span>label</span><a href="#label" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">label</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>What the job is, for error messages, such as <code>the Drupal install</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L109">src/php/job.ts:109</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L109">src/php/job.ts:109</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="onslice"><code class="tsd-tag">Optional</code><span>on<wbr/>Slice</span><a href="#onslice" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">onSlice</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">output</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">stderr</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">stdout</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">unknown</span></div>
 <div class="tsd-comment tsd-typography"><p>Each slice's output, when the runner slices the run.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L111">src/php/job.ts:111</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L111">src/php/job.ts:111</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="operation"><span>operation</span><a href="#operation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">operation</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The operation a runner must list in its capabilities.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L100">src/php/job.ts:100</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L100">src/php/job.ts:100</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="outputs"><span>outputs</span><a href="#outputs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">outputs</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Tree-relative files and <code>dir/</code> paths the job hands back.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L107">src/php/job.ts:107</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L107">src/php/job.ts:107</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="remedy"><code class="tsd-tag">Optional</code><span>remedy</span><a href="#remedy" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">remedy</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L112">src/php/job.ts:112</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L112">src/php/job.ts:112</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="script"><span>script</span><a href="#script" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">script</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L101">src/php/job.ts:101</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L101">src/php/job.ts:101</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="secrets"><code class="tsd-tag">Optional</code><span>secrets</span><a href="#secrets" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">secrets</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Names under <code>input.secrets</code> whose values the runner keeps out of its output.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L105">src/php/job.ts:105</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L105">src/php/job.ts:105</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tree"><span>tree</span><a href="#tree" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">tree</span><span class="tsd-signature-symbol">:</span> <a href="core.TreeHandle.html" class="tsd-signature-type tsd-kind-interface">TreeHandle</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ba694dafd716552be5eb9c10994cbb240ddb0a18/src/php/job.ts#L102">src/php/job.ts:102</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/php/job.ts#L102">src/php/job.ts:102</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
