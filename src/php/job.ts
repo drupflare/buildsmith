@@ -149,10 +149,14 @@ export async function runPhp(env: PhpRun, job: PhpJob): Promise<PhpOutcome> {
 		maxCalls: env.maxCalls ?? 100_000
 	});
 	if (result.exitCode !== 0) {
-		const tail = (result.stderr ?? '').trim().split('\n').slice(-8).join('\n');
+		const lines = (result.stderr ?? '').trim().split('\n');
+		const tail = lines.slice(-8);
+		// the exception line sits above a long trace, which the last lines alone would drop
+		const cause = lines.find((line) => /Fatal error|Uncaught|Exception/.test(line));
+		if (cause !== undefined && !tail.includes(cause)) tail.unshift(cause);
 		throw new BuildsmithError(
 			'ExecutionRequired',
-			`${job.label} exited with code ${result.exitCode}: ${tail}`,
+			`${job.label} exited with code ${result.exitCode}: ${tail.join('\n')}`,
 			{ stage: 'execute', retrySafe: false, remedy: job.remedy ?? 'read the stderr tail' }
 		);
 	}

@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -218,6 +218,33 @@ describe('provisionDrupal', () => {
 		expect(error.message.split(secret).length - 1).toBeLessThanOrEqual(1);
 	});
 
+	it('keeps the exception line when the trace runs past the last eight lines', async () => {
+		const { options } = await setup();
+		const trace = [
+			'PHP Fatal error:  Uncaught RuntimeException: theme.manager is missing',
+			'Stack trace:',
+			...Array.from({ length: 12 }, (_, index) => `#${index} frame`)
+		].join('\n');
+		const runner: Runner = {
+			capabilities: [{ language: 'php', operations: [PROVISION_OPERATION] }],
+			async run(job) {
+				return {
+					exitCode: 255,
+					done: true,
+					stderr: trace,
+					outputs: {},
+					wallMs: 1,
+					limits: { memoryBytes: job.limits.memoryBytes }
+				} as ExecutionResult;
+			}
+		};
+		const error = (await provisionDrupal({ ...options, runner }).catch(
+			(e: unknown) => e
+		)) as Error;
+		expect(error.message).toContain('Uncaught RuntimeException: theme.manager is missing');
+		expect(error.message).toContain('#11 frame');
+	});
+
 	it('refuses names that are not machine names and trees that are not Drupal', async () => {
 		const { options } = await setup();
 		for (const bad of [{ profile: 'Standard Profile' }, { modules: ['ok', 'a;b'] }]) {
@@ -313,6 +340,29 @@ describe('provisionDrupal', () => {
 		);
 	});
 
+	it.skipIf(!hasPhp)('gives the install a private file path under the tree', async () => {
+		const { options, seen } = await setup();
+		await provisionDrupal({ ...options });
+		const dir = mkdtempSync(join(tmpdir(), 'buildsmith-entry-'));
+		const site = join(dir, 'web/sites/default');
+		mkdirSync(site, { recursive: true });
+		writeFileSync(join(site, 'default.settings.php'), '<?php\n');
+		writeFileSync(join(dir, 'web/autoload.php'), '<?php');
+		writeFileSync(join(dir, 'entry.php'), seen.script!);
+		writeFileSync(join(dir, 'input.json'), JSON.stringify(seen.jobs[0]!.input));
+		writeFileSync(join(dir, 'prelude.php'), buildPrelude(join(dir, 'input.json')));
+		writeFileSync(
+			join(dir, 'run.php'),
+			"<?php require 'prelude.php'; require __DIR__ . '/entry.php';"
+		);
+		const run = spawnSync('php', ['run.php'], { cwd: dir, encoding: 'utf8' });
+		expect(run.stderr).toContain('no ClassLoader');
+		expect(readFileSync(join(site, 'settings.php'), 'utf8')).toMatch(
+			/\$settings\['file_private_path'\] = '.+\/tmp\/private';/
+		);
+		expect(existsSync(join(dir, 'tmp/private'))).toBe(true);
+	});
+
 	it('lists the carry roots a run needs, including the settings file', () => {
 		expect(drupalCarryRoots('web')).toEqual([
 			'web/sites/default/files',
@@ -360,6 +410,30 @@ describe('provisionDrupal', () => {
 		await expect(provisionDrupal({ ...options, recipes: ['../escape'] })).rejects.toMatchObject(
 			{ code: 'PolicyDenied' }
 		);
+	});
+
+	it('passes install form values to the entry and refuses names that are not machine names', async () => {
+		const { options, seen } = await setup();
+		await provisionDrupal({
+			...options,
+			profile: 'farm',
+			forms: { openy_select_content: { content: '0' } }
+		});
+		expect(seen.jobs[0]!.input).toMatchObject({
+			forms: { openy_select_content: { content: '0' } }
+		});
+		expect(seen.script).toContain("array_replace_recursive($input['forms']");
+		await expect(
+			provisionDrupal({ ...options, forms: { 'Bad-Id': { content: '0' } } })
+		).rejects.toMatchObject({ code: 'PolicyDenied' });
+		await expect(
+			provisionDrupal({
+				...options,
+				forms: {
+					openy_select_content: { content: 0 }
+				} as unknown as ProvisionDrupalOptions['forms']
+			})
+		).rejects.toMatchObject({ code: 'PolicyDenied' });
 	});
 
 	it('installs from existing configuration that has core.extension.yml', async () => {

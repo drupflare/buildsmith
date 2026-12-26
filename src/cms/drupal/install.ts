@@ -85,6 +85,10 @@ if (!is_file($settingsFile)) {
 if (isset($database['settingsPhp'])) {
 	file_put_contents($settingsFile, "\n" . $database['settingsPhp'] . "\n", FILE_APPEND);
 }
+// profiles such as social need a private path to install; it is removed after the install
+$privateDir = $projectRoot . '/tmp/private';
+mkdir($privateDir, 0775, true);
+file_put_contents($settingsFile, "\n\$settings['file_private_path'] = '" . $privateDir . "';\n", FILE_APPEND);
 $driver = $database['driver'] ?? 'Drupal\\sqlite\\Driver\\Database\\sqlite';
 
 define('MAINTENANCE_MODE', 'install');
@@ -117,7 +121,7 @@ install_drupal($classLoader, [
 	'interactive' => false,
 	'site_path' => $sitePath,
 	'parameters' => $parameters,
-	'forms' => [
+	'forms' => array_replace_recursive($input['forms'], [
 		'install_settings_form' => ['driver' => $driver, $driver => $database['form'] ?? ['database' => $dbRelative]],
 		'install_configure_form' => [
 			'site_name' => $input['siteName'],
@@ -130,7 +134,7 @@ install_drupal($classLoader, [
 			'enable_update_status_module' => false,
 			'enable_update_status_emails' => null,
 		],
-	],
+	]),
 ], function (array $state) use (&$tasksRun, &$taskSeconds, &$mark) {
 	// the position among all tasks, skipped ones included, so it only moves forward; one more step is the rebuild
 	$tasks = array_keys(install_tasks($state));
@@ -143,6 +147,7 @@ install_drupal($classLoader, [
 if (isset($input['existingConfig'])) {
 	bs_remove_tree($syncDir);
 }
+bs_remove_tree($privateDir);
 if ($database === null && !is_file($root . '/' . $dbRelative)) {
 	fwrite(STDERR, "install reported success but $dbRelative does not exist\n");
 	exit(1);
@@ -180,6 +185,7 @@ drupal_flush_all_caches();
 $settingsSource = (string) file_get_contents($settingsFile);
 $settingsSource = preg_replace('/^\s*\$settings\[.hash_salt.\]\s*=.*$/m', '', $settingsSource);
 $settingsSource = preg_replace('/^\s*\$settings\[.config_sync_directory.\]\s*=.*$/m', '', $settingsSource);
+$settingsSource = preg_replace('/^\s*\$settings\[.file_private_path.\]\s*=.*$/m', '', $settingsSource);
 chmod($settingsFile, 0664);
 file_put_contents($settingsFile, rtrim($settingsSource) . "\n\$settings['hash_salt'] = '" . $secrets['hashSalt'] . "';\n");
 
@@ -253,6 +259,11 @@ export interface ProvisionDrupalOptions {
 	themes?: readonly string[];
 	/** Tree-relative directories of Drupal recipes, applied after the modules. Each needs a `recipe.yml`. */
 	recipes?: readonly string[];
+	/**
+	 * Install form values by form ID and field, as drush's `form.field=value` arguments name them.
+	 * The installer's own settings and configure forms are set after these.
+	 */
+	forms?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 	/**
 	 * Tree-relative configuration directory to install from instead of the profile's own. Its
 	 * `core.extension.yml` names the profile, which must equal `profile`. The job copies it, adds
@@ -348,6 +359,15 @@ export async function provisionDrupal(options: ProvisionDrupalOptions): Promise<
 	if (options.existingConfig !== undefined && !isTreePath(options.existingConfig)) {
 		throw refuse('existingConfig');
 	}
+	const forms = { ...options.forms };
+	const formsOk = Object.entries(forms).every(
+		([id, fields]) =>
+			MACHINE_NAME.test(id) &&
+			Object.entries(fields).every(
+				([name, value]) => MACHINE_NAME.test(name) && typeof value === 'string'
+			)
+	);
+	if (!formsOk) throw refuse('forms');
 
 	const manifest = await storedTree(host, tree);
 	const paths = new Set(manifest.entries.map((entry) => entry.path));
@@ -406,6 +426,7 @@ export async function provisionDrupal(options: ProvisionDrupalOptions): Promise<
 		modules,
 		themes,
 		recipes,
+		forms,
 		existingConfig: existingConfig ?? null,
 		database: database ?? null,
 		secrets

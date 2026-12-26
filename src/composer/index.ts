@@ -21,5 +21,6 @@ export * from './registry';
 export * from './repository';
 export * from './scaffold';
 export * from './solver';
+export * from './template';
 export * from './vcs';
 export * from './version';

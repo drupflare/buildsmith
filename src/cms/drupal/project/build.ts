@@ -22,7 +22,8 @@ const DRUSH = 'drush/drush';
 /** Which project a provision request builds. A repository project is the source tree itself. */
 export type ProjectSpec = (
 	| { kind: 'stock'; profile: StockProfile }
-	| { kind: 'profile'; template?: Json; drush?: boolean }
+	// a string template is a packagist release, as `composer create-project` names it
+	| { kind: 'profile'; template?: Json | string; drush?: boolean }
 	| { kind: 'repository'; omit?: readonly string[]; drush?: boolean }
 	| { kind: 'package'; drush?: boolean }
 ) & {

@@ -23,6 +23,7 @@ import {
 import { projectTree } from '../../cms/drupal/project/tree';
 import type { PathFile } from '../../composer/install';
 import { readJsonLoose } from '../../composer/json';
+import { findTemplate, templateComposerJson } from '../../composer/template';
 import { canonicalDigest } from '../../core/canonical';
 import { BuildsmithError } from '../../core/errors';
 import type { Digest } from '../../core/hash';
@@ -39,6 +40,7 @@ import { buildManifest } from '../../storage/manifest';
 import { installComposer, type ComposerInput } from '../composer';
 import {
 	COMMIT,
+	assertOnline,
 	pinnedOutput,
 	planSource,
 	recordInstall,
@@ -57,6 +59,10 @@ export interface DrupalInput {
 	site: { name: string; mail?: string; adminName?: string; adminMail?: string; dir?: string };
 	modules?: string[];
 	postInstall?: string;
+	/** Install form values by form ID and field, as drush's `form.field=value` arguments name them. */
+	forms?: Record<string, Record<string, string>>;
+	/** Recipe name to the recipes its `recipes` key must also list. For a profile's own recipe. */
+	recipeRequires?: Record<string, string[]>;
 	/** What to build. Without it the source tree is the project. */
 	project?: ProjectSpec;
 }
@@ -75,6 +81,10 @@ export interface ExportInput {
 
 const DRUSH = { name: 'drush/drush', rule: 'project:drush' };
 const KINDS = ['stock', 'profile', 'repository', 'package'];
+const LAYOUT: [from: string, to: string][] = [
+	['recipes', 'recipes'],
+	['starter-theme', 'themes/custom']
+];
 
 export function drupalInput(request: ProvisionRequest): DrupalInput {
 	siteName(request);
@@ -113,13 +123,18 @@ async function plan(request: ProvisionRequest, ctx: PlanContext) {
 	if (project?.kind === 'stock' && stockCore(request.cms.version) === STOCK_VERSION) {
 		ctx.pins['project.commit'] = STOCK_COMMIT;
 	}
+	if (project?.kind === 'profile' && typeof project.template === 'string') {
+		assertOnline(policy);
+		const release = await findTemplate(project.template, { ...ctx, policy });
+		ctx.pins['project.template'] = `${release.name}:${release.version}`;
+	}
 	const projectTasks = project
 		? [
 				task('project.inputs', 'layout', 'project-inputs', {
 					needs: last ? [last.id] : [],
 					inputs: last ? [`${last.id}/tree`] : [],
 					outputs: ['tree'],
-					key: `project:${canonicalDigest({ project, source: last?.idempotencyKey ?? null })}`
+					key: `project:${canonicalDigest({ project, source: last?.idempotencyKey ?? null, template: ctx.pins['project.template'] ?? null, ...(input.recipeRequires ? { recipeRequires: input.recipeRequires } : {}) })}`
 				})
 			]
 		: [];
@@ -141,7 +156,7 @@ async function plan(request: ProvisionRequest, ctx: PlanContext) {
 				needs: ['provision.prepare'],
 				inputs: ['provision.prepare/tree'],
 				outputs: ['tree', 'database'],
-				key: `drupal:${profile}:${(input.modules ?? []).join(',')}:${input.site.dir ?? 'default'}:${input.site.name}`
+				key: `drupal:${profile}:${(input.modules ?? []).join(',')}:${input.site.dir ?? 'default'}:${input.site.name}${input.forms ? `:${canonicalDigest(input.forms)}` : ''}`
 			})
 		]
 	};
@@ -329,14 +344,83 @@ async function projectInputs(ctx: Ctx, t: Task): Promise<Record<string, Digest>>
 		const drush = spec.drush ?? ctx.plan.policy.lock !== 'frozen';
 		result =
 			spec.kind === 'profile'
-				? profileProject({ profile: json, template: spec.template, drush })
+				? profileProject({ profile: json, template: await templateOf(ctx, spec), drush })
 				: repositoryProject({ composerJson: json, lock, omit: spec.omit, drush });
 	}
 	result = withRequire(result, spec.require);
 	for (const r of result.relaxations) ctx.acc.relaxations.push({ ...r });
 	for (const warning of result.warnings) ctx.emit(t, warning);
 	const manifest = await projectTree(ctx.host, result, base, { dir: localDir(spec) });
-	return { tree: manifest.digest };
+	if (spec.kind !== 'profile') return { tree: manifest.digest };
+	const laid = await profileLayout(
+		ctx,
+		manifest.entries,
+		drupalInput(request).recipeRequires ?? {}
+	);
+	return { tree: laid.digest };
+}
+
+/** The tree path a profile file is laid at, or undefined when the install does not read it there. */
+export function layoutPath(path: string): string | undefined {
+	for (const [from, to] of LAYOUT) {
+		const prefix = `${PROFILE_DIR}/${from}/`;
+		if (path.startsWith(prefix)) return `${to}/${path.slice(prefix.length)}`;
+	}
+	return undefined;
+}
+
+/** Lists each name in the file's `recipes` key, adding the key when the file has none. */
+export function addRecipes(text: string, names: readonly string[]): string {
+	const items = names.map((name) => `  - ${name}\n`).join('');
+	return /^recipes:/m.test(text)
+		? text.replace(/^recipes:.*\n/m, (line) => line + items)
+		: `recipes:\n${items}${text}`;
+}
+
+/**
+ * Copies a profile's recipes and starter theme to where its install reads them, beside the web
+ * root, as the native build does. A recipe named in `requires` lists the names it needs.
+ */
+async function profileLayout(
+	ctx: Ctx,
+	entries: readonly TreeEntry[],
+	requires: Readonly<Record<string, readonly string[]>>
+): Promise<TreeManifest> {
+	const kept = new Map(entries.map((entry) => [entry.path, entry] as const));
+	for (const entry of entries) {
+		const path = layoutPath(entry.path);
+		if (path === undefined || !isFile(entry) || entry.digest === undefined) continue;
+		const name = /^recipes\/([^/]+)\/recipe\.yml$/.exec(path)?.[1];
+		const names = name === undefined ? undefined : requires[name];
+		if (names === undefined || names.length === 0) {
+			kept.set(path, { ...entry, path });
+			continue;
+		}
+		const bytes = new TextEncoder().encode(
+			addRecipes(await textOf(ctx.host, entry.digest, 'the recipe.yml bytes'), names)
+		);
+		const digest = await putBytes(ctx.host.blobs, bytes);
+		kept.set(path, { path, mode: entry.mode, size: bytes.byteLength, digest });
+	}
+	const manifest = await buildManifest([...kept.values()]);
+	await ctx.host.trees.put(manifest.entries);
+	return manifest;
+}
+
+/** The template a profile is installed into: the one given, or the release the plan pinned. */
+async function templateOf(
+	ctx: Ctx,
+	spec: Extract<ProjectSpec, { kind: 'profile' }>
+): Promise<Record<string, unknown> | undefined> {
+	if (typeof spec.template !== 'string') return spec.template;
+	const options = {
+		host: ctx.host,
+		meter: ctx.meter,
+		policy: ctx.plan.policy,
+		...(ctx.signal ? { signal: ctx.signal } : {})
+	};
+	const release = await findTemplate(ctx.plan.pins['project.template']!, options);
+	return templateComposerJson(release, options);
 }
 
 /**
@@ -425,6 +509,7 @@ async function drupalInstall(ctx: Ctx): Promise<Record<string, Digest>> {
 		host,
 		meter: ctx.meter,
 		...(input.postInstall !== undefined ? { postInstall: input.postInstall } : {}),
+		...(input.forms !== undefined ? { forms: input.forms } : {}),
 		...(ctx.signal ? { signal: ctx.signal } : {})
 	});
 	const manifest = await overlayOutputs(host, base, outcome.result.outputs);
