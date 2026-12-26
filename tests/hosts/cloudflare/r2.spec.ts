@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { createR2BlobStore } from '../../../src/hosts/cloudflare/r2';
-import { BUFFERED_BLOB_LIMIT } from '../../../src/storage/blob-helpers';
 import { createMemoryBlobStore } from '../../../src/storage/cas';
 import { blobStoreContract } from '../store-contract';
 import { fakeR2Bucket } from './fake-r2';
@@ -33,12 +32,11 @@ describe('r2 blob store', () => {
 
 	it('refuses a blob over the buffer limit and stores nothing', async () => {
 		const bucket = fakeR2Bucket();
-		const store = createR2BlobStore(bucket);
-		const bytes = new Uint8Array(BUFFERED_BLOB_LIMIT + 1);
+		const store = createR2BlobStore(bucket, { maxBytes: 1024 });
+		const bytes = new Uint8Array(1025);
 		await expect(store.putVerified(undefined, streamOf(bytes))).rejects.toMatchObject({
 			code: 'BudgetExhausted'
 		});
-		// an empty bucket is the proof; hashing this much to ask has() takes seconds
 		expect(bucket.objects.size).toBe(0);
 	});
 });

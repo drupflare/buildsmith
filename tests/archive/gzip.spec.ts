@@ -35,7 +35,7 @@ describe('gzip and gunzip', () => {
 
 	it('stops a bomb at maxBytes and never reaches the end of its output', async () => {
 		const maxBytes = 1 << 20;
-		const reader = gunzip(streamOf(gzipSync(bytes(64 << 20))), { maxBytes }).getReader();
+		const reader = gunzip(streamOf(gzipSync(bytes(8 << 20))), { maxBytes }).getReader();
 		let delivered = 0;
 		let failure: unknown;
 		try {

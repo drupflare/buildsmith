@@ -19,9 +19,14 @@ export interface R2BucketLike {
  */
 export function createR2BlobStore(
 	bucket: R2BucketLike,
-	options: { prefix?: string } = {}
+	options: {
+		prefix?: string;
+		/** @internal lowers the buffer limit, so a test need not allocate 256 MiB */
+		maxBytes?: number;
+	} = {}
 ): BlobStore {
 	const prefix = options.prefix ?? '';
+	const maxBytes = options.maxBytes ?? BUFFERED_BLOB_LIMIT;
 	const keyOf = (digest: Digest) => {
 		const { algorithm, hex } = parseDigest(digest);
 		return `${prefix}${algorithm}/${hex.slice(0, 2)}/${hex.slice(2)}`;
@@ -51,7 +56,7 @@ export function createR2BlobStore(
 				expected,
 				input,
 				options?.algorithm ?? 'sha256',
-				BUFFERED_BLOB_LIMIT
+				maxBytes
 			);
 			if ((await bucket.head(keyOf(digest))) === null) await bucket.put(keyOf(digest), bytes);
 			return digest;
