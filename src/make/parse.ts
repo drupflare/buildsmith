@@ -9,6 +9,7 @@ export interface MakeDownload {
 	revision?: string;
 	tag?: string;
 	branch?: string;
+	full_version?: string;
 }
 
 /** One patch URL. `key` is the name of the keyed form, an issue number for example. */
@@ -84,7 +85,7 @@ interface Ctx {
 const LINE = /^([A-Za-z_][A-Za-z0-9_]*)((?:\[[^\]]*\])*)\s*=\s*(.*)$/;
 const BRACKET = /\[([^\]]*)\]/g;
 const ENTRY_OPTIONS = ['version', 'type', 'subdir', 'directory_name', 'destination', 'overwrite'];
-const DOWNLOAD_FIELDS = ['type', 'url', 'revision', 'tag', 'branch'];
+const DOWNLOAD_FIELDS = ['type', 'url', 'revision', 'tag', 'branch', 'full_version'];
 
 function locate(ctx: Ctx, path: string): string {
 	const line = ctx.lines.get(path)?.[0];

@@ -47,9 +47,11 @@ export interface PlanOptions {
 /** The explicit graph and materialization plan for a resolved make. */
 export interface MakePlan {
 	core?: PlanEntry;
+	/** The core branch the make names, such as `7.x`; drupal.org release data is read per branch. */
+	branch: string;
 	projects: PlanEntry[];
 	libraries: PlanEntry[];
-	/** Patches per project, keyed by project name, core included. */
+	/** Patches per entry, keyed by `patchKeyOf`: project name, core included. */
 	patches: PatchSet;
 	/** Entries with no pin. Each is kept, with a `kept` warning. */
 	unpinned: string[];
@@ -60,8 +62,21 @@ export interface MakePlan {
 }
 
 /** drupal.org's file host; contrib and core tarballs share this layout (checked by HEAD requests). */
-function defaultTarballUrl({ release }: { release: string }): string {
+export function defaultTarballUrl({ release }: { release: string }): string {
 	return `https://ftp.drupal.org/files/projects/${release}.tar.gz`;
+}
+
+/** The key a patch set uses for an entry; libraries sit apart from projects of the same name. */
+export function patchKeyOf(entry: Pick<PlanEntry, 'name' | 'kind'>): string {
+	return entry.kind === 'library' ? `library:${entry.name}` : entry.name;
+}
+
+/** git.drupal.org answers each project path with a redirect here, and the transport refuses redirects. */
+function gitRemote(url: string): string {
+	return url.replace(
+		/^https:\/\/git\.drupal\.org\/project\//,
+		'https://git.drupalcode.org/project/'
+	);
 }
 
 const TYPE_DIR: Record<string, string> = {
@@ -113,7 +128,8 @@ function kindOf(entry: MakeEntry, isLibrary: boolean): PlanKind | undefined {
 function downloadOf(entry: MakeEntry): PlanEntry['download'] | undefined {
 	const type = entry.download?.type;
 	if (entry.download === undefined) return 'drupal-org';
-	if (type === undefined || type === 'git') return 'git';
+	if (type === undefined) return entry.download.url === undefined ? 'drupal-org' : 'git';
+	if (type === 'git') return 'git';
 	if (type === 'file' || type === 'get') return 'file';
 	return undefined;
 }
@@ -163,7 +179,11 @@ export function makePlan(resolved: ResolvedMake, options: PlanOptions = {}): Mak
 
 	const readable = (entries: Map<string, MakeEntry>, isLibrary: boolean): MakeEntry[] => {
 		const out: MakeEntry[] = [];
-		for (const entry of entries.values()) {
+		for (const raw of entries.values()) {
+			const entry =
+				raw.version === undefined && raw.download?.full_version !== undefined
+					? { ...raw, version: raw.download.full_version }
+					: raw;
 			const why = unreadable(entry, isLibrary, core);
 			if (why === undefined) out.push(entry);
 			else skipped.push(warningOf(entry, 'skipped', why));
@@ -194,6 +214,10 @@ export function makePlan(resolved: ResolvedMake, options: PlanOptions = {}): Mak
 			);
 		}
 		let url = entry.download?.url;
+		if (download === 'git' && url === undefined && !isLibrary) {
+			url = `https://git.drupalcode.org/project/${entry.name}.git`;
+		}
+		if (download === 'git' && url !== undefined) url = gitRemote(url);
 		if (download === 'drupal-org') {
 			url =
 				release !== undefined && entry.version !== undefined
@@ -238,7 +262,12 @@ export function makePlan(resolved: ResolvedMake, options: PlanOptions = {}): Mak
 		if (entry !== undefined && entry.kind !== 'core') assertSafePath(entry.destination);
 	}
 
-	const patchEntries = [...projectEntries, ...libraryEntries];
+	const patches: PatchSet = new Map([
+		...drushMakePatchSet(projectEntries),
+		...drushMakePatchSet(
+			libraryEntries.map((entry) => ({ ...entry, name: `library:${entry.name}` }))
+		)
+	]);
 	const rank = (file: string) => {
 		const index = resolved.files.indexOf(file);
 		return index < 0 ? resolved.files.length : index;
@@ -248,9 +277,10 @@ export function makePlan(resolved: ResolvedMake, options: PlanOptions = {}): Mak
 	);
 	return {
 		core: corePlan,
+		branch: core,
 		projects,
 		libraries,
-		patches: drushMakePatchSet(patchEntries),
+		patches,
 		unpinned,
 		unresolved,
 		warnings
