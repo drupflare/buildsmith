@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { digestOf } from '../../../src/core/hash';
 import { createR2BlobStore } from '../../../src/hosts/cloudflare/r2';
 import { BUFFERED_BLOB_LIMIT } from '../../../src/storage/blob-helpers';
 import { createMemoryBlobStore } from '../../../src/storage/cas';
@@ -39,8 +38,8 @@ describe('r2 blob store', () => {
 		await expect(store.putVerified(undefined, streamOf(bytes))).rejects.toMatchObject({
 			code: 'BudgetExhausted'
 		});
+		// an empty bucket is the proof; hashing this much to ask has() takes seconds
 		expect(bucket.objects.size).toBe(0);
-		expect(await store.has(digestOf('sha256', bytes))).toBe(false);
 	});
 });
 

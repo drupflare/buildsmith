@@ -56,7 +56,9 @@ const MAX_BUFFER = 64 * 1024 * 1024;
 describe.skipIf(!hasSqlite)('sqliteDbExporter against sqlite3 .dump', () => {
 	const makeDb = (sql: string): string => {
 		const file = join(mkdtempSync(join(tmpdir(), 'buildsmith-sqlitedump-')), 'site.sqlite');
-		const made = spawnSync('sqlite3', [file], { input: sql, encoding: 'utf8' });
+		// some builds of the CLI start in defensive mode, which blocks the tampered fixtures
+		const input = `.dbconfig defensive off\n${sql}`;
+		const made = spawnSync('sqlite3', [file], { input, encoding: 'utf8' });
 		expect(made.stderr).toBe('');
 		expect(made.status).toBe(0);
 		return file;

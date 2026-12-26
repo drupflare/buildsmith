@@ -207,16 +207,16 @@ describe.skipIf(!hasCgi)('prelude under a SAPI that does not define STDERR', () 
 		const dir = mkdtempSync(join(tmpdir(), 'buildsmith-cgi-'));
 		const entry = join(dir, 'entry.php');
 		writeFileSync(entry, script);
-		const run = spawnSync('php-cgi', ['-q', '-d', 'display_errors=1', ...extra(dir), entry], {
-			encoding: 'utf8'
-		});
+		// xdebug formats errors as html unless told not to
+		const flags = ['-q', '-d', 'display_errors=1', '-d', 'html_errors=0'];
+		const run = spawnSync('php-cgi', [...flags, ...extra(dir), entry], { encoding: 'utf8' });
 		return { status: run.status, out: run.stdout };
 	}
 
 	it('fails without the prelude', () => {
 		const bare = cgi(() => []);
 		expect(bare.status).not.toBe(0);
-		expect(bare.out).toContain('Undefined constant &quot;STDERR&quot;');
+		expect(bare.out).toContain('Undefined constant "STDERR"');
 	});
 
 	it('succeeds with the prelude', () => {
