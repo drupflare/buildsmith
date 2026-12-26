@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">UpdatePlan</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#blocked">blocked</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#deployhooks">deployHooks</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#digest">digest</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#drupalversion">drupalVersion</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#postupdates">postUpdates</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#updates">updates</a><span class="tsd-signature-symbol">:</span> <a href="cms_drupal.PlanUpdate.html" class="tsd-signature-type tsd-kind-interface">PlanUpdate</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/cms/drupal/steps-update.ts#L416">src/cms/drupal/steps-update.ts:416</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/drupal/steps-update.ts#L416">src/cms/drupal/steps-update.ts:416</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -41,14 +41,14 @@
 <div class="tsd-comment tsd-typography"><p>Updates left out because a dependency is missing, keyed by function, with the missing names.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/cms/drupal/steps-update.ts#L429">src/cms/drupal/steps-update.ts:429</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/drupal/steps-update.ts#L429">src/cms/drupal/steps-update.ts:429</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="deployhooks"><span>deploy<wbr/>Hooks</span><a href="#deployhooks" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">deployHooks</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Pending <code>hook_deploy_NAME</code> functions.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/cms/drupal/steps-update.ts#L427">src/cms/drupal/steps-update.ts:427</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/drupal/steps-update.ts#L427">src/cms/drupal/steps-update.ts:427</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="digest"><span>digest</span><a href="#digest" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">digest</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
@@ -56,24 +56,24 @@
 the code defines. A unit call with a different digest is refused: the plan is stale.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/cms/drupal/steps-update.ts#L422">src/cms/drupal/steps-update.ts:422</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/drupal/steps-update.ts#L422">src/cms/drupal/steps-update.ts:422</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="drupalversion"><span>drupal<wbr/>Version</span><a href="#drupalversion" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">drupalVersion</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/cms/drupal/steps-update.ts#L417">src/cms/drupal/steps-update.ts:417</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/drupal/steps-update.ts#L417">src/cms/drupal/steps-update.ts:417</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="postupdates"><span>post<wbr/>Updates</span><a href="#postupdates" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">postUpdates</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Pending post update functions, in run order.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/cms/drupal/steps-update.ts#L425">src/cms/drupal/steps-update.ts:425</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/drupal/steps-update.ts#L425">src/cms/drupal/steps-update.ts:425</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="updates"><span>updates</span><a href="#updates" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">updates</span><span class="tsd-signature-symbol">:</span> <a href="cms_drupal.PlanUpdate.html" class="tsd-signature-type tsd-kind-interface">PlanUpdate</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/ead4c98a368131ff317d0eb9e95f83ef87e035a4/src/cms/drupal/steps-update.ts#L423">src/cms/drupal/steps-update.ts:423</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/drupal/steps-update.ts#L423">src/cms/drupal/steps-update.ts:423</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
