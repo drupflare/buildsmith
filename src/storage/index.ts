@@ -1,4 +1,5 @@
 export * from './cas';
+export * from './compare';
 export * from './compress';
 export * from './lazy-pack';
 export * from './links';
