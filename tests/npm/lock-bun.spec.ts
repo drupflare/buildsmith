@@ -194,8 +194,11 @@ describe.skipIf(REAL.length === 0)('real bun.lock files', () => {
 			const lock = parseBunLock(text);
 			const listed = text.match(/^ {4}"[^"]+": \[/gm) ?? [];
 			expect(lock.packages.length).toBe(listed.length);
-			expect(lock.packages.every((p) => p.kind === 'tarball')).toBe(true);
-			expect(lock.packages.every((p) => p.integrity?.startsWith('sha512-'))).toBe(true);
+			// a sibling checked out beside this one is a file: source, which is listed and not installed
+			const local = lock.packages.filter((p) => p.kind !== 'tarball');
+			expect(local.filter((p) => !p.version.startsWith('file:'))).toEqual([]);
+			const fetched = lock.packages.filter((p) => p.kind === 'tarball');
+			expect(fetched.every((p) => p.integrity?.startsWith('sha512-'))).toBe(true);
 
 			expect(lock.root.dependencies).toEqual(manifest.dependencies ?? {});
 			expect(lock.root.devDependencies).toEqual(manifest.devDependencies ?? {});
