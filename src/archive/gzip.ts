@@ -3,6 +3,11 @@ import { BuildsmithError } from '../core/errors';
 /** The container a byte stream starts with, from its magic numbers. */
 export type Compression = 'gzip' | 'zip' | 'tar' | 'none';
 
+/** @internal the dom library types these writables as `BufferSource`, which a byte pipe rejects */
+export function bytePair(stream: CompressionStream | DecompressionStream) {
+	return stream as ReadableWritablePair<Uint8Array<ArrayBuffer>, Uint8Array>;
+}
+
 /**
  * Inflates a gzip stream. The stream errors with `BudgetExhausted` as soon as the output would pass
  * `maxBytes`, so a bomb stops near `maxBytes` of output without buffering the rest.
@@ -12,13 +17,13 @@ export function gunzip(
 	options: { maxBytes: number }
 ): ReadableStream<Uint8Array> {
 	return input
-		.pipeThrough(new DecompressionStream('gzip'))
+		.pipeThrough(bytePair(new DecompressionStream('gzip')))
 		.pipeThrough(limitBytes(options.maxBytes));
 }
 
 /** Compresses a stream as gzip. */
 export function gzip(input: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
-	return input.pipeThrough(new CompressionStream('gzip'));
+	return input.pipeThrough(bytePair(new CompressionStream('gzip')));
 }
 
 /** The container of a stream, from its first bytes. Pass at least 262 bytes to see tar. */

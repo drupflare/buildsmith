@@ -63,7 +63,14 @@ function parseHunk(lines: readonly string[], at: number, header: RegExpExecArray
 	let i = at;
 	while (old < oldCount || next < newCount) {
 		const line = lines[i];
-		if (line === undefined) throw new PatchError('hunk ends before its line counts are met');
+		if (line === undefined) {
+			// a patch cut at its end loses trailing blank context; patch(1) reads those as blank lines
+			if (oldCount - old !== newCount - next) {
+				throw new PatchError('hunk ends before its line counts are met');
+			}
+			for (let k = old; k < oldCount; k++) body.push({ op: ' ', text: '', noNewline: false });
+			break;
+		}
 		i++;
 		if (line.startsWith('\\')) {
 			const last = body[body.length - 1];
@@ -287,9 +294,18 @@ export function applyPatch(
 				report.push({ path: newPath, hunks: made.placements });
 				continue;
 			}
-			const source = oldPath === null ? undefined : out.get(oldPath);
-			if (oldPath !== null && source === undefined) {
-				throw new PatchError(`${oldPath} is not in the package`);
+			// patch(1) takes the file that exists when the old name is missing, as with a `.orig` backup
+			const from =
+				oldPath !== null &&
+				!out.has(oldPath) &&
+				!fp.bare &&
+				newPath !== null &&
+				out.has(newPath)
+					? newPath
+					: oldPath;
+			const source = from === null ? undefined : out.get(from);
+			if (from !== null && source === undefined) {
+				throw new PatchError(`${from} is not in the package`);
 			}
 			const done = applyFile(splitText(source as string), fp.hunks);
 			if (newPath === null) {
@@ -300,10 +316,10 @@ export function applyPatch(
 				report.push({ path: oldPath as string, hunks: done.placements });
 				continue;
 			}
-			if (oldPath !== newPath) {
+			if (from !== newPath) {
 				if (out.has(newPath)) throw new PatchError(`${newPath} already exists`);
-				out.delete(oldPath as string);
-				changed.add(oldPath as string);
+				out.delete(from as string);
+				changed.add(from as string);
 			}
 			out.set(newPath, joinText(done.text));
 			changed.add(newPath);

@@ -1,4 +1,5 @@
 import { inflateSync } from 'fflate';
+import { bytePair } from './gzip';
 import { ArchiveRefused, type ArchiveLimits } from './limits';
 
 /** One file, directory or symlink in an archive. `read` and `stream` verify the entry as they go. */
@@ -22,14 +23,17 @@ export interface ZipOptions {
 	allowCaseCollision?: boolean;
 }
 
-/** One file ready to write into a tree. */
+/** One file or link ready to write into a tree. */
 export interface ZipTreeFile {
 	path: string;
 	bytes: Uint8Array;
 	mode: number;
+	/** Set for a symlink, which `links: 'keep'` admits. */
+	target?: string;
 }
 
-interface Source {
+/** A zip read by range: the bytes from `start` up to, not including, `end`. */
+export interface ZipSource {
 	size: number;
 	read(start: number, end: number): Promise<Uint8Array>;
 }
@@ -74,9 +78,9 @@ const CRC_TABLE = new Int32Array(256).map((_, n) => {
 	return c;
 });
 
-/** Reads a ZIP archive held in memory or in a Blob. Directory checks run on the first pull. */
+/** Reads a ZIP archive held in memory, in a Blob or behind a {@link ZipSource}. Directory checks run on the first pull. */
 export async function* readZip(
-	archive: Uint8Array | Blob,
+	archive: Uint8Array | Blob | ZipSource,
 	limits: ArchiveLimits,
 	options: ZipOptions = {}
 ): AsyncGenerator<ZipEntry> {
@@ -112,10 +116,11 @@ export function stripTopDirectory(
 export async function* readZipTree(
 	archive: Uint8Array | Blob,
 	limits: ArchiveLimits,
-	options: { strip?: number | 'auto' } = {}
+	options: { strip?: number | 'auto'; links?: 'refuse' | 'keep' } = {}
 ): AsyncGenerator<ZipTreeFile> {
 	const entries: ZipEntry[] = [];
-	for await (const entry of readZip(archive, limits)) entries.push(entry);
+	const { links = 'refuse' } = options;
+	for await (const entry of readZip(archive, limits, { links })) entries.push(entry);
 	const strip =
 		options.strip === 'auto'
 			? stripTopDirectory(entries) === undefined
@@ -133,15 +138,18 @@ export async function* readZipTree(
 		}
 	}
 	for (const entry of files) {
+		const bytes = await entry.read();
 		yield {
 			path: entry.path.split('/').slice(strip).join('/'),
-			bytes: await entry.read(),
-			mode: entry.mode
+			bytes,
+			mode: entry.mode,
+			...(entry.isSymlink ? { target: new TextDecoder().decode(bytes) } : {})
 		};
 	}
 }
 
-function sourceOf(archive: Uint8Array | Blob): Source {
+function sourceOf(archive: Uint8Array | Blob | ZipSource): ZipSource {
+	if (!(archive instanceof Uint8Array) && 'read' in archive) return archive;
 	if (archive instanceof Uint8Array) {
 		return {
 			size: archive.byteLength,
@@ -173,7 +181,7 @@ function u64(data: DataView, at: number): number {
 }
 
 async function readDirectory(
-	source: Source,
+	source: ZipSource,
 	limits: ArchiveLimits,
 	options: ZipOptions
 ): Promise<Entry[]> {
@@ -261,7 +269,7 @@ function findEnd(tail: Uint8Array): number {
 }
 
 async function readZip64(
-	source: Source,
+	source: ZipSource,
 	end: number
 ): Promise<{ count: number; size: number; start: number; at: number }> {
 	if (end < LOCATOR_BYTES)
@@ -469,7 +477,7 @@ function linkStaysInside(path: string, target: string): boolean {
 	return true;
 }
 
-function toEntry(source: Source, entry: Entry): ZipEntry {
+function toEntry(source: ZipSource, entry: Entry): ZipEntry {
 	return {
 		path: entry.path,
 		mode: entry.mode,
@@ -482,7 +490,7 @@ function toEntry(source: Source, entry: Entry): ZipEntry {
 }
 
 /** Where an entry's data starts, read from its local header, which must sit inside the archive. */
-async function dataStart(source: Source, entry: Entry): Promise<number> {
+async function dataStart(source: ZipSource, entry: Entry): Promise<number> {
 	if (entry.offset + LOCAL_BYTES > source.size) {
 		throw new ArchiveRefused('not-a-zip', 'a local header is missing', entry.path);
 	}
@@ -498,7 +506,7 @@ async function dataStart(source: Source, entry: Entry): Promise<number> {
 	return start;
 }
 
-function dataStream(source: Source, entry: Entry): ReadableStream<Uint8Array> {
+function dataStream(source: ZipSource, entry: Entry): ReadableStream<Uint8Array> {
 	if (entry.directory) return new ReadableStream<Uint8Array>({ start: (c) => c.close() });
 	let at = -1;
 	let end = 0;
@@ -515,7 +523,9 @@ function dataStream(source: Source, entry: Entry): ReadableStream<Uint8Array> {
 		}
 	});
 	const inflated =
-		entry.method === 8 ? raw.pipeThrough(new DecompressionStream('deflate-raw')) : raw;
+		entry.method === 8
+			? raw.pipeThrough(bytePair(new DecompressionStream('deflate-raw')))
+			: raw;
 	return inflated.pipeThrough(verify(entry));
 }
 
@@ -555,7 +565,7 @@ function verify(entry: Entry): TransformStream<Uint8Array, Uint8Array> {
 	});
 }
 
-async function readAll(source: Source, entry: Entry): Promise<Uint8Array> {
+async function readAll(source: ZipSource, entry: Entry): Promise<Uint8Array> {
 	if (entry.directory) return new Uint8Array(0);
 	if (entry.method === 0 || entry.expanded <= SYNC_INFLATE_BYTES) {
 		const at = await dataStart(source, entry);

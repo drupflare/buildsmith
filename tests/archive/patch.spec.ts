@@ -29,10 +29,18 @@ describe('parseUnifiedDiff', () => {
 		expect(parseUnifiedDiff(binary)).toEqual({ ok: false, reason: 'binary patch' });
 	});
 
-	it('refuses a hunk that ends before its header counts are met', () => {
+	it('reads a hunk cut at the end of the patch as ending in blank context', () => {
+		const cut = '--- a/x.txt\n+++ b/x.txt\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n';
+		const got = parseUnifiedDiff(cut);
+		expect(got.ok).toBe(true);
+		if (!got.ok) return;
+		const lines = got.files[0]?.hunks[0]?.lines.map((l) => `${l.op}${l.text}`);
+		expect(lines).toEqual([' a', '-b', '+B', ' ']);
+	});
+
+	it('refuses a hunk that ends before its header counts are met with a context line missing', () => {
 		const short = '--- a/x.txt\n+++ b/x.txt\n@@ -1,3 +1,3 @@\n a\n-b\n';
-		const got = parseUnifiedDiff(short);
-		expect(got.ok).toBe(false);
+		expect(parseUnifiedDiff(short).ok).toBe(false);
 	});
 
 	it('refuses a hunk header it cannot read', () => {
@@ -106,6 +114,39 @@ describe('applyPatch', () => {
 		expect(got.ok).toBe(false);
 		expect(files).toEqual(before);
 		expect(files.get(GIN)).toBe(ginOriginal);
+	});
+
+	it('applies a cut hunk when the missing context lines are blank in the file', () => {
+		const cut = '--- a/x.txt\n+++ b/x.txt\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n';
+		const got = applyPatch(new Map([['x.txt', 'a\nb\n\n']]), cut, 1);
+		expect(got.ok).toBe(true);
+		if (!got.ok) return;
+		expect(got.files.get('x.txt')).toBe('a\nB\n\n');
+	});
+
+	it('applies a cut hunk to a file with other trailing text at fuzz 1, as patch(1) does', () => {
+		const cut = '--- a/x.txt\n+++ b/x.txt\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n';
+		const got = applyPatch(new Map([['x.txt', 'a\nb\nc\n']]), cut, 1);
+		expect(got.ok).toBe(true);
+		if (!got.ok) return;
+		expect(got.report[0]?.hunks).toEqual([{ hunk: 1, offset: 0, fuzz: 1 }]);
+		expect(got.files.get('x.txt')).toBe('a\nB\nc\n');
+	});
+
+	it('takes the new name of a file when its old name is missing, as a .orig backup is', () => {
+		const orig = '--- a/lib/q.inc.orig\n+++ b/lib/q.inc\n@@ -1,2 +1,2 @@\n a\n-b\n+B\n';
+		const got = applyPatch(new Map([['lib/q.inc', 'a\nb\n']]), orig, 1);
+		expect(got.ok).toBe(true);
+		if (!got.ok) return;
+		expect(got.files.get('lib/q.inc')).toBe('a\nB\n');
+		expect(got.files.has('lib/q.inc.orig')).toBe(false);
+		expect(got.changed).toEqual(['lib/q.inc']);
+	});
+
+	it('still refuses a patch whose old and new names are both missing', () => {
+		const orig = '--- a/lib/q.inc.orig\n+++ b/lib/q.inc\n@@ -1,2 +1,2 @@\n a\n-b\n+B\n';
+		const got = applyPatch(new Map(), orig, 1);
+		expect(got.ok).toBe(false);
 	});
 
 	it('creates a file from a patch against /dev/null', () => {
