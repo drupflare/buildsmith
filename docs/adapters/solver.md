@@ -1,10 +1,11 @@
 # Solver
 
-The solver picks one package version for each requirement in a project. It asks the repositories
-for the versions of each name it reaches, prefers locked versions that still fit, and backtracks
-when a choice leaves a requirement unsatisfiable. When no set of versions fits the declared
-requirements, it relaxes the requirements that block the target and solves again, and it records
-each relaxation. `solve` returns the chosen packages with the reason for each. `writeLock` and
+The solver picks one package version for each requirement in a project. It first fetches every
+package the requirements can reach, in parallel. Then it searches that set in memory and learns from
+each conflict, so it never tries the same dead end twice. Locked versions that still fit come first,
+and the newest versions after them. When no set of versions fits the declared requirements, it
+relaxes the requirements that block the target, solves again, and records each relaxation. `solve`
+returns the chosen packages with the reason for each. `writeLock` and
 `writeBuildsmithLock` turn the result into lock file text.
 
 ```ts
@@ -109,8 +110,8 @@ first step that succeeds.
 1. **Extensions** (`relax:extension`). A required `ext-*` or `lib-*` name that the target lacks and
    that no provider can fill is dropped. The step runs only when the plain solve hit such a name.
    Root and dependency requirements both qualify.
-2. **Core and PHP gates** (`relax:core-gate`, `relax:php-gate`, `relax:core-conflict`). A
-   dependency's `php` requirement whose lower bound is above the target is widened to the declared
+2. **Core and PHP gates** (`relax:core-gate`, `relax:php-gate`, `relax:core-conflict`). Releases
+   whose core requirement accepts the root's core are still tried first. A dependency's `php` requirement whose lower bound is above the target is widened to the declared
    constraint, followed by `|| ~MAJOR.MINOR.0`, where `MAJOR.MINOR` is the target's PHP version. For a
    target of 8.5.12, a declared `>=8.6` becomes `>=8.6 || ~8.5.0`.
 
@@ -121,7 +122,7 @@ first step that succeeds.
     becomes `^10.3 || ~11.0.0`.
 
 3. **Stability** (`relax:stability`). For a package that no version fits at its allowed stability,
-   the solver allows the less stable versions of that package. It widens up to eight packages, one
+   the solver allows the less stable versions of that package. It widens up to 32 packages, one
    failing package at a time.
 4. **Require-dev links** (`relax:dev-link`). Only when `dev` is true. The solver first drops every
    `requireDev` link. With twelve or fewer dev links, it then keeps each link it can. Each dropped
@@ -193,11 +194,11 @@ template, which is how Packagist serves it. `packagist()` therefore answers the 
 
 A solve that cannot find a set of versions, after every relaxation step, throws `Unsatisfiable`.
 
-| Raised               | When                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `Unsatisfiable`      | No set of versions fits, after the relaxation steps. `detail.explanation` names the conflict                              |
-| `UnsupportedFeature` | A root link is unreadable, a platform version is unreadable, or a stability name is unknown                               |
-| `BudgetExhausted`    | The solve spends more than `maxDecisions`, which defaults to 20000. Each candidate tried and each relaxation retry counts |
+| Raised               | When                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Unsatisfiable`      | No set of versions fits, after the relaxation steps. `detail.explanation` names the conflict                             |
+| `UnsupportedFeature` | A root link is unreadable, a platform version is unreadable, or a stability name is unknown                              |
+| `BudgetExhausted`    | The solve spends more than `maxDecisions`, which defaults to 20000. Each version chosen and each relaxation retry counts |
 
 Errors from a solve carry `detail.stats`, the counters at the point of failure.
 
@@ -220,11 +221,12 @@ Errors from a solve carry `detail.stats`, the counters at the point of failure.
 | `minimumStability`, `stabilityFlags`, `preferStable`, `preferLowest` | The settings the solve used                                                                                    |
 
 `stats` holds `metadataRequests`, `decisions`, `backtracks`, `memoHits`, `attempts`, `maxDepth`,
-`candidatesLoaded` and `wallMs`. `decisions` counts the candidates tried at a branch, plus one for
-each relaxation retry. The same count is spent on the meter. `attempts` lists the ten packages with
-the most candidate attempts, most first. `maxDepth` is the deepest chain of branch decisions.
-`candidatesLoaded` counts the candidate versions read from repositories. `wallMs` covers the whole
-solve, across relaxation retries.
+`candidatesLoaded` and `wallMs`. `decisions` counts the versions the search chose, plus one for
+each relaxation retry. A version that the requirements force is not a choice and is not counted. The
+same count is spent on the meter. `backtracks` counts conflicts, and `memoHits` counts the times a
+learned conflict ruled a version out before it was tried. `attempts` lists the ten packages chosen
+most often. `maxDepth` is the deepest chain of choices. `candidatesLoaded` counts the candidate
+versions read from repositories. `wallMs` covers the whole solve, across relaxation retries.
 
 `DecisionReason` is one of `root`, `required`, `locked`, `preferred-stable` or `relaxed`.
 

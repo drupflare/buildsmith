@@ -52,16 +52,16 @@ for (const warning of plan.warnings) {
 
 ### INI Syntax
 
-| Form                                                                                   | Meaning                                                                    |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `api`, `core`, `includes[]`                                                            | Top-level values. `includes` lists files to read first                     |
-| `projects[name] = 1.0`                                                                 | A project at that version                                                  |
-| `projects[name][version] = 1.0`                                                        | The same, with the option table                                            |
-| `projects[name][subdir]`, `[type]`, `[directory_name]`, `[destination]`, `[overwrite]` | Placement options                                                          |
-| `projects[name][download][type]`, `[url]`, `[revision]`, `[tag]`, `[branch]`           | Where the project comes from                                               |
-| `projects[name][patch][] = url`                                                        | One patch URL. A keyed form such as `[patch][12345] = url` names the patch |
-| `libraries[name]...`                                                                   | The same options for a library                                             |
-| `defaults[projects][subdir]`                                                           | A subdir applied to every project that names none                          |
+| Form                                                                                           | Meaning                                                                    |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `api`, `core`, `includes[]`                                                                    | Top-level values. `includes` lists files to read first                     |
+| `projects[name] = 1.0`                                                                         | A project at that version                                                  |
+| `projects[name][version] = 1.0`                                                                | The same, with the option table                                            |
+| `projects[name][subdir]`, `[type]`, `[directory_name]`, `[destination]`, `[overwrite]`         | Placement options                                                          |
+| `projects[name][download][type]`, `[url]`, `[revision]`, `[tag]`, `[branch]`, `[full_version]` | Where the project comes from                                               |
+| `projects[name][patch][] = url`                                                                | One patch URL. A keyed form such as `[patch][12345] = url` names the patch |
+| `libraries[name]...`                                                                           | The same options for a library                                             |
+| `defaults[projects][subdir]`                                                                   | A subdir applied to every project that names none                          |
 
 Repeated keys follow the make file's own rules. A key assigned again becomes a list, and `[]`
 always appends. When an option that takes one value is set more than once, the last line wins and
@@ -128,9 +128,10 @@ directory to resolve against. The include depth is limited to 8 levels, which is
 | Field        | Holds                                                                                                                  |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `core`       | The core entry, when the make names a core                                                                             |
+| `branch`     | The core branch the make names, such as `7.x`                                                                          |
 | `projects`   | Each project as a `PlanEntry`, with its `kind`, `release`, `download`, `pin` and `destination`                         |
 | `libraries`  | The libraries, in the same shape                                                                                       |
-| `patches`    | The patches of each project, keyed by project name, core included                                                      |
+| `patches`    | The patches of each entry, keyed by `patchKeyOf(entry)`: the project name, or `library:<name>` for a library           |
 | `unpinned`   | Git entries with no `revision` or `tag`. Each stays in the plan and gets a `kept` warning                              |
 | `unresolved` | Entries whose tarball URL the `tarballUrl` option did not supply                                                       |
 | `warnings`   | The reader's warnings, then the entries the plan skipped, then the `kept` warnings for unpinned entries, in file order |
@@ -138,10 +139,19 @@ directory to resolve against. The include depth is limited to 8 levels, which is
 The plan does not refuse an unpinned git entry. A caller that needs every source pinned checks
 `unpinned` and decides for itself.
 
-A project with no `download` block comes from drupal.org. Its release name is built from the name,
-the core branch and the version, for example `views-7.x-3.0`. The core entry is named
-`drupal-<version>`. The default tarball URL is `https://ftp.drupal.org/files/projects/<release>.tar.gz`.
-Pass `tarballUrl` to change it. A release of `N.x` gets a `-dev` suffix.
+A project with no `download` block comes from drupal.org, and so does one whose download block has
+a `full_version` and no `type` or `url`. Its release name is built from the name, the core branch
+and the version, for example `views-7.x-3.0`. The core entry is named `drupal-<version>`. The
+default tarball URL is `https://ftp.drupal.org/files/projects/<release>.tar.gz`. Pass `tarballUrl`
+to change it. A release of `N.x` gets a `-dev` suffix.
+
+A git project with no `url` takes `https://git.drupalcode.org/project/<name>.git`. A `url` on
+`git.drupal.org` is read as the same path on `git.drupalcode.org`, where drupal.org redirects it.
+
+A drupal.org project that names no version has no release in the plan. When it is fetched, the
+newest published release on the make's core branch is used. A release with an extra suffix (dev,
+alpha, beta, rc) is not chosen. The entry is marked `chosenBy: 'recommended'` in the materialized
+result, so the choice is on record.
 
 ## Patch Adapters
 
@@ -185,6 +195,14 @@ const vaimo = vaimoPatchSet({
 });
 console.log(vaimo.set.size, vaimo.sha1.length);
 ```
+
+### Applying Patches
+
+The patch engine reads each hunk as patch(1) does. A patch cut short at its end is read with its
+missing lines as blank context, and it applies only where those lines are blank in the file. When
+the old name of a file is not in the package but its new name is, the new name is patched, as with
+a `.orig` backup. A patch that names a file missing from the package is still refused, and a
+patch's path safety checks are unchanged.
 
 ### Local Patches
 

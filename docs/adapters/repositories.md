@@ -44,8 +44,8 @@ for (const entry of skipped) console.log(entry.type, entry.reason);
 
 Every HTTP repository takes the same options. `host` supplies `fetch` and `blobs`, and `meter` is
 the job's budget meter. `allowRemote` decides which URLs a request may reach, and it defaults to
-`publicHttpsRemote`. `cache` is a `DocumentCache` map. Share one map between repositories to reuse
-the documents they have already read.
+`publicHttpsRemote`. `cache` holds the documents a repository has stored. Share one cache between
+repositories to reuse them. See [Document Cache](#document-cache).
 
 `dev: true` also reads the `~dev` documents, which hold dev branches. `repositoriesFromComposerJson`
 turns it on when the project's `minimum-stability` is `dev`.
@@ -66,7 +66,7 @@ with no request.
 
 A provider index that sends an `ETag` or `Last-Modified` header is stored once in the blob store.
 The next read sends a conditional request, and a 304 answer reads the stored copy. An index with
-neither header streams from the network and is not stored.
+neither header nor a `max-age` streams from the network and is not stored.
 
 ### Size Limits
 
@@ -76,6 +76,50 @@ neither header streams from the network and is not stored.
 | `maxIndexBytes`    | 32 MiB  | Provider indexes                          |
 
 A body larger than its limit raises `BudgetExhausted`.
+
+## Document Cache
+
+A stored document stays fresh for the `max-age` the server sends. When the server sends none, it
+stays fresh for `freshMs`, which defaults to ten minutes. A fresh document needs no request. A stale
+document that has an `ETag` or `Last-Modified` gets a conditional request, and a 304 answer refreshes
+the stored copy. Each stored body is checked against its digest before it is used. A body that does
+not match is fetched again.
+
+`offline: true` sends no request. Stored documents answer, including a stored 404 or 410. A document
+that was never stored throws `NetworkFailure`.
+
+When the host leases a credential for a repository, the lease is sent as an `Authorization` header
+to that repository's host only. Requests to any other host, including a `metadata-url` or
+`providers-url` on another host and a redirect to one, carry no credential. Documents fetched from
+the leased host are keyed by a digest of the header and stay in memory, so they never answer another
+credential and never reach a persisted index.
+
+`openDocumentCache(blobs, { index, maxBytes })` keeps the index in the blob store. `flush()` writes
+the index and returns its digest. Hold that digest and pass it back as `index` to reopen the cache.
+An index that is missing, or does not hash to its digest, starts the cache empty. Past `maxBytes`,
+the oldest entries are evicted, and their bodies are deleted on `flush()`. A store without `delete`
+keeps every entry.
+
+```ts
+import { BudgetMeter, defaultBudget } from '@drupflare/buildsmith/core';
+import { composerRepository, openDocumentCache } from '@drupflare/buildsmith/composer';
+import { createMemoryHost } from '@drupflare/buildsmith/hosts/memory';
+
+const host = createMemoryHost();
+const cache = await openDocumentCache(host.blobs, { maxBytes: 256 * 1024 * 1024 });
+const meter = new BudgetMeter(defaultBudget('latency'));
+const repository = composerRepository({
+	host,
+	meter,
+	url: 'https://packages.example.com',
+	cache,
+	offline: false
+});
+
+await repository.versions('vendor/package');
+const index = await cache.flush();
+console.log(index);
+```
 
 ## Inline and Path Packages
 

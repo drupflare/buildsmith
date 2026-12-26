@@ -19,8 +19,8 @@ A `Budget` sets the hard limits for one job. A `BudgetMeter` counts spending aga
 | `maxExpandedBytes`     | Bytes written out of archives and packs   | 4096 MiB | 4096 MiB | 4096 MiB |
 | `maxRequests`          | HTTP requests to remotes                  | 5000     | 5000     | 2500     |
 | `maxFiles`             | Files extracted or read from packs        | 100000   | 100000   | 100000   |
-| `maxDecisions`         | Candidate versions the solver tries       | 20000    | 20000    | 20000    |
-| `maxConcurrentFetches` | Tasks the scheduler runs at once          | 6        | 2        | 4        |
+| `maxDecisions`         | Versions the solver chooses               | 20000    | 20000    | 20000    |
+| `maxConcurrentFetches` | Tasks the scheduler runs at once          | 12       | 2        | 4        |
 | `deadlineMs`           | Wall-clock time from the start of the job | none     | none     | none     |
 
 Memory is reserved before it is used. A stage reserves the buffer it is about to hold, and a
@@ -29,8 +29,8 @@ reservation past `maxMemoryBytes` fails before the allocation happens.
 `deadlineMs` is checked each time the scheduler starts a task. A job past its deadline starts no
 new task and fails with `BudgetExhausted`. A task already running finishes.
 
-`maxDecisions` counts the candidate versions the solver tries, and the solver enforces it. A solve
-that passes it fails with `BudgetExhausted`.
+`maxDecisions` counts the versions the solver chooses, and the solver enforces it. A solve that
+passes it fails with `BudgetExhausted`.
 
 For a git fetch, `maxTransferBytes` counts every response byte as it is read from the remote.
 `fetchTree` takes two more limits that are not budget fields: `maxObjectBytes` and `baseCacheBytes`.

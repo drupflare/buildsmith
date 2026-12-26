@@ -107,7 +107,7 @@ from the generators on the [Composer](adapters/composer.md) page: `generateAutol
 `generateInstalled` and `generatePlatformCheck`. Each returns file text for you to add to the tree.
 
 To prepare a whole project in one call, `prepareProject` installs the lock and writes these files.
-It is described on the [Provision](adapters/provision.md) page.
+It is described on the [Composer Projects](adapters/composer-project.md) page.
 
 ## Next Steps
 

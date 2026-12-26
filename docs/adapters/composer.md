@@ -34,6 +34,11 @@ working call.
 | `onEvent`     | Receives a progress event for each step                                                |
 | `signal`      | Cancels the install                                                                    |
 
+GitHub allows an anonymous client 60 API requests an hour, fewer than one Drupal project needs. A
+`zipball` URL on `api.github.com` that names a full commit is therefore fetched from
+`codeload.github.com`, where the API redirects. With a credential for `api.github.com`, the request
+stays on the API.
+
 A `zip` dist reads as a zip archive. A `tar`, `gzip` or `tgz` dist is sniffed: gzip data inflates
 and tar data reads as tar. Any other dist type raises `UnsupportedFeature`.
 
@@ -140,7 +145,7 @@ const merged = mergeIncludes(root, files);
 console.log(merged.composerJson, merged.merged, merged.warnings);
 ```
 
-[Provision](provision.md) runs this merge against the installed tree and installs what it adds.
+[Composer Projects](composer-project.md) runs this merge against the installed tree and installs what it adds.
 
 ## Loose JSON
 

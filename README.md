@@ -77,7 +77,10 @@ console.log(
 | [Repositories](docs/adapters/repositories.md)         | `@drupflare/buildsmith/composer`         | Reads Composer, Packagist, path and VCS package sources                |
 | [Solver](docs/adapters/solver.md)                     | `@drupflare/buildsmith/composer`         | Picks package versions, relaxes blocking requirements, writes the lock |
 | [Make and Patches](docs/adapters/make-and-patches.md) | `@drupflare/buildsmith/make`, `/patches` | Repairs and reads Drush Make files and patch declarations              |
-| [Provision](docs/adapters/provision.md)               | `@drupflare/buildsmith/provision`        | Prepares a Drupal project and packs it into a DFTB1 bundle             |
+| [PHP Runner](docs/adapters/php.md)                    | `@drupflare/buildsmith/php`              | Runs the install scripts of every CMS in resumable slices              |
+| [Drupal](docs/adapters/drupal.md)                     | `@drupflare/buildsmith/cms/drupal`       | Installs, updates and bundles a Drupal site                            |
+| [WordPress](docs/adapters/wordpress.md)               | `@drupflare/buildsmith/cms/wordpress`    | Installs WordPress with its plugins and theme                          |
+| [Joomla](docs/adapters/joomla.md)                     | `@drupflare/buildsmith/cms/joomla`       | Installs Joomla and its extensions                                     |
 | [npm](docs/adapters/npm.md)                           | `@drupflare/buildsmith/npm`              | Installs a package-lock or bun.lock, and resolves a package.json       |
 | [Configuration](docs/configuration.md)                | `@drupflare/buildsmith/core`             | Budgets, policy and host                                               |
 | [Plan and Receipt](docs/plan-and-receipt.md)          | `@drupflare/buildsmith/core`             | Sealed plans and job receipts                                          |

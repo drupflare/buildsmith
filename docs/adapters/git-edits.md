@@ -130,3 +130,61 @@ when the branch is absent.
 | The server answers 403                                                                       | `PolicyDenied`      | Check the credential's access to the repository                                    |
 
 A `Conflict` is retry safe. An unknown outcome is not, so read the branch before writing again.
+
+## Rolling Back a Commit
+
+`rollbackCommit` pushes a new commit whose tree equals the tree of an earlier commit. The new
+commit sits on top of the commit it undoes. The branch is never forced, and no history is
+rewritten.
+
+Pass the commit to undo as `pushed` and the commit to restore as `parent`. The parent is usually
+the head the edit started from. The function reads the branch head before it writes anything:
+
+- When the head is `parent`, the edit never landed. The result is `{ commit: parent, commits: [] }`
+  and nothing is written.
+- When the head is neither `pushed` nor `parent`, the function throws `Conflict` and writes
+  nothing. Read the branch, decide again and retry.
+- When the head is `pushed`, the file differences between the two trees go to `provider.commit`
+  with `pushed` as the expected head.
+
+The head check also settles an unknown outcome. If an earlier commit failed with
+`detail.outcome` set to `'unknown'`, call `rollbackCommit` with the same ids. It reads the head
+before it writes.
+
+```ts
+import { BudgetMeter, defaultBudget } from '@drupflare/buildsmith/core';
+import { createGitHubProvider, rollbackCommit } from '@drupflare/buildsmith/git';
+import { createMemoryHost } from '@drupflare/buildsmith/hosts/memory';
+
+const host = createMemoryHost();
+const ctx = {
+	host,
+	meter: new BudgetMeter(defaultBudget('economy')),
+	allowRemote: () => true
+};
+const provider = createGitHubProvider({ repo: 'drupflare/buildsmith' });
+
+const pushed = await provider.head('master', ctx);
+const parent = '0123456789abcdef0123456789abcdef01234567';
+
+const rolled = await rollbackCommit({
+	remote: 'https://github.com/drupflare/buildsmith.git',
+	provider,
+	ctx,
+	blobs: host.blobs,
+	branch: 'master',
+	pushed,
+	parent,
+	author: { name: 'Build Bot', email: 'build@example.com' }
+});
+
+console.log(rolled.commit, rolled.commits);
+```
+
+The rollback reads both trees and the bytes of every file it restores, so `remote` must be an
+https clone URL with no credentials in it. The host supplies the credentials. `author` is needed
+for a plain https remote, because `commitChanges` requires one. Providers that create the commit
+through their API use their own identity.
+
+A commit request holds regular files only. A rollback that must restore a symlink or submodule
+fails with `UnsupportedFeature` before any write. Restore that path with native git.

@@ -24,6 +24,11 @@
 					"description": "The modules that hold trees, read git and archives, resolve and install Composer packages, and provision sites."
 				},
 				{ "title": "Memory Host", "path": "docs/adapters/memory-host.md" },
+				{
+					"title": "Persistent Hosts",
+					"path": "docs/adapters/hosts.md",
+					"description": "Keep blobs and trees on disk, in R2 or in a Durable Object."
+				},
 				{ "title": "Git over HTTP", "path": "docs/adapters/git-http.md" },
 				{ "title": "Composer", "path": "docs/adapters/composer.md" },
 				{ "title": "Archives", "path": "docs/adapters/archives.md" },
@@ -53,14 +58,64 @@
 					"description": "Repair and read Drush Make files, and read the patch declarations of Composer, npm, Bun and Yarn."
 				},
 				{
-					"title": "Provision",
-					"path": "docs/adapters/provision.md",
-					"description": "Prepare a Drupal project, run its install, and pack the site into a bundle."
+					"title": "Composer Projects",
+					"path": "docs/adapters/composer-project.md",
+					"description": "Install a Composer project into a tree and check it for advisories."
+				},
+				{
+					"title": "PHP Runner",
+					"path": "docs/adapters/php.md",
+					"description": "Run install scripts through a PHP interpreter in resumable slices."
+				},
+				{
+					"title": "Drupal",
+					"path": "docs/adapters/drupal.md",
+					"description": "Install, update and bundle a Drupal site."
+				},
+				{
+					"title": "WordPress",
+					"path": "docs/adapters/wordpress.md",
+					"description": "Prepare a WordPress site with pinned releases, then install it and activate its plugins."
+				},
+				{
+					"title": "Joomla",
+					"path": "docs/adapters/joomla.md",
+					"description": "Fetch a Joomla release, install a site on MySQL and install its extensions."
 				},
 				{
 					"title": "npm",
 					"path": "docs/adapters/npm.md",
 					"description": "Install a package-lock.json or bun.lock into a tree, and resolve a package.json from the npm registry."
+				},
+				{
+					"title": "Drupal Projects",
+					"path": "docs/adapters/projects.md",
+					"description": "Build a stock profile, a profile repository or a project repository."
+				},
+				{
+					"title": "Detection and Site Archives",
+					"path": "docs/adapters/detect.md",
+					"description": "Name the CMS and layout of a tree, and read an uploaded site archive."
+				},
+				{
+					"title": "Working Copies",
+					"path": "docs/adapters/worktree.md",
+					"description": "Write trees to disk, and clone, fetch and update a git checkout without native git."
+				},
+				{
+					"title": "Reuse",
+					"path": "docs/adapters/reuse.md",
+					"description": "Skip work for an identical install, and rebuild only the packages that changed."
+				},
+				{
+					"title": "Compression",
+					"path": "docs/adapters/compression.md",
+					"description": "Compress stored files by policy, and keep many small files in one indexed pack."
+				},
+				{
+					"title": "Libraries",
+					"path": "docs/adapters/libraries.md",
+					"description": "Find and fetch the frontend files a site refers to and no package ships."
 				}
 			]
 		},
