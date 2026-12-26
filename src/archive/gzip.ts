@@ -5,7 +5,11 @@ export type Compression = 'gzip' | 'zip' | 'tar' | 'none';
 
 /** @internal the dom library types these writables as `BufferSource`, which a byte pipe rejects */
 export function bytePair(stream: CompressionStream | DecompressionStream) {
-	return stream as ReadableWritablePair<Uint8Array<ArrayBuffer>, Uint8Array>;
+	// spelled out, because a node-only consumer has no ReadableWritablePair
+	return stream as unknown as {
+		readable: ReadableStream<Uint8Array<ArrayBuffer>>;
+		writable: WritableStream<Uint8Array>;
+	};
 }
 
 /**

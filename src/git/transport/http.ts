@@ -118,7 +118,7 @@ export function createHttpGitTransport(options: HttpGitTransportOptions): HttpGi
 				response = await send(target.href, {
 					method,
 					headers: sent,
-					body: payload as BodyInit | undefined,
+					body: payload as RequestInit['body'],
 					redirect: 'manual',
 					signal
 				});
