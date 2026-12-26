@@ -1,8 +1,18 @@
+import { connect } from '#ssh';
 import { connectGitSsh, openGitSsh } from '@drupflare/buildsmith/git';
-import { connect } from 'edgeport/ssh';
 import { expect, it, vi } from 'vitest';
+import manifest from '../../package.json';
 
-vi.mock('edgeport/ssh', () => ({ connect: vi.fn() }));
+vi.mock('#ssh', () => ({ connect: vi.fn() }));
+
+it('gives Workers edgeport and other runtimes a stub that asks for a connector', async () => {
+	expect(manifest.imports['#ssh']).toEqual({
+		workerd: 'edgeport/ssh',
+		default: './src/git/ssh-default.ts'
+	});
+	const real = await vi.importActual<typeof import('#ssh')>('#ssh');
+	expect(() => real.connect({} as never)).toThrow('SSH needs a connector on this runtime');
+});
 
 it('opens only Git protocol endpoints on the supplied SSH session', async () => {
 	const execStream = vi.fn().mockResolvedValue({ channel: true });
@@ -17,7 +27,7 @@ it('opens only Git protocol endpoints on the supplied SSH session', async () => 
 	await expect(openGitSsh({ execStream }, 'upload-pack', '../repo')).rejects.toThrow(TypeError);
 });
 
-it('uses Edgeport by default for URL connections', async () => {
+it('uses the runtime connector by default for URL connections', async () => {
 	const session = { execStream: vi.fn().mockResolvedValue({}), close: vi.fn() };
 	vi.mocked(connect).mockResolvedValue(session as never);
 	const hostKey = { verify: () => true };

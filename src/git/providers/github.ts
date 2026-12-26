@@ -398,7 +398,7 @@ export async function githubAppJwt(options: GitHubAppJwtOptions): Promise<string
 	if (!body) throw new TypeError('GitHub App key is not PEM');
 	const key = await crypto.subtle.importKey(
 		'pkcs8',
-		fromBase64(body),
+		fromBase64(body) as Uint8Array<ArrayBuffer>,
 		{ name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
 		false,
 		['sign']

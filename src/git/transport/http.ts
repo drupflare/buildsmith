@@ -26,21 +26,21 @@ export interface HttpGitTransport {
 	): Promise<ReadableStream<Uint8Array>>;
 }
 
+/** Redirects followed for one call. Each hop is checked against the host policy. */
+const MAX_REDIRECTS = 3;
+
 /**
- * Creates a smart HTTP transport. Only https URLs without credentials pass, the host policy must
- * approve each URL, redirects are refused, and credentials come from `credentials.lease` for each
- * call. A 401 or 403 throws AuthRequired and an error message never includes the credential.
+ * Creates a smart HTTP transport. Only https URLs without credentials pass, and the host policy
+ * must approve the remote and each redirect target. Redirects are followed up to
+ * {@link MAX_REDIRECTS}, and a later call goes to the base a redirect moved the remote to. The
+ * credential from `credentials.lease` is sent only to the host it was leased for. A 401 or 403
+ * throws AuthRequired and an error message never includes the credential.
  */
 export function createHttpGitTransport(options: HttpGitTransportOptions): HttpGitTransport {
 	const { fetch: send, credentials, allowRemote, maxBytes, onBytes, signal } = options;
+	const bases = new Map<string, string>();
 
-	function remoteUrl(remote: string): URL {
-		let url: URL;
-		try {
-			url = new URL(remote);
-		} catch {
-			throw new TypeError('Invalid Git remote URL');
-		}
+	function checkUrl(url: URL): void {
 		if (url.protocol !== 'https:' || url.username || url.password)
 			throw new BuildsmithError(
 				'PolicyDenied',
@@ -51,11 +51,36 @@ export function createHttpGitTransport(options: HttpGitTransportOptions): HttpGi
 				}
 			);
 		if (!allowRemote(new URL(url.href)))
-			throw new BuildsmithError('PolicyDenied', 'Git remote denied by host policy', {
-				stage: 'fetch',
-				remedy: 'allow this host in the host policy'
-			});
+			throw new BuildsmithError(
+				'PolicyDenied',
+				`Git remote ${url.host} denied by host policy`,
+				{
+					stage: 'fetch',
+					remedy: 'allow this host in the host policy',
+					detail: { host: url.host }
+				}
+			);
+	}
+
+	function remoteUrl(remote: string): URL {
+		let url: URL;
+		try {
+			url = new URL(remote);
+		} catch {
+			throw new TypeError('Invalid Git remote URL');
+		}
+		checkUrl(url);
 		return url;
+	}
+
+	/** Keeps the base a redirect moved the remote to, when the new address keeps the endpoint. */
+	function remember(remote: string, target: URL, endpoint: string): void {
+		const suffix = `/${endpoint.split('?')[0]}`;
+		if (!target.pathname.endsWith(suffix)) return;
+		const base = new URL(target.href);
+		base.pathname = target.pathname.slice(0, -suffix.length);
+		base.search = '';
+		bases.set(remote, base.href.replace(/\/+$/, ''));
 	}
 
 	async function call(
@@ -67,11 +92,11 @@ export function createHttpGitTransport(options: HttpGitTransportOptions): HttpGi
 		payload?: Uint8Array
 	): Promise<ReadableStream<Uint8Array>> {
 		signal?.throwIfAborted();
-		const url = remoteUrl(remote);
+		const origin = remoteUrl(remote);
 		const lease = await credentials.lease({
-			host: url.host,
+			host: origin.host,
 			purpose: 'read',
-			repo: url.pathname
+			repo: origin.pathname
 				.replace(/\/+$/, '')
 				.replace(/^\//, '')
 				.replace(/\.git$/, '')
@@ -79,43 +104,79 @@ export function createHttpGitTransport(options: HttpGitTransportOptions): HttpGi
 
 		const requestHeaders = new Headers(headers);
 		if (version === 2) requestHeaders.set('git-protocol', 'version=2');
-		if (lease) requestHeaders.set('authorization', authorization(lease));
 
-		let response: Response;
-		try {
-			response = await send(`${url.href.replace(/\/+$/, '')}/${endpoint}`, {
-				method,
-				headers: requestHeaders,
-				body: payload,
-				redirect: 'error',
-				signal
-			});
-		} catch (error) {
-			if (signal?.aborted) throw signal.reason;
-			throw new BuildsmithError('NetworkFailure', 'Git request failed', {
-				stage: 'fetch',
-				cause: error
-			});
-		}
+		let target = new URL(`${bases.get(remote) ?? origin.href.replace(/\/+$/, '')}/${endpoint}`);
+		for (let hop = 0; ; hop++) {
+			// the first target was approved as the remote, or as a redirect base
+			if (hop > 0) checkUrl(target);
+			const sent = new Headers(requestHeaders);
+			if (lease && target.host === origin.host)
+				sent.set('authorization', authorization(lease));
 
-		if (!response.ok) {
-			await response.body?.cancel();
-			if (response.status === 401 || response.status === 403)
+			let response: Response;
+			try {
+				response = await send(target.href, {
+					method,
+					headers: sent,
+					body: payload as BodyInit | undefined,
+					redirect: 'manual',
+					signal
+				});
+			} catch (error) {
+				if (signal?.aborted) throw signal.reason;
 				throw new BuildsmithError(
-					'AuthRequired',
-					`Git remote answered ${response.status}`,
+					'NetworkFailure',
+					`Git request to ${target.host} failed`,
 					{
 						stage: 'fetch',
-						remedy: 'lease a credential with read access to this repository'
+						cause: error,
+						detail: { host: target.host }
 					}
 				);
-			throw new BuildsmithError('NetworkFailure', `Git remote answered ${response.status}`, {
-				stage: 'fetch'
-			});
-		}
+			}
 
-		const body = response.body ?? new ReadableStream<Uint8Array>({ start: (c) => c.close() });
-		return body.pipeThrough(limitBytes(maxBytes, onBytes));
+			const location = response.headers.get('location');
+			if (response.status >= 300 && response.status < 400 && location) {
+				await response.body?.cancel();
+				if (hop >= MAX_REDIRECTS)
+					throw new BuildsmithError(
+						'NetworkFailure',
+						`${target.host} redirected more than ${MAX_REDIRECTS} times`,
+						{
+							stage: 'fetch',
+							remedy: 'point the repository URL at the final address',
+							detail: { host: target.host }
+						}
+					);
+				target = new URL(location, target);
+				continue;
+			}
+
+			if (!response.ok) {
+				await response.body?.cancel();
+				const detail = { host: target.host, status: response.status };
+				if (response.status === 401 || response.status === 403)
+					throw new BuildsmithError(
+						'AuthRequired',
+						`${target.host} answered ${response.status}`,
+						{
+							stage: 'fetch',
+							remedy: 'lease a credential with read access to this repository',
+							detail
+						}
+					);
+				throw new BuildsmithError(
+					'NetworkFailure',
+					`${target.host} answered ${response.status}`,
+					{ stage: 'fetch', detail }
+				);
+			}
+
+			if (hop > 0) remember(remote, target, endpoint);
+			const body =
+				response.body ?? new ReadableStream<Uint8Array>({ start: (c) => c.close() });
+			return body.pipeThrough(limitBytes(maxBytes, onBytes));
+		}
 	}
 
 	return {

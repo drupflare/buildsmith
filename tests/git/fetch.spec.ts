@@ -378,6 +378,159 @@ describe.skipIf(!hasGit)('fetchTree against a real repository', () => {
 	});
 });
 
+describe.skipIf(!hasGit)('fetchTree redirects and commit IDs that are not tips', () => {
+	let repo: TreeRepo;
+	let hidden: string;
+	beforeAll(() => {
+		repo = makeTreeRepo();
+		// an ancestor of the new main that no ref names, so upload-pack refuses a want for it over v0
+		hidden = git(repo.dir, 'commit-tree', 'HEAD^{tree}', '-m', 'hidden');
+		repo.commit = git(repo.dir, 'commit-tree', 'HEAD^{tree}', '-p', hidden, '-m', 'top');
+		git(repo.dir, 'update-ref', 'refs/heads/main', repo.commit);
+	});
+	afterAll(() => repo.cleanup());
+
+	const hostFor = (send: typeof fetch) => createMemoryHost({ fetch: send }) as Host;
+
+	// stock stateless upload-pack serves any commit a tip reaches, so a server that refuses one is simulated
+	function refusing(dir: string, id: string): typeof fetch {
+		const real = serverFetch(dir, []);
+		return (async (input: string | URL | Request, init: RequestInit = {}) => {
+			const body =
+				init.body instanceof Uint8Array ? Buffer.from(init.body).toString('latin1') : '';
+			if (String(input).endsWith('/git-upload-pack') && body.includes(`want ${id}`))
+				return new Response(encodePacket(`ERR upload-pack: not our ref ${id}\n`));
+			return real(input, init);
+		}) as typeof fetch;
+	}
+
+	it('follows a redirect on discovery and fetches from the redirected base', async () => {
+		const calls: string[] = [];
+		const real = serverFetch(repo.dir, calls);
+		const mirror = `https://mirror.example.test/owner/repo.git`;
+		const moved = (async (input: string | URL | Request, init: RequestInit = {}) => {
+			if (String(input) === `${remote}/info/refs?service=git-upload-pack`)
+				return new Response(null, {
+					status: 301,
+					headers: { location: `${mirror}/info/refs?service=git-upload-pack` }
+				});
+			return real(String(input).replace(remote, mirror), init);
+		}) as typeof fetch;
+		const got = await fetchTree({
+			remote,
+			ref: 'main',
+			host: hostFor(moved),
+			meter: new BudgetMeter(defaultBudget())
+		});
+		expect(got.commit).toBe(repo.commit);
+		expect(calls.every((url) => url.startsWith(mirror))).toBe(true);
+	});
+
+	it('fetches a full commit ID that is not a tip, and says it took the history path', async () => {
+		const got = await fetchTree({
+			remote,
+			ref: hidden,
+			version: 0,
+			host: hostFor(refusing(repo.dir, hidden)),
+			meter: new BudgetMeter(defaultBudget())
+		});
+		expect(got.commit).toBe(hidden);
+		expect(got.tree).toBe(git(repo.dir, 'rev-parse', `${hidden}^{tree}`));
+		expect(got.stats).toMatchObject({ history: true });
+		expect(got.manifest.entries.map((e) => e.path)).toContain('README.md');
+	});
+
+	it('resolves a short prefix among the commits of the advertised history', async () => {
+		const got = await fetchTree({
+			remote,
+			ref: hidden.slice(0, 8),
+			version: 0,
+			host: hostFor(serverFetch(repo.dir, [])),
+			meter: new BudgetMeter(defaultBudget())
+		});
+		expect(got.commit).toBe(hidden);
+	});
+
+	it('takes the history path tree-first, with the blobs by ID, when the server filters', async () => {
+		git(repo.dir, 'config', 'uploadpack.allowFilter', 'true');
+		git(repo.dir, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+		try {
+			const got = await fetchTree({
+				remote,
+				ref: hidden.slice(0, 8),
+				host: hostFor(serverFetch(repo.dir, [])),
+				meter: new BudgetMeter(defaultBudget())
+			});
+			expect(got.commit).toBe(hidden);
+			expect(got.stats).toMatchObject({ protocol: 2, history: true, filtered: true });
+			expect(got.stats.blobsRequested).toBeGreaterThan(0);
+			expect(got.manifest.entries.map((e) => e.path)).toContain('README.md');
+		} finally {
+			git(repo.dir, 'config', '--unset', 'uploadpack.allowFilter');
+			git(repo.dir, 'config', '--unset', 'uploadpack.allowAnySHA1InWant');
+		}
+	});
+
+	it('fails with Unsatisfiable naming a prefix that matches no commit', async () => {
+		await expect(
+			fetchTree({
+				remote,
+				ref: 'c0ffee00',
+				version: 0,
+				host: hostFor(serverFetch(repo.dir, [])),
+				meter: new BudgetMeter(defaultBudget())
+			})
+		).rejects.toMatchObject({
+			code: 'Unsatisfiable',
+			message: expect.stringContaining('c0ffee00')
+		});
+	});
+
+	it('fails with Unsatisfiable naming a prefix that matches two commits', async () => {
+		const dir = mkdtempSync(join(tmpdir(), 'buildsmith-chain-'));
+		try {
+			git(dir, 'init', '-q', '-b', 'main');
+			// fixed dates and messages keep the IDs, and so the collision, the same on every run
+			let stream = '';
+			for (let i = 1; i <= 1500; i++) {
+				const message = `c${i}\n`;
+				stream +=
+					`commit refs/heads/main\nmark :${i}\n` +
+					`author t <t@e.test> 1700000000 +0000\ncommitter t <t@e.test> 1700000000 +0000\n` +
+					`data ${message.length}\n${message}`;
+				if (i > 1) stream += `from :${i - 1}\n`;
+				stream += '\n';
+			}
+			execFileSync('git', ['fast-import', '--quiet'], { cwd: dir, input: stream });
+			const seen = new Map<string, string>();
+			let clash: string | undefined;
+			for (const id of git(dir, 'rev-list', 'main').split('\n')) {
+				const prefix = id.slice(0, 4);
+				if (seen.has(prefix)) {
+					clash = prefix;
+					break;
+				}
+				seen.set(prefix, id);
+			}
+			expect(clash, 'the chain holds two commits with one 4-character prefix').toBeDefined();
+			await expect(
+				fetchTree({
+					remote,
+					ref: clash!,
+					version: 0,
+					host: hostFor(serverFetch(dir, [])),
+					meter: new BudgetMeter(defaultBudget())
+				})
+			).rejects.toMatchObject({
+				code: 'Unsatisfiable',
+				message: expect.stringContaining(clash!)
+			});
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
 describe('tree parsing', () => {
 	const entry = (mode: string, name: string) =>
 		new Uint8Array([

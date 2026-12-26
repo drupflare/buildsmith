@@ -137,13 +137,13 @@ describe('createHttpGitTransport policy', () => {
 });
 
 describe('createHttpGitTransport requests', () => {
-	it('asks for redirects to fail and sends no authorization without a lease', async () => {
+	it('follows redirects itself and sends no authorization without a lease', async () => {
 		const calls: Call[] = [];
 		const stream = await transport({ fetch: recordingFetch(calls) }).discover(remote, {
 			version: 0
 		});
 		await stream.cancel().catch(() => undefined);
-		expect(calls[0]!.init.redirect).toBe('error');
+		expect(calls[0]!.init.redirect).toBe('manual');
 		expect(new Headers(calls[0]!.init.headers).has('authorization')).toBe(false);
 	});
 
@@ -184,15 +184,22 @@ describe('createHttpGitTransport requests', () => {
 		expect(String(error)).not.toContain('secret-token-123');
 	});
 
-	it('maps other failures, including a redirect that is not followed, to NetworkFailure', async () => {
-		const redirect = (async () =>
+	it('maps a redirect loop to NetworkFailure that names the host', async () => {
+		const loop = (async () =>
 			new Response(null, {
 				status: 302,
-				headers: { location: 'https://elsewhere.example.test/' }
+				headers: { location: 'https://git.example.test/again/info/refs' }
 			})) as typeof fetch;
-		await expect(
-			transport({ fetch: redirect }).discover(remote, { version: 0 })
-		).rejects.toMatchObject({ code: 'NetworkFailure' });
+		const failure = transport({ fetch: loop }).discover(remote, { version: 0 });
+		await expect(failure).rejects.toMatchObject({ code: 'NetworkFailure' });
+		await expect(failure).rejects.toThrow(/git\.example\.test/);
+	});
+
+	it('names the host and status when the remote answers an error', async () => {
+		const down = (async () => new Response('busy', { status: 503 })) as typeof fetch;
+		const failure = transport({ fetch: down }).discover(remote, { version: 0 });
+		await expect(failure).rejects.toMatchObject({ code: 'NetworkFailure' });
+		await expect(failure).rejects.toThrow('git.example.test answered 503');
 	});
 
 	it('maps a network error to NetworkFailure', async () => {
@@ -210,6 +217,120 @@ describe('createHttpGitTransport requests', () => {
 			version: 0
 		});
 		await expect(readAll(stream)).rejects.toMatchObject({ code: 'BudgetExhausted' });
+	});
+});
+
+describe('createHttpGitTransport redirects', () => {
+	const advertised = `${remote}/info/refs?service=git-upload-pack`;
+
+	/** Answers the discovery with `location` and every later call with an empty body. */
+	function redirecting(location: string, calls: Call[]): typeof fetch {
+		return (async (input: string | URL | Request, init: RequestInit = {}) => {
+			const url = String(input);
+			calls.push({ url, init });
+			if (url === advertised)
+				return new Response(null, { status: 301, headers: { location } });
+			return new Response(new Uint8Array());
+		}) as typeof fetch;
+	}
+
+	it('follows a redirect and sends later calls to the redirected base', async () => {
+		const calls: Call[] = [];
+		const location =
+			'https://git.example.test/mirror/repo.git/info/refs?service=git-upload-pack';
+		const http = transport({ fetch: redirecting(location, calls) });
+		(await http.discover(remote, { version: 0 })).cancel().catch(() => undefined);
+		(await http.upload(remote, new Uint8Array(), { version: 0 }))
+			.cancel()
+			.catch(() => undefined);
+		expect(calls.map((c) => c.url)).toEqual([
+			advertised,
+			location,
+			'https://git.example.test/mirror/repo.git/git-upload-pack'
+		]);
+	});
+
+	it('keeps the credential for the leased host and drops it on a cross-host hop', async () => {
+		const calls: Call[] = [];
+		const location =
+			'https://mirror.example.test/owner/repo.git/info/refs?service=git-upload-pack';
+		const http = transport({
+			fetch: redirecting(location, calls),
+			credentials: provider({ scheme: 'bearer', value: 'secret-token-123' })
+		});
+		(await http.discover(remote, { version: 0 })).cancel().catch(() => undefined);
+		(await http.upload(remote, new Uint8Array(), { version: 0 }))
+			.cancel()
+			.catch(() => undefined);
+		expect(calls.map((c) => new Headers(c.init.headers).has('authorization'))).toEqual([
+			true,
+			false,
+			false
+		]);
+		expect(calls[2]!.url).toBe('https://mirror.example.test/owner/repo.git/git-upload-pack');
+	});
+
+	it('refuses a redirect to a private host under the default policy', async () => {
+		const calls: Call[] = [];
+		const http = transport({
+			fetch: redirecting(
+				'https://10.0.0.5/owner/repo.git/info/refs?service=git-upload-pack',
+				calls
+			),
+			allowRemote: publicHttpsRemote
+		});
+		await expect(http.discover(remote, { version: 0 })).rejects.toMatchObject({
+			code: 'PolicyDenied'
+		});
+		expect(calls.map((c) => c.url)).toEqual([advertised]);
+	});
+
+	it('refuses a redirect to http, and never sends a request to it', async () => {
+		const calls: Call[] = [];
+		const http = transport({
+			fetch: redirecting(
+				'http://git.example.test/owner/repo.git/info/refs?service=git-upload-pack',
+				calls
+			)
+		});
+		await expect(http.discover(remote, { version: 0 })).rejects.toMatchObject({
+			code: 'PolicyDenied'
+		});
+		expect(calls.map((c) => c.url)).toEqual([advertised]);
+	});
+
+	it('asks the host policy about each redirect target before fetching it', async () => {
+		const calls: Call[] = [];
+		const seen: string[] = [];
+		const http = transport({
+			fetch: redirecting(
+				'https://mirror.example.test/owner/repo.git/info/refs?service=git-upload-pack',
+				calls
+			),
+			allowRemote: (url) => {
+				seen.push(url.host);
+				return url.host !== 'mirror.example.test';
+			}
+		});
+		await expect(http.discover(remote, { version: 0 })).rejects.toMatchObject({
+			code: 'PolicyDenied'
+		});
+		expect(seen).toEqual(['git.example.test', 'mirror.example.test']);
+		expect(calls).toHaveLength(1);
+	});
+
+	it('refuses a redirect chain longer than the hop limit', async () => {
+		const calls: Call[] = [];
+		const http = transport({
+			fetch: redirecting(
+				'https://git.example.test/owner/repo.git/info/refs?service=git-upload-pack',
+				calls
+			)
+		});
+		await expect(http.discover(remote, { version: 0 })).rejects.toMatchObject({
+			code: 'NetworkFailure'
+		});
+		expect(calls).toHaveLength(4);
 	});
 });
 

@@ -18,6 +18,7 @@ export * from './read';
 export * from './receive';
 export * from './refs';
 export * from './request';
+export * from './rollback';
 export * from './sideband';
 export * from './ssh';
 export * from './sync';

@@ -22,8 +22,8 @@ export interface GitSshOptions {
 }
 
 /**
- * Opens a Git SSH channel from an `ssh://` or scp-style Git URL. Pass `connect` from
- * `edgeport/ssh` is used by default; a connector may be supplied for another runtime or tests.
+ * Opens a Git SSH channel from an `ssh://` or scp-style Git URL. On Cloudflare Workers it connects
+ * with `edgeport/ssh`; any other runtime passes its own `connect`.
  * The caller owns both the returned session and channel and
  * must drain stderr, handle the exit status, and close both when finished.
  *
@@ -117,7 +117,7 @@ export async function connectGitSsh(
 		!allowHost(parsed.hostname, parsed.port ? Number(parsed.port) : 22)
 	)
 		throw new Error('SSH host denied by policy');
-	const connector = connect ?? (await import('edgeport/ssh')).connect;
+	const connector = connect ?? (await import('#ssh')).connect;
 	const session = await connector({
 		...sshOptions,
 		hostname: parsed.hostname,

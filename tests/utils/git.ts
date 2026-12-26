@@ -19,14 +19,21 @@ const identity = {
 
 function git(
 	args: string[],
-	options: { cwd?: string; env?: Record<string, string>; input?: Uint8Array } = {}
+	options: {
+		cwd?: string;
+		env?: Record<string, string>;
+		input?: Uint8Array;
+		/** Return stdout when git exits non-zero but printed a body; upload-pack refusals arrive that way. */
+		answersRefusal?: boolean;
+	} = {}
 ): Buffer {
 	const result = spawnSync('git', args, {
 		cwd: options.cwd,
 		env: { ...process.env, ...identity, ...options.env },
 		input: options.input
 	});
-	if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+	if (result.status !== 0 && !(options.answersRefusal && result.stdout.length > 0))
+		throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
 	return result.stdout;
 }
 
@@ -80,7 +87,11 @@ export function smartAdvertisement(dir: string, version: 0 | 2): Uint8Array {
 /** Sends one request body to `git upload-pack --stateless-rpc` and returns the response. */
 export function serve(dir: string, body: Uint8Array, version: 0 | 2): Uint8Array {
 	return new Uint8Array(
-		git(['upload-pack', '--stateless-rpc', dir], { env: protocolEnv(version), input: body })
+		git(['upload-pack', '--stateless-rpc', dir], {
+			env: protocolEnv(version),
+			input: body,
+			answersRefusal: true
+		})
 	);
 }
 

@@ -26,7 +26,7 @@ import {
 /** Options for {@link fetchTree}. */
 export interface FetchTreeOptions {
 	remote: string;
-	/** A branch, a tag, `HEAD`, or a full 40-character commit ID. */
+	/** A branch, a tag, `HEAD`, a full commit ID, or a hex prefix of at least 4 digits. */
 	ref: string;
 	host: Pick<Host, 'fetch' | 'blobs' | 'credentials'>;
 	meter: BudgetMeter;
@@ -73,10 +73,13 @@ export interface FetchedTree {
 		blobsRequested: number;
 		/** 1 when a refused blob request fell back to the full fetch, else 0. */
 		fallbacks: number;
+		/** True when no ref named the commit, so it came from the history of the advertised tips. */
+		history: boolean;
 	};
 }
 
 const OID = /^[0-9a-f]{40}$/;
+const PREFIX = /^[0-9a-f]{4,39}$/;
 const BLOB_BATCH = 1000;
 const decoder = new TextDecoder();
 
@@ -114,7 +117,8 @@ function refusedById(error: unknown): boolean {
  * straight into the store, and with `paths` only the blobs under those paths are stored. With
  * `paths` on a v2 server that advertises `filter`, the commit and trees come first, and the blobs
  * under `paths` are requested by ID. A server that refuses an ID request gets the full fetch
- * instead, and the stats count the fallback. Throws `Unsatisfiable` when the ref does not exist,
+ * instead, and the stats count the fallback. A commit no ref names is found in the full history of
+ * the advertised tips. Throws `Unsatisfiable` when no ref or commit matches,
  * `UnsupportedFeature` for a SHA-256 repository, `PolicyDenied` for a tree entry that could escape
  * the checkout, and the transport's `AuthRequired` and `NetworkFailure`.
  */
@@ -173,17 +177,19 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 			ref
 		);
 	}
-	if (!commit) {
+	if (!commit && !PREFIX.test(ref)) {
 		throw new BuildsmithError('Unsatisfiable', `${remote} has no ref ${ref}`, {
 			stage: 'fetch',
 			remedy: 'check the branch, tag or commit name'
 		});
 	}
-	const tip: string = commit;
+	// without a commit, `ref` is a hex prefix, resolved in the history of the advertised tips
+	let tip: string | undefined = commit;
 	// #endregion
 
 	const depth = options.depth ?? 1;
 	const trees = new Map<string, RawTreeEntry[]>();
+	const commits = new Map<string, string>();
 	const stored = new Map<string, { digest: Digest; size: number }>();
 	let rootTree: string | undefined;
 	let wanted: Set<string> | undefined;
@@ -193,10 +199,14 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	let filtered = false;
 	let blobsRequested = 0;
 	let fallbacks = 0;
+	let history = false;
 
-	// the blobs under `paths`, or undefined while a tree on the way is still missing
+	const keeps = (path: string) => !filter || filter.keeps(path);
+	const reaches = (path: string) => !filter || filter.reaches(path);
+
+	// the blobs to keep, or undefined while a tree on the way is still missing
 	const reachable = (): Set<string> | undefined => {
-		if (!filter || !rootTree) return undefined;
+		if (!rootTree) return undefined;
 		const found = new Set<string>();
 		const walk = (oid: string, dir: string): boolean => {
 			const entries = trees.get(oid);
@@ -204,8 +214,8 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 			for (const entry of entries) {
 				const path = dir ? `${dir}/${entry.name}` : entry.name;
 				if (entry.mode === '40000') {
-					if (filter.reaches(path) && !walk(entry.oid, path)) return false;
-				} else if (entry.mode !== '160000' && filter.keeps(path)) found.add(entry.oid);
+					if (reaches(path) && !walk(entry.oid, path)) return false;
+				} else if (entry.mode !== '160000' && keeps(path)) found.add(entry.oid);
 			}
 			return true;
 		};
@@ -236,8 +246,10 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 			objects++;
 			if (object.type === 'tree' && object.data) {
 				trees.set(object.oid, parseTreeObject(object.data));
-			} else if (object.type === 'commit' && object.oid === tip && object.data) {
-				rootTree = parseCommitObject(object.data).tree;
+			} else if (object.type === 'commit' && object.data) {
+				const root = parseCommitObject(object.data).tree;
+				commits.set(object.oid, root);
+				if (object.oid === tip) rootTree = root;
 			} else if (object.type === 'blob') {
 				if (!object.data) {
 					skipped++;
@@ -271,6 +283,7 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 
 	const reset = (): void => {
 		trees.clear();
+		commits.clear();
 		stored.clear();
 		rootTree = undefined;
 		wanted = undefined;
@@ -279,9 +292,73 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 		skipped = 0;
 	};
 
-	if (protocol === 2 && canFilter && filter) {
-		try {
-			await pull([tip], { depth, filter: 'blob:none' });
+	// the blobs under the filter, requested by ID once the trees are in
+	const pullBlobs = async (found: Set<string>): Promise<void> => {
+		wanted = found;
+		const ids = [...found];
+		blobsRequested = ids.length;
+		for (let i = 0; i < ids.length; i += BLOB_BATCH) {
+			await pull(ids.slice(i, i + BLOB_BATCH), {});
+		}
+		filtered = true;
+	};
+
+	// the commit at `target`; with `treeFirst` its trees come first and the blobs follow by ID
+	const fetchTip = async (target: string, treeFirst: boolean): Promise<void> => {
+		if (!treeFirst) {
+			await pull([target], { depth });
+			return;
+		}
+		await pull([target], { depth, filter: 'blob:none' });
+		const found = reachable();
+		if (!found) {
+			throw new BuildsmithError(
+				'Unsatisfiable',
+				`the pack from ${remote} did not hold every tree of commit ${target}`,
+				{
+					stage: 'fetch',
+					remedy: 'the server may not allow fetching that object ID directly'
+				}
+			);
+		}
+		await pullBlobs(found);
+	};
+
+	const advertisedTips = async (): Promise<string[]> => {
+		request();
+		const listing =
+			protocol === 2
+				? await parseLsRefs(
+						await transport.upload(
+							remote,
+							buildLsRefsRequest({
+								refPrefixes: ['HEAD', 'refs/heads/', 'refs/tags/'],
+								peel: true,
+								symrefs: true
+							}),
+							{ version: 2 }
+						)
+					)
+				: await parseRefAdvertisement(await transport.discover(remote, { version: 0 }));
+		return [...new Set([...listing.refs.values(), ...listing.peeled.values()])];
+	};
+
+	// a commit no ref names is found in the full history of every tip
+	const fetchHistory = async (): Promise<void> => {
+		reset();
+		history = true;
+		const blobFilter = protocol === 2 && canFilter;
+		const tips = await advertisedTips();
+		if (tips.length === 0) {
+			throw new BuildsmithError('Unsatisfiable', `${remote} advertises no refs`, {
+				stage: 'fetch',
+				remedy: 'check the remote holds the commit'
+			});
+		}
+		await pull(tips, blobFilter ? { filter: 'blob:none' } : {});
+		tip = resolveCommit(tip ?? ref);
+		rootTree = commits.get(tip);
+		if (blobFilter) {
 			const found = reachable();
 			if (!found) {
 				throw new BuildsmithError(
@@ -293,21 +370,46 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 					}
 				);
 			}
-			wanted = found;
-			const ids = [...found];
-			blobsRequested = ids.length;
-			for (let i = 0; i < ids.length; i += BLOB_BATCH) {
-				await pull(ids.slice(i, i + BLOB_BATCH), {});
-			}
-			filtered = true;
+			await pullBlobs(found);
+		}
+	};
+
+	const resolveCommit = (id: string): string => {
+		const hits = [...commits.keys()].filter((oid) => oid.startsWith(id));
+		if (hits.length === 1) return hits[0]!;
+		throw new BuildsmithError(
+			'Unsatisfiable',
+			hits.length === 0
+				? `no commit in ${remote} starts with ${id}`
+				: `${hits.length} commits in ${remote} start with ${id}`,
+			{ stage: 'fetch', remedy: 'use a longer commit ID or a ref name' }
+		);
+	};
+
+	const treeFirst = protocol === 2 && canFilter && filter !== undefined;
+	let fetched = false;
+	if (tip) {
+		try {
+			await fetchTip(tip, treeFirst);
+			fetched = true;
 		} catch (error) {
 			if (!refusedById(error)) throw error;
-			fallbacks = 1;
-			blobsRequested = 0;
 			reset();
+			if (treeFirst) {
+				// a refused blob ID: the full fetch of the tip is the next try
+				fallbacks = 1;
+				blobsRequested = 0;
+				try {
+					await fetchTip(tip, false);
+					fetched = true;
+				} catch (again) {
+					if (!refusedById(again)) throw again;
+					reset();
+				}
+			}
 		}
 	}
-	if (!filtered) await pull([tip], { depth });
+	if (!fetched) await fetchHistory();
 
 	if (!rootTree) {
 		throw new BuildsmithError(
@@ -364,7 +466,7 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	// #endregion
 
 	return {
-		commit: tip,
+		commit: tip!,
 		tree: rootTree,
 		manifest: await buildManifest(entries),
 		trees,
@@ -376,7 +478,8 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 			requests,
 			filtered,
 			blobsRequested,
-			fallbacks
+			fallbacks,
+			history
 		}
 	};
 }
