@@ -1,17 +1,17 @@
 import { untarStream } from '@drupflare/untarl';
 import { describe, expect, it } from 'vitest';
-import type { Digest } from '../../src/core/hash';
-import { createMemoryHost } from '../../src/hosts/memory';
-import { decodeBundle, MAX_BUNDLE_BYTES } from '../../src/provision/bundle';
+import { decodeBundle, MAX_BUNDLE_BYTES } from '../../../src/cms/drupal/bundle';
 import {
 	countRows,
 	exportBundle,
 	isRuntimeFile,
-	type DbExporter,
 	type ExportBundleOptions
-} from '../../src/provision/export';
-import { putBytes } from '../../src/storage/cas';
-import { makeTree } from '../utils/tree';
+} from '../../../src/cms/drupal/export';
+import type { Digest } from '../../../src/core/hash';
+import { createMemoryHost } from '../../../src/hosts/memory';
+import { putBytes } from '../../../src/storage/cas';
+import type { DbExporter } from '../../../src/storage/sqlite-dump';
+import { makeTree } from '../../utils/tree';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -45,7 +45,7 @@ async function setup(
 	});
 	const files: Record<string, string | null> = {
 		'web/sites/default/files/.ht.sqlite': 'sqlite bytes',
-		'web/sites/default/files/.ht.sqlite-wal': 'wal',
+		'web/sites/default/files/.ht.sqlite-wal': '',
 		'web/sites/default/files/php/twig/x.php': 'cache',
 		'web/sites/default/files/php/': null,
 		'web/sites/default/files/css/a.css': 'body{}',
@@ -63,7 +63,7 @@ async function setup(
 		dump:
 			over.dump ??
 			(async (db) => {
-				seen.push(dec.decode(await db.bytes()));
+				seen.push(dec.decode(await db!.bytes()));
 				return enc.encode(SQL);
 			})
 	};
@@ -84,6 +84,13 @@ async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> 
 }
 
 describe('exportBundle', () => {
+	it('refuses a database whose -wal file still holds changes', async () => {
+		const { options } = await setup({
+			outputs: { 'web/sites/default/files/.ht.sqlite-wal': 'frames' }
+		});
+		await expect(exportBundle(options)).rejects.toMatchObject({ code: 'UnsupportedFeature' });
+	});
+
 	it('writes a bundle the decoder reads, with measured rows and packages', async () => {
 		const { options, seen } = await setup();
 		const exported = await exportBundle(options);

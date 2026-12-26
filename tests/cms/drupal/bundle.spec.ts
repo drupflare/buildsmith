@@ -11,7 +11,7 @@ import {
 	MAX_BUNDLE_BYTES,
 	type BundleHeader,
 	type BundleSection
-} from '../../src/provision/bundle';
+} from '../../../src/cms/drupal/bundle';
 
 const FIXTURES = JSON.parse(
 	readFileSync(

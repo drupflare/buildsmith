@@ -1,8 +1,9 @@
 import { tarStream, type TarWriteEntry } from '@drupflare/untarl';
-import { BuildsmithError } from '../core/errors';
-import { createHasher, toHex, type Digest } from '../core/hash';
-import type { Host, TreeHandle } from '../core/types';
-import { readBytes } from '../storage/cas';
+import { BuildsmithError } from '../../core/errors';
+import { createHasher, toHex, type Digest } from '../../core/hash';
+import type { Host, TreeHandle } from '../../core/types';
+import { readBytes } from '../../storage/cas';
+import type { DatabaseFile, DbExporter } from '../../storage/sqlite-dump';
 import {
 	BUNDLE_VERSION,
 	bundleStream,
@@ -10,19 +11,6 @@ import {
 	type BundleHeader,
 	type StreamSection
 } from './bundle';
-
-/** A database file the exporter dumps. `bytes` reads it from the blob store. */
-export interface DatabaseFile {
-	/** Tree-relative path, the key the file has in the runner's outputs. */
-	path: string;
-	digest: Digest;
-	bytes(): Promise<Uint8Array>;
-}
-
-/** Turns a sqlite database file into logical dump text: `CREATE` and `INSERT` statements. */
-export interface DbExporter {
-	dump(db: DatabaseFile): Promise<ReadableStream<Uint8Array> | Uint8Array>;
-}
 
 /** Paths under the files directory that never go into `files.tar`: the database and the PHP cache. */
 export function isRuntimeFile(relative: string): boolean {
@@ -36,8 +24,8 @@ export interface ExportBundleOptions {
 	tree: TreeHandle;
 	/** The `outputs` of the provisioning run. */
 	outputs: Record<string, Digest>;
-	/** Key in `outputs` of the sqlite database. */
-	databasePath: string;
+	/** Key in `outputs` of the sqlite database. Left out for an exporter that is `live`. */
+	databasePath?: string;
 	/** Key prefix in `outputs` of the site's files directory, without a trailing slash. */
 	filesRoot: string;
 	host: Pick<Host, 'blobs' | 'trees'>;
@@ -159,17 +147,26 @@ export async function exportBundle(options: ExportBundleOptions): Promise<Export
 	const lock = await fromTree('composer.lock');
 	const composerJson = await fromTree('composer.json');
 
-	const dbDigest = outputs[options.databasePath];
-	if (dbDigest === undefined) {
-		throw new BuildsmithError(
-			'IntegrityMismatch',
-			`the run did not output the database ${options.databasePath}`,
-			{ stage: 'publish' }
-		);
-	}
-	const sql = await collect(
-		await options.exporter.dump({
-			path: options.databasePath,
+	const databaseFile = async (path: string): Promise<DatabaseFile> => {
+		const dbDigest = outputs[path];
+		if (dbDigest === undefined) {
+			throw new BuildsmithError(
+				'IntegrityMismatch',
+				`the run did not output the database ${path}`,
+				{ stage: 'publish' }
+			);
+		}
+		// the exporter reads only the database file, so a -wal beside it must hold nothing
+		const wal = outputs[`${path}-wal`];
+		if (wal !== undefined && ((await readBytes(host.blobs, wal))?.byteLength ?? 0) > 0) {
+			throw new BuildsmithError(
+				'UnsupportedFeature',
+				`${path} has changes that are still in its -wal file`,
+				{ stage: 'publish', remedy: 'run PRAGMA wal_checkpoint(TRUNCATE) before exporting' }
+			);
+		}
+		return {
+			path,
 			digest: dbDigest,
 			bytes: async () => {
 				const bytes = await readBytes(host.blobs, dbDigest);
@@ -177,16 +174,22 @@ export async function exportBundle(options: ExportBundleOptions): Promise<Export
 					throw new BuildsmithError(
 						'IntegrityMismatch',
 						'the database blob is not in the store',
-						{
-							stage: 'publish'
-						}
+						{ stage: 'publish' }
 					);
 				}
 				return bytes;
 			}
-		}),
-		MAX_BUNDLE_BYTES
-	);
+		};
+	};
+	if (options.databasePath === undefined && !options.exporter.live) {
+		throw new BuildsmithError('Unsatisfiable', 'the export names no database file', {
+			stage: 'publish',
+			remedy: 'set databasePath, or give an exporter that reads an open database'
+		});
+	}
+	const source =
+		options.databasePath === undefined ? undefined : await databaseFile(options.databasePath);
+	const sql = await collect(await options.exporter.dump(source), MAX_BUNDLE_BYTES);
 	const rows = countRows(sql);
 	if (rows === 0) {
 		throw new BuildsmithError('IntegrityMismatch', 'the database dump holds no rows', {

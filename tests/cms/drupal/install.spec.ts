@@ -1,20 +1,22 @@
 /// <reference types="node" />
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BudgetMeter, defaultBudget } from '../../src/core/budget';
-import type { ExecutionJob, ExecutionResult, Runner } from '../../src/core/types';
-import { createMemoryHost } from '../../src/hosts/memory';
 import {
 	drupalCarryRoots,
 	PROVISION_OPERATION,
 	provisionDrupal,
 	type ProvisionDrupalOptions
-} from '../../src/provision/drupal';
-import { putBytes, readBytes } from '../../src/storage/cas';
-import { makeTree } from '../utils/tree';
+} from '../../../src/cms/drupal/install';
+import { BudgetMeter, defaultBudget } from '../../../src/core/budget';
+import type { Digest } from '../../../src/core/hash';
+import type { ExecutionJob, ExecutionResult, Runner } from '../../../src/core/types';
+import { createMemoryHost } from '../../../src/hosts/memory';
+import { buildPrelude } from '../../../src/php/runner';
+import { putBytes, readBytes } from '../../../src/storage/cas';
+import { makeTree } from '../../utils/tree';
 
 const enc = new TextEncoder();
 const DB = 'web/sites/default/files/.ht.sqlite';
@@ -67,8 +69,22 @@ function fakeRunner(
 					outputs: {}
 				} as ExecutionResult;
 			}
-			const input = job.input as { secrets: Record<string, string>; webroot: string };
+			const input = job.input as {
+				secrets: Record<string, string>;
+				webroot: string;
+				database: object | null;
+			};
 			const prefix = input.webroot === '.' ? '' : `${input.webroot}/`;
+			const report = input.database === null ? REPORT : { ...REPORT, database: '' };
+			const database: Record<string, Digest> =
+				input.database === null
+					? {
+							[`${prefix}${REPORT.database}`]: await putBytes(
+								host.blobs,
+								enc.encode('sqlite bytes')
+							)
+						}
+					: {};
 			return {
 				...base,
 				exitCode: exit,
@@ -78,12 +94,9 @@ function fakeRunner(
 				outputs: {
 					'tmp/buildsmith-result.json': await putBytes(
 						host.blobs,
-						enc.encode(JSON.stringify(REPORT))
+						enc.encode(JSON.stringify(report))
 					),
-					[`${prefix}${REPORT.database}`]: await putBytes(
-						host.blobs,
-						enc.encode('sqlite bytes')
-					),
+					...database,
 					[`${prefix}sites/default/files/`]: await putBytes(host.blobs, new Uint8Array(0))
 				}
 			} as ExecutionResult;
@@ -108,6 +121,35 @@ async function setup(files: Record<string, string> = DRUPAL, cuts = 0, exit = 0)
 }
 
 describe('provisionDrupal', () => {
+	it('reports each installer task a sliced run prints, forward only', async () => {
+		const { options } = await setup();
+		const inner = options.runner;
+		const seen: [number, number][] = [];
+		await provisionDrupal({
+			...options,
+			runner: {
+				capabilities: inner.capabilities,
+				async run(job, tree, signal) {
+					for (const stderr of [
+						'',
+						'@buildsmith-task 2/9\n@buildsmith-task 3/9\n',
+						'a warning\n',
+						'@buildsmith-task 3/9\n',
+						'@buildsmith-task 7/9\n'
+					]) {
+						await job.onSlice!({ stdout: '', stderr });
+					}
+					return inner.run(job, tree, signal);
+				}
+			},
+			onProgress: (done, total) => void seen.push([done, total])
+		});
+		expect(seen).toEqual([
+			[3, 9],
+			[7, 9]
+		]);
+	});
+
 	it('builds one php job with the script by digest and structured input', async () => {
 		const { options, seen } = await setup();
 		const outcome = await provisionDrupal(options);
@@ -231,6 +273,46 @@ describe('provisionDrupal', () => {
 		});
 	});
 
+	const DATABASE = {
+		driver: 'Drupal\\mydriver\\Driver\\Database\\mydriver',
+		form: { database: 'label' },
+		settingsPhp: '// driver autoload lines'
+	};
+
+	it('installs through another driver with no database file in the outcome', async () => {
+		const { options, seen } = await setup();
+		const outcome = await provisionDrupal({ ...options, database: DATABASE });
+		expect(seen.jobs[0]!.input).toMatchObject({ database: DATABASE });
+		expect(outcome.databasePath).toBe('');
+		expect(outcome.report.database).toBe('');
+		await expect(
+			provisionDrupal({ ...options, database: { ...DATABASE, driver: "x'; exit" } })
+		).rejects.toMatchObject({ code: 'PolicyDenied' });
+	});
+
+	it.skipIf(!hasPhp)('appends the driver lines to settings.php', async () => {
+		const { options, seen } = await setup();
+		await provisionDrupal({ ...options, database: DATABASE });
+		const dir = mkdtempSync(join(tmpdir(), 'buildsmith-entry-'));
+		const site = join(dir, 'web/sites/default');
+		mkdirSync(site, { recursive: true });
+		writeFileSync(join(site, 'default.settings.php'), '<?php\n');
+		// returns no class loader, so the script stops right after it has written settings.php
+		writeFileSync(join(dir, 'web/autoload.php'), '<?php');
+		writeFileSync(join(dir, 'entry.php'), seen.script!);
+		writeFileSync(join(dir, 'input.json'), JSON.stringify(seen.jobs[0]!.input));
+		writeFileSync(join(dir, 'prelude.php'), buildPrelude(join(dir, 'input.json')));
+		writeFileSync(
+			join(dir, 'run.php'),
+			"<?php require 'prelude.php'; require __DIR__ . '/entry.php';"
+		);
+		const run = spawnSync('php', ['run.php'], { cwd: dir, encoding: 'utf8' });
+		expect(run.stderr).toContain('no ClassLoader');
+		expect(readFileSync(join(site, 'settings.php'), 'utf8')).toContain(
+			'// driver autoload lines'
+		);
+	});
+
 	it('lists the carry roots a run needs, including the settings file', () => {
 		expect(drupalCarryRoots('web')).toEqual([
 			'web/sites/default/files',
@@ -249,4 +331,81 @@ describe('provisionDrupal', () => {
 		const lint = spawnSync('php', ['-l', file], { encoding: 'utf8' });
 		expect(lint.stdout).toContain('No syntax errors');
 	});
+
+	it('uses a chosen admin password and keeps it out of the outcome', async () => {
+		const { options, seen } = await setup();
+		const outcome = await provisionDrupal({
+			...options,
+			site: { name: 'Oracle site', adminPassword: 'chosen-pass-123' }
+		});
+		const input = seen.jobs[0]!.input as { secrets: Record<string, string> };
+		expect(input.secrets.adminPassword).toBe('chosen-pass-123');
+		expect(JSON.stringify(outcome)).not.toContain('chosen-pass-123');
+		await expect(
+			provisionDrupal({ ...options, site: { name: 'x', adminPassword: '' } })
+		).rejects.toMatchObject({ code: 'PolicyDenied' });
+	});
+
+	it('applies recipes after the modules and needs a recipe.yml in each', async () => {
+		const { options, seen } = await setup({
+			...DRUPAL,
+			'recipes/site-base/recipe.yml': 'name: base'
+		});
+		await provisionDrupal({ ...options, recipes: ['recipes/site-base'] });
+		expect(seen.jobs[0]!.input).toMatchObject({ recipes: ['recipes/site-base'] });
+		expect(seen.script).toContain('RecipeRunner::processRecipe');
+		await expect(
+			provisionDrupal({ ...options, recipes: ['recipes/missing'] })
+		).rejects.toMatchObject({ code: 'Unsatisfiable' });
+		await expect(provisionDrupal({ ...options, recipes: ['../escape'] })).rejects.toMatchObject(
+			{ code: 'PolicyDenied' }
+		);
+	});
+
+	it('installs from existing configuration that has core.extension.yml', async () => {
+		const { options, seen } = await setup({
+			...DRUPAL,
+			'config/sync/core.extension.yml': 'profile: standard\nmodule:\n  system: 0\n'
+		});
+		await provisionDrupal({ ...options, profile: 'standard', existingConfig: 'config/sync' });
+		expect(seen.jobs[0]!.input).toMatchObject({ existingConfig: 'config/sync' });
+		expect(seen.script).toContain("$parameters['existing_config'] = TRUE");
+		await expect(
+			provisionDrupal({ ...options, profile: 'standard', existingConfig: 'config/none' })
+		).rejects.toMatchObject({ code: 'Unsatisfiable' });
+	});
+
+	it('keeps the config sync copy out of the served files and removes it after the install', async () => {
+		const { options, seen } = await setup({
+			...DRUPAL,
+			'config/sync/core.extension.yml': 'profile: standard\nmodule:\n  system: 0\n'
+		});
+		await provisionDrupal({ ...options, profile: 'standard', existingConfig: 'config/sync' });
+		expect(seen.script).not.toContain('files/config-sync');
+		expect(seen.script).toContain("$projectRoot . '/tmp/config-sync'");
+		expect(seen.script).toContain('bs_remove_tree($syncDir);');
+		expect(seen.script).toContain('config_sync_directory');
+	});
+
+	it.skipIf(!hasPhp)(
+		'ships the install entry with recipes and existing config that php parses',
+		async () => {
+			const { options, seen } = await setup({
+				...DRUPAL,
+				'recipes/site-base/recipe.yml': 'name: base',
+				'config/sync/core.extension.yml': 'profile: standard\nmodule: {}\n'
+			});
+			await provisionDrupal({
+				...options,
+				profile: 'standard',
+				recipes: ['recipes/site-base'],
+				existingConfig: 'config/sync'
+			});
+			const dir = mkdtempSync(join(tmpdir(), 'buildsmith-lint-'));
+			const file = join(dir, 'entry.php');
+			writeFileSync(file, seen.script!);
+			const lint = spawnSync('php', ['-l', file], { encoding: 'utf8' });
+			expect(lint.stdout).toContain('No syntax errors');
+		}
+	);
 });

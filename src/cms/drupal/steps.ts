@@ -1,4 +1,4 @@
-import { BuildsmithError } from '../core/errors';
+import { BuildsmithError } from '../../core/errors';
 
 /** Where the project source comes from: a commit on GitHub, or an https tarball. */
 export type BuildSource =

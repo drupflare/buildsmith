@@ -1,5 +1,5 @@
-import { BuildsmithError } from '../core/errors';
-import { createHasher, hashBytes, toHex } from '../core/hash';
+import { BuildsmithError } from '../../core/errors';
+import { createHasher, hashBytes, toHex } from '../../core/hash';
 
 /** The first six bytes of a DFTB1 bundle. */
 export const BUNDLE_MAGIC = 'DFTB1\n';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anachronBootstrap } from '../../src/provision/bootstrap';
+import { anachronBootstrap } from '../../../src/cms/drupal/bootstrap';
 
 describe('anachronBootstrap', () => {
 	it('sets the legacy layer switch when a core gate or core conflict was relaxed', () => {

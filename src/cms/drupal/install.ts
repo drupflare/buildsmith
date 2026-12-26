@@ -1,8 +1,8 @@
-import type { BudgetMeter } from '../core/budget';
-import { BuildsmithError } from '../core/errors';
-import type { Digest } from '../core/hash';
-import type { ExecutionJob, ExecutionResult, Host, Runner, TreeHandle } from '../core/types';
-import { putBytes, readBytes } from '../storage/cas';
+import type { BudgetMeter } from '../../core/budget';
+import { BuildsmithError } from '../../core/errors';
+import type { Digest } from '../../core/hash';
+import type { ExecutionResult, Host, Runner, TreeHandle } from '../../core/types';
+import { randomSecret, readReport, runPhp, storedTree } from '../../php/job';
 import { WEB_DIRS } from './steps';
 
 /** The operation name a runner must list in its capabilities to provision Drupal. */
@@ -11,7 +11,7 @@ export const PROVISION_OPERATION = 'provision-drupal';
 const MiB = 1024 * 1024;
 const RESULT_PATH = 'tmp/buildsmith-result.json';
 const MACHINE_NAME = /^[a-z][a-z0-9_]*$/;
-const ENCODER = new TextEncoder();
+const DRIVER_CLASS = /^Drupal\\[a-z][a-z0-9_]*\\Driver\\Database\\[A-Za-z0-9_]+$/;
 
 /**
  * The trusted entry script. It runs Drupal's own installer with the sqlite driver against a fresh
@@ -22,10 +22,35 @@ const ENCODER = new TextEncoder();
  */
 const PROVISION_SCRIPT =
 	String.raw`<?php
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\DrupalKernel;
+use Drupal\Core\Recipe\Recipe;
+use Drupal\Core\Recipe\RecipeRunner;
 use Drupal\Core\Site\Settings;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+
+function bs_copy_tree(string $from, string $to): void {
+	mkdir($to, 0775, true);
+	$items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($from, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
+	foreach ($items as $item) {
+		$target = $to . '/' . substr($item->getPathname(), strlen($from) + 1);
+		if ($item->isDir()) {
+			mkdir($target, 0775, true);
+		}
+		else {
+			copy($item->getPathname(), $target);
+		}
+	}
+}
+
+function bs_remove_tree(string $dir): void {
+	$items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+	foreach ($items as $item) {
+		$item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+	}
+	rmdir($dir);
+}
 
 $input = json_decode((string) file_get_contents(BUILDSMITH_INPUT), true);
 if (!is_array($input) || !isset($input['secrets']['adminPassword'])) {
@@ -37,7 +62,8 @@ $projectRoot = getcwd();
 $root = $projectRoot . '/' . $input['webroot'];
 $sitePath = 'sites/' . $input['siteDir'];
 $absSite = $root . '/' . $sitePath;
-$dbRelative = $sitePath . '/files/.ht.sqlite';
+$database = $input['database'] ?? null;
+$dbRelative = $database === null ? $sitePath . '/files/.ht.sqlite' : '';
 chdir($root);
 
 $settingsFile = $absSite . '/settings.php';
@@ -45,7 +71,7 @@ if (is_file($settingsFile) && preg_match('/^\s*\$databases\[/m', (string) file_g
 	fwrite(STDERR, "refusing to install: $sitePath/settings.php already configures a database\n");
 	exit(2);
 }
-if (is_file($root . '/' . $dbRelative)) {
+if ($database === null && is_file($root . '/' . $dbRelative)) {
 	fwrite(STDERR, "refusing to install: $dbRelative already exists\n");
 	exit(2);
 }
@@ -56,6 +82,10 @@ if (!is_file($settingsFile)) {
 	copy($root . '/sites/default/default.settings.php', $settingsFile);
 	chmod($settingsFile, 0664);
 }
+if (isset($database['settingsPhp'])) {
+	file_put_contents($settingsFile, "\n" . $database['settingsPhp'] . "\n", FILE_APPEND);
+}
+$driver = $database['driver'] ?? 'Drupal\\sqlite\\Driver\\Database\\sqlite';
 
 define('MAINTENANCE_MODE', 'install');
 $classLoader = require $root . '/autoload.php';
@@ -65,14 +95,30 @@ if (!is_object($classLoader)) {
 }
 require_once $root . '/core/includes/install.core.inc';
 
-$driver = 'Drupal\\sqlite\\Driver\\Database\\sqlite';
 $tasksRun = 0;
+$taskSeconds = [];
+$parameters = ['profile' => $input['profile'], 'langcode' => 'en'];
+if (isset($input['existingConfig'])) {
+	$syncDir = $projectRoot . '/tmp/config-sync';
+	bs_copy_tree($projectRoot . '/' . $input['existingConfig'], $syncDir);
+	$extension = Yaml::decode((string) file_get_contents($syncDir . '/core.extension.yml'));
+	if (($extension['profile'] ?? null) !== $input['profile']) {
+		fwrite(STDERR, 'the configuration installs profile ' . ($extension['profile'] ?? 'none') . ', not ' . $input['profile'] . "\n");
+		exit(2);
+	}
+	$extension['module'][explode('\\', $driver)[1]] ??= 0;
+	file_put_contents($syncDir . '/core.extension.yml', Yaml::encode($extension));
+	file_put_contents($settingsFile, "\n\$settings['config_sync_directory'] = '" . $syncDir . "';\n", FILE_APPEND);
+	$parameters['existing_config'] = TRUE;
+}
+
+$mark = hrtime(true);
 install_drupal($classLoader, [
 	'interactive' => false,
 	'site_path' => $sitePath,
-	'parameters' => ['profile' => $input['profile'], 'langcode' => 'en'],
+	'parameters' => $parameters,
 	'forms' => [
-		'install_settings_form' => ['driver' => $driver, $driver => ['database' => $dbRelative]],
+		'install_settings_form' => ['driver' => $driver, $driver => $database['form'] ?? ['database' => $dbRelative]],
 		'install_configure_form' => [
 			'site_name' => $input['siteName'],
 			'site_mail' => $input['siteMail'],
@@ -85,10 +131,19 @@ install_drupal($classLoader, [
 			'enable_update_status_emails' => null,
 		],
 	],
-], function () use (&$tasksRun) {
+], function (array $state) use (&$tasksRun, &$taskSeconds, &$mark) {
+	// the position among all tasks, skipped ones included, so it only moves forward; one more step is the rebuild
+	$tasks = array_keys(install_tasks($state));
+	fwrite(STDERR, '@buildsmith-task ' . (array_search($state['active_task'], $tasks) + 1) . '/' . (count($tasks) + 1) . "\n");
 	$tasksRun++;
+	$now = hrtime(true);
+	$taskSeconds[$state['active_task']] = round(($now - $mark) / 1e9, 3);
+	$mark = $now;
 });
-if (!is_file($root . '/' . $dbRelative)) {
+if (isset($input['existingConfig'])) {
+	bs_remove_tree($syncDir);
+}
+if ($database === null && !is_file($root . '/' . $dbRelative)) {
 	fwrite(STDERR, "install reported success but $dbRelative does not exist\n");
 	exit(1);
 }
@@ -108,6 +163,15 @@ foreach ($input['modules'] as $module) {
 		$extraInstalled[] = $module;
 	}
 }
+foreach ($input['themes'] as $index => $theme) {
+	Drupal::service('theme_installer')->install([$theme]);
+	if ($index === 0) {
+		Drupal::configFactory()->getEditable('system.theme')->set('default', $theme)->save();
+	}
+}
+foreach ($input['recipes'] as $recipe) {
+	RecipeRunner::processRecipe(Recipe::createFromDirectory($projectRoot . '/' . $recipe));
+}
 Drupal::state()->set('system.cron_key', $secrets['cronKey']);
 drupal_flush_all_caches();
 
@@ -115,12 +179,18 @@ drupal_flush_all_caches();
 
 $settingsSource = (string) file_get_contents($settingsFile);
 $settingsSource = preg_replace('/^\s*\$settings\[.hash_salt.\]\s*=.*$/m', '', $settingsSource);
+$settingsSource = preg_replace('/^\s*\$settings\[.config_sync_directory.\]\s*=.*$/m', '', $settingsSource);
 chmod($settingsFile, 0664);
 file_put_contents($settingsFile, rtrim($settingsSource) . "\n\$settings['hash_salt'] = '" . $secrets['hashSalt'] . "';\n");
 
 $db = Drupal::database();
-$tables = (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table'")->fetchField();
-$db->query('PRAGMA wal_checkpoint(TRUNCATE)');
+if ($database === null) {
+	$tables = (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table'")->fetchField();
+	$db->query('PRAGMA wal_checkpoint(TRUNCATE)');
+}
+else {
+	$tables = count($db->schema()->findTables('%'));
+}
 $kernel->terminate($request, new Response());
 
 @mkdir($projectRoot . '/tmp', 0775, true);
@@ -130,6 +200,7 @@ file_put_contents($projectRoot . '/` +
 	'phpVersion' => PHP_VERSION,
 	'tables' => $tables,
 	'installTasks' => $tasksRun,
+	'taskSeconds' => $taskSeconds,
 	'extraModules' => $extraInstalled,
 	'database' => $dbRelative,
 ], JSON_UNESCAPED_SLASHES));
@@ -138,13 +209,25 @@ file_put_contents($projectRoot . '/` +
 /** What the entry script reported about the install. */
 export interface ProvisionReport {
 	phpVersion: string;
-	/** Tables in the installed sqlite database. */
+	/** Tables in the installed database. */
 	tables: number;
 	installTasks: number;
+	/** Seconds each installer task took, by task name. Zero where the clock stands still. */
+	taskSeconds?: Record<string, number>;
 	/** Modules installed after the profile, from the `modules` option. */
 	extraModules: string[];
-	/** The database path relative to the web root. */
+	/** The database path relative to the web root, or `''` with the `database` option. */
 	database: string;
+}
+
+/** A database driver other than core's sqlite, one that writes no database file. */
+export interface DrupalDatabase {
+	/** The driver's namespace and class, such as `Drupal\\mymodule\\Driver\\Database\\mydriver`. */
+	driver: string;
+	/** Values of the driver's own fields in the install settings form. */
+	form: Record<string, string>;
+	/** PHP appended to `settings.php` before the install, such as the autoload lines it needs. */
+	settingsPhp?: string;
 }
 
 /** Options for {@link provisionDrupal}. */
@@ -159,9 +242,23 @@ export interface ProvisionDrupalOptions {
 		adminMail?: string;
 		/** Directory under `sites/`. Default `default`, which is where production carries writes. */
 		dir?: string;
+		/** Replaces the generated admin password. Still a secret: it never appears in the outcome. */
+		adminPassword?: string;
 	};
+	/** Installs through this driver instead of core's sqlite. Its module must be in the tree. */
+	database?: DrupalDatabase;
 	/** Machine names of modules to install after the profile. */
 	modules?: readonly string[];
+	/** Machine names of themes to install after the modules. The first becomes the default. */
+	themes?: readonly string[];
+	/** Tree-relative directories of Drupal recipes, applied after the modules. Each needs a `recipe.yml`. */
+	recipes?: readonly string[];
+	/**
+	 * Tree-relative configuration directory to install from instead of the profile's own. Its
+	 * `core.extension.yml` names the profile, which must equal `profile`. The job copies it, adds
+	 * the sqlite driver to the module list and reads it from the site's `files` directory.
+	 */
+	existingConfig?: string;
 	runner: Runner;
 	host: Pick<Host, 'blobs' | 'trees'>;
 	meter: BudgetMeter;
@@ -172,6 +269,11 @@ export interface ProvisionDrupalOptions {
 	 * with Drupal booted. Pass the shipping pack's configuration edits here, not in the entry.
 	 */
 	postInstall?: string;
+	/**
+	 * Reports the installer task last finished, between slices of a runner that slices. It is
+	 * awaited before the next slice.
+	 */
+	onProgress?: (done: number, total: number) => unknown;
 	/** Most runner calls before giving up. Default 100000. */
 	maxCalls?: number;
 	signal?: AbortSignal;
@@ -189,7 +291,7 @@ export interface ProvisionOutcome {
 	siteDir: string;
 	/** Tree-relative path of the site's files directory. */
 	filesRoot: string;
-	/** Tree-relative path of the sqlite database, a key of `result.outputs`. */
+	/** Tree-relative path of the sqlite database, a key of `result.outputs`. `''` without one. */
 	databasePath: string;
 	scriptDigest: Digest;
 }
@@ -203,18 +305,17 @@ export function drupalCarryRoots(webroot: string, siteDir = 'default'): string[]
 	return [`${base}/files`, `${base}/settings.php`, '/tmp'];
 }
 
+/** A relative path with no empty, `.` or `..` segment, so it cannot leave the tree. */
+const isTreePath = (path: string) =>
+	path !== '' &&
+	!path.startsWith('/') &&
+	path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+
 const refuse = (field: string) =>
 	new BuildsmithError('PolicyDenied', `the provision option ${field} is not valid`, {
 		stage: 'plan',
 		remedy: `correct ${field}`
 	});
-
-function randomSecret(bytes: number): string {
-	const raw = crypto.getRandomValues(new Uint8Array(bytes));
-	let text = '';
-	for (const byte of raw) text += String.fromCharCode(byte);
-	return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
 
 /**
  * Installs Drupal into a prepared tree by running a trusted PHP entry through `runner`, resuming
@@ -234,18 +335,21 @@ export async function provisionDrupal(options: ProvisionDrupalOptions): Promise<
 	if (!MACHINE_NAME.test(options.profile)) throw refuse('profile');
 	if (!MACHINE_NAME.test(siteDir) && siteDir !== 'default') throw refuse('site.dir');
 	if (!modules.every((name) => MACHINE_NAME.test(name))) throw refuse('modules');
+	const themes = [...(options.themes ?? [])];
+	if (!themes.every((name) => MACHINE_NAME.test(name))) throw refuse('themes');
 	if (options.site.name === '') throw refuse('site.name');
-
-	const manifest = await host.trees.get(tree.digest);
-	if (manifest === null) {
-		throw new BuildsmithError(
-			'IntegrityMismatch',
-			`the tree ${tree.digest} is not in the store`,
-			{
-				stage: 'plan'
-			}
-		);
+	if (options.site.adminPassword === '') throw refuse('site.adminPassword');
+	const { database } = options;
+	if (database !== undefined && !DRIVER_CLASS.test(database.driver)) {
+		throw refuse('database.driver');
 	}
+	const recipes = [...(options.recipes ?? [])];
+	if (!recipes.every(isTreePath)) throw refuse('recipes');
+	if (options.existingConfig !== undefined && !isTreePath(options.existingConfig)) {
+		throw refuse('existingConfig');
+	}
+
+	const manifest = await storedTree(host, tree);
 	const paths = new Set(manifest.entries.map((entry) => entry.path));
 	const INSTALLER = 'core/includes/install.core.inc';
 	const webroot = paths.has(INSTALLER)
@@ -264,97 +368,80 @@ export async function provisionDrupal(options: ProvisionDrupalOptions): Promise<
 		});
 	}
 
-	const script = PROVISION_SCRIPT.replace('/*POST_INSTALL*/', options.postInstall ?? '');
-	const scriptBytes = ENCODER.encode(script);
-	const scriptDigest = await putBytes(host.blobs, scriptBytes);
-	const filesRoot = `${webroot === '.' ? '' : `${webroot}/`}sites/${siteDir}/files`;
-	const secretNames = ['adminPassword', 'hashSalt', 'cronKey'] as const;
-	const secrets = {
-		adminPassword: randomSecret(24),
-		hashSalt: randomSecret(55),
-		cronKey: randomSecret(32)
-	};
-	const job: ExecutionJob = {
-		operation: PROVISION_OPERATION,
-		language: 'php',
-		target: { os: 'any', arch: 'any', runtime: { name: 'php', version: '*' } },
-		scriptDigest,
-		input: {
-			webroot,
-			siteDir,
-			profile: options.profile,
-			siteName: options.site.name,
-			siteMail: options.site.mail ?? 'admin@example.com',
-			adminName: options.site.adminName ?? 'admin',
-			adminMail: options.site.adminMail ?? 'admin@example.com',
-			modules,
-			secrets
-		},
-		secrets: secretNames,
-		limits: {
-			memoryBytes: options.limits?.memoryBytes ?? 512 * MiB,
-			cpuMs: options.limits?.cpuMs,
-			deadlineMs: options.limits?.deadlineMs ?? 25_000
-		},
-		outputs: [`${filesRoot}/`, RESULT_PATH]
-	};
-
-	const signal = options.signal ?? new AbortController().signal;
-	const maxCalls = options.maxCalls ?? 100_000;
-	let resume: string | undefined;
-	let calls = 0;
-	let result: ExecutionResult;
-	for (;;) {
-		meter.checkDeadline();
-		result = await runner.run({ ...job, resume }, tree, signal);
-		calls++;
-		if (result.done) break;
-		if (result.cursor === undefined) {
-			throw new BuildsmithError(
-				'ExecutionRequired',
-				'the runner stopped early without a cursor',
-				{
-					stage: 'execute',
-					retrySafe: false
-				}
-			);
+	for (const dir of recipes) {
+		if (!paths.has(`${dir}/recipe.yml`)) {
+			throw new BuildsmithError('Unsatisfiable', `the tree has no recipe at ${dir}`, {
+				stage: 'plan',
+				remedy: 'put a recipe.yml in that directory or drop it from recipes'
+			});
 		}
-		if (calls >= maxCalls) {
-			throw new BuildsmithError(
-				'BudgetExhausted',
-				`the install needed more than ${maxCalls} runner calls`,
-				{
-					stage: 'execute',
-					remedy: 'raise maxCalls or lengthen the runner slice'
-				}
-			);
-		}
-		resume = result.cursor;
 	}
-	if (result.exitCode !== 0) {
-		const tail = (result.stderr ?? '').trim().split('\n').slice(-8).join('\n');
+	const { existingConfig } = options;
+	if (existingConfig !== undefined && !paths.has(`${existingConfig}/core.extension.yml`)) {
 		throw new BuildsmithError(
-			'ExecutionRequired',
-			`the Drupal install exited with code ${result.exitCode}: ${tail}`,
+			'Unsatisfiable',
+			`the tree has no configuration at ${existingConfig}`,
 			{
-				stage: 'execute',
-				retrySafe: false,
-				remedy: 'read the stderr tail and the install log'
+				stage: 'plan',
+				remedy: 'put core.extension.yml and the rest of the configuration in that directory'
 			}
 		);
 	}
+	const filesRoot = `${webroot === '.' ? '' : `${webroot}/`}sites/${siteDir}/files`;
+	const secretNames = ['adminPassword', 'hashSalt', 'cronKey'] as const;
+	const secrets = {
+		adminPassword: options.site.adminPassword ?? randomSecret(24),
+		hashSalt: randomSecret(55),
+		cronKey: randomSecret(32)
+	};
+	const label = 'the Drupal install';
+	const input = {
+		webroot,
+		siteDir,
+		profile: options.profile,
+		siteName: options.site.name,
+		siteMail: options.site.mail ?? 'admin@example.com',
+		adminName: options.site.adminName ?? 'admin',
+		adminMail: options.site.adminMail ?? 'admin@example.com',
+		modules,
+		themes,
+		recipes,
+		existingConfig: existingConfig ?? null,
+		database: database ?? null,
+		secrets
+	};
+	const script = PROVISION_SCRIPT.replace('/*POST_INSTALL*/', options.postInstall ?? '');
+	let reported = 0;
+	const { onProgress } = options;
+	const outcome = await runPhp(options, {
+		...(onProgress
+			? {
+					onSlice: ({ stderr }: { stderr: string }) => {
+						const last = [...stderr.matchAll(/^@buildsmith-task (\d+)\/(\d+)$/gm)].at(
+							-1
+						);
+						if (!last || Number(last[1]) <= reported) return;
+						reported = Number(last[1]);
+						return onProgress(reported, Number(last[2]));
+					}
+				}
+			: {}),
+		operation: PROVISION_OPERATION,
+		script,
+		tree,
+		input,
+		secrets: secretNames,
+		outputs: [`${filesRoot}/`, RESULT_PATH],
+		label,
+		remedy: 'read the stderr tail and the install log'
+	});
+	const { result, calls, scriptDigest } = outcome;
 	meter.spend('files', Object.keys(result.outputs).filter((key) => !key.endsWith('/')).length);
 
-	const reportDigest = result.outputs[RESULT_PATH];
-	const reportBytes = reportDigest ? await readBytes(host.blobs, reportDigest) : null;
-	if (reportBytes === null) {
-		throw new BuildsmithError('IntegrityMismatch', 'the install wrote no report', {
-			stage: 'execute'
-		});
-	}
-	const report = JSON.parse(new TextDecoder().decode(reportBytes)) as ProvisionReport;
-	const databasePath = `${webroot === '.' ? '' : `${webroot}/`}${report.database}`;
-	if (result.outputs[databasePath] === undefined) {
+	const report = await readReport<ProvisionReport>(host, outcome, RESULT_PATH, label);
+	const databasePath =
+		database === undefined ? `${webroot === '.' ? '' : `${webroot}/`}${report.database}` : '';
+	if (database === undefined && result.outputs[databasePath] === undefined) {
 		throw new BuildsmithError(
 			'IntegrityMismatch',
 			'the install reported a database it did not output',

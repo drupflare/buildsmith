@@ -12,15 +12,15 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BudgetMeter, defaultBudget } from '../../src/core/budget';
-import type { ExecutionJob, Runner, TreeEntry } from '../../src/core/types';
-import { createMemoryHost } from '../../src/hosts/memory';
-import { nativeDbExporter } from '../../src/hosts/node/db-exporter';
-import { createNativeRunner } from '../../src/hosts/node/runner';
-import { decodeBundle } from '../../src/provision/bundle';
-import { provisionDrupal } from '../../src/provision/drupal';
-import { exportBundle } from '../../src/provision/export';
-import { putBytes } from '../../src/storage/cas';
+import { decodeBundle } from '../../../src/cms/drupal/bundle';
+import { exportBundle } from '../../../src/cms/drupal/export';
+import { provisionDrupal } from '../../../src/cms/drupal/install';
+import { BudgetMeter, defaultBudget } from '../../../src/core/budget';
+import type { ExecutionJob, Runner, TreeEntry } from '../../../src/core/types';
+import { createMemoryHost } from '../../../src/hosts/memory';
+import { nativeDbExporter } from '../../../src/hosts/node/db-exporter';
+import { createNativeRunner } from '../../../src/hosts/node/runner';
+import { putBytes } from '../../../src/storage/cas';
 
 // opt-in: ORACLE=1 ORACLE_TREE=<dir holding web/, vendor/, composer.json, composer.lock>
 // optional: ORACLE_PROFILE (default minimal), ORACLE_OUT (write the bundle), ORACLE_COMMIT

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isBuildsmithError } from '../../src/core/errors';
-import { planBuild, type BuildRequest } from '../../src/provision/steps';
+import { planBuild, type BuildRequest } from '../../../src/cms/drupal/steps';
+import { isBuildsmithError } from '../../../src/core/errors';
 
 const SHA = '50686db3e03c3749588dc9aa7a65cf8cea8b0879';
 const PLUGINS = { 'composer/installers': true };
