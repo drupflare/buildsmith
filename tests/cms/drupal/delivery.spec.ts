@@ -59,6 +59,21 @@ async function prepared() {
 	return { blobs, project: { manifest: await buildManifest(entries), selected, lock } };
 }
 
+async function store(files: Record<string, string>) {
+	const blobs = createMemoryBlobStore();
+	const trees = createTreeOverBlobs(blobs);
+	const entries: TreeEntry[] = [];
+	for (const [path, text] of Object.entries(files)) {
+		entries.push({
+			path,
+			mode: '100644',
+			size: enc(text).byteLength,
+			digest: await putBytes(blobs, enc(text))
+		});
+	}
+	return { blobs, trees, tree: (await trees.put(entries)).digest };
+}
+
 describe('delivery packages', () => {
 	it('reads the same shape back from a stored tree', async () => {
 		const blobs = createMemoryBlobStore();
@@ -147,20 +162,93 @@ describe('delivery packages', () => {
 		expect(seen).toEqual(['modules/token 2', 'themes/contrib/gin 1']);
 	});
 
-	it('refuses a composer.json with no lock', async () => {
-		const blobs = createMemoryBlobStore();
-		const trees = createTreeOverBlobs(blobs);
-		const tree = await trees.put([
-			{
-				path: 'composer.json',
-				mode: '100644',
-				size: 2,
-				digest: await putBytes(blobs, enc('{}'))
-			}
-		]);
-		await expect(preparedFromTree(tree.digest, { blobs, trees })).rejects.toMatchObject({
+	it('takes a tree with a composer.json and no lock, and refuses a lock with no install', async () => {
+		const { trees, blobs, tree } = await store({ 'composer.json': '{}' });
+		const project = await preparedFromTree(tree, { blobs, trees });
+		expect((await deliveryPackages(project, blobs)).packages).toEqual([]);
+		const locked = await store({
+			'composer.json': '{}',
+			'composer.lock': '{"content-hash":"x","packages":[],"packages-dev":[]}'
+		});
+		await expect(preparedFromTree(locked.tree, locked)).rejects.toMatchObject({
 			code: 'Unsatisfiable'
 		});
+	});
+
+	it('delivers a module or theme uploaded on its own, submodules and all', async () => {
+		const one = await store({
+			'shop.info.yml': 'name: Shop\ntype: module',
+			'shop.module': '<?php',
+			'composer.json': '{"type":"drupal-module"}',
+			'composer.lock': '{}',
+			'modules/shop_tax/shop_tax.info.yml': 'type: module'
+		});
+		const project = await preparedFromTree(one.tree, one);
+		const delivery = await deliveryPackages(project, one.blobs);
+		expect(delivery.packages.map((p) => [p.name, p.mount, p.files.length])).toEqual([
+			['shop', 'modules/custom/shop', 5]
+		]);
+		expect(delivery.packages[0]!.files.map((f) => f.path)).toContain(
+			'modules/custom/shop/modules/shop_tax/shop_tax.info.yml'
+		);
+	});
+
+	it('marks a package under sites/<dir> with its site and leaves sites/all shared', async () => {
+		const one = await store({
+			'web/core/lib/Drupal.php': '<?php',
+			'web/sites/default/modules/custom/mine/mine.info.yml': 'name: Mine',
+			'web/sites/default/themes/mytheme/mytheme.info.yml': 'name: T',
+			'web/sites/default/libraries/lib1/lib.js': 'x',
+			'web/sites/all/modules/shared/shared.info.yml': 'name: S',
+			'web/modules/custom/own/own.info.yml': 'name: O'
+		});
+		const project = await preparedFromTree(one.tree, one);
+		const delivery = await deliveryPackages(project, one.blobs);
+		expect(delivery.packages.map((p) => [p.name, p.mount, p.site])).toEqual([
+			['own', 'modules/custom/own', undefined],
+			['shared', 'sites/all/modules/shared', undefined],
+			['sites/default/libraries/lib1', 'sites/default/libraries/lib1', 'default'],
+			['mine', 'sites/default/modules/custom/mine', 'default'],
+			['mytheme', 'sites/default/themes/mytheme', 'default']
+		]);
+	});
+
+	it('delivers a mix of loose modules and themes, each by its type', async () => {
+		const mix = await store({
+			'mail/mail.info.yml': 'type: module',
+			'paper/paper.info.yml': "type: 'theme'",
+			'paper/css/a.css': 'a{}'
+		});
+		const project = await preparedFromTree(mix.tree, mix);
+		const delivery = await deliveryPackages(project, mix.blobs, { webroot: 'web' });
+		expect(delivery.packages.map((p) => [p.mount, p.files.map((f) => f.path)])).toEqual([
+			['modules/custom/mail', ['modules/custom/mail/mail.info.yml']],
+			[
+				'themes/custom/paper',
+				['themes/custom/paper/css/a.css', 'themes/custom/paper/paper.info.yml']
+			]
+		]);
+	});
+
+	it('delivers a drupal 7 upload as it is, with no info file added', async () => {
+		const old = await store({
+			'shop/shop.info': 'core = 7.x',
+			'shop/shop.module': '<?php',
+			'paper/paper.info': 'core = 7.x\nengine = phptemplate',
+			'paper/template.php': '<?php'
+		});
+		const project = await preparedFromTree(old.tree, old);
+		const delivery = await deliveryPackages(project, old.blobs);
+		expect(delivery.packages.map((p) => [p.mount, p.files.map((f) => f.path)])).toEqual([
+			[
+				'themes/custom/paper',
+				['themes/custom/paper/paper.info', 'themes/custom/paper/template.php']
+			],
+			[
+				'modules/custom/shop',
+				['modules/custom/shop/shop.info', 'modules/custom/shop/shop.module']
+			]
+		]);
 	});
 
 	it('flags a file too large for one request', async () => {
