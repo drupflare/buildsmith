@@ -6,7 +6,7 @@
       "name": "@drupflare/buildsmith",
       "dependencies": {
         "@drupflare/anachron": "file:../anachron",
-        "@drupflare/untarl": "file:../untarl",
+        "@drupflare/untarl": "^0.2.0",
         "@noble/hashes": "^2.5.0",
         "edgeport": "^1.1.0",
         "fflate": "^0.8.4",
@@ -48,7 +48,7 @@
 
     "@drupflare/anachron": ["@drupflare/anachron@file:../anachron", { "devDependencies": { "@prettier/plugin-php": "^0.26.0", "@prettier/plugin-xml": "^3.4.2", "@types/bun": "^1.3.0", "github-slugger": "^2.0.0", "husky": "^9.1.7", "lint-staged": "^17.3.0", "marked": "^18.0.14", "marked-gfm-heading-id": "^4.1.4", "prettier": "^3.9.6", "prettier-plugin-sh": "^0.20.0", "shiki": "^4.4.3", "typedoc": "^0.28.20", "typescript": "^5.9.0" }, "hasInstallScript": true }],
 
-    "@drupflare/untarl": ["@drupflare/untarl@file:../untarl", { "devDependencies": { "@cloudflare/workers-types": "^5.20260811.1", "@vitest/coverage-v8": "^4.1.0", "husky": "^9.1.7", "lint-staged": "^17.3.0", "prettier": "^3.9.6", "prettier-plugin-organize-imports": "^4.3.0", "prettier-plugin-sh": "^0.20.0", "typedoc": "^0.28.20", "typescript": "^5.9.3", "vitest": "^4.1.0" }, "hasInstallScript": true }],
+    "@drupflare/untarl": ["@drupflare/untarl@0.2.0", "", {}, "sha512-ha6gHQMfhZl8kxvrWeIiGtBq17wG61QOTZlNPypLTMc4/11exQyxFvrtjfKtTT13NzBaWqrKXfs8MNryFpQ9jg=="],
 
     "@gerrit0/mini-shiki": ["@gerrit0/mini-shiki@3.23.0", "", { "dependencies": { "@shikijs/engine-oniguruma": "^3.23.0", "@shikijs/langs": "^3.23.0", "@shikijs/themes": "^3.23.0", "@shikijs/types": "^3.23.0", "@shikijs/vscode-textmate": "^10.0.2" } }, "sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg=="],
 

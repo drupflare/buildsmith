@@ -13,13 +13,18 @@
 		"./archive": "./src/archive/index.ts",
 		"./hosts/memory": "./src/hosts/memory/index.ts",
 		"./hosts/node": "./src/hosts/node/index.ts",
-		"./provision": "./src/provision/index.ts",
+		"./hosts/cloudflare": "./src/hosts/cloudflare/index.ts",
+		"./engine": "./src/engine/index.ts",
+		"./project": "./src/project/index.ts",
+		"./libraries": "./src/libraries/index.ts",
+		"./php": "./src/php/index.ts",
 		"./composer": "./src/composer/index.ts",
 		"./make": "./src/make/index.ts",
 		"./patches": "./src/patches/index.ts",
 		"./git": "./src/git/index.ts",
-		"./cms/drupal": "./src/cms/drupal.ts",
-		"./cms/wordpress": "./src/cms/wordpress.ts",
+		"./cms/drupal": "./src/cms/drupal/index.ts",
+		"./cms/wordpress": "./src/cms/wordpress/index.ts",
+		"./cms/joomla": "./src/cms/joomla/index.ts",
 		"./npm": "./src/npm/index.ts",
 		"./pip": "./src/pip/metadata.ts",
 		"./utils/version": "./src/utils/version.ts",
@@ -31,13 +36,19 @@
 		"access": "public"
 	},
 	"sideEffects": false,
+	"imports": {
+		"#ssh": {
+			"workerd": "edgeport/ssh",
+			"default": "./src/git/ssh-default.ts"
+		}
+	},
 	"files": [
 		"src",
 		"LICENSE",
 		"README.md"
 	],
 	"scripts": {
-		"typecheck": "tsc -p tsconfig.json --noEmit && bun scripts/docs/fences.ts",
+		"typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.dom.json && bun scripts/docs/fences.ts",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
@@ -103,7 +114,7 @@
 	},
 	"dependencies": {
 		"@drupflare/anachron": "file:../anachron",
-		"@drupflare/untarl": "file:../untarl",
+		"@drupflare/untarl": "^0.2.0",
 		"@noble/hashes": "^2.5.0",
 		"edgeport": "^1.1.0",
 		"fflate": "^0.8.4",

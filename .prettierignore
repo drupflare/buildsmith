@@ -10,3 +10,4 @@ docs/*.ico
 docs/index.html
 docs/consumer-census.md
 typedoc/
+src/cms/drupal/project/data/
