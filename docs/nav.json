@@ -33,6 +33,11 @@
 				{ "title": "Composer", "path": "docs/adapters/composer.md" },
 				{ "title": "Archives", "path": "docs/adapters/archives.md" },
 				{
+					"title": "Database Dumps",
+					"path": "docs/adapters/database.md",
+					"description": "Convert MySQL, MariaDB and PostgreSQL dumps to SQLite, and MySQL dumps back to SQLite."
+				},
+				{
 					"title": "Git Edits",
 					"path": "docs/adapters/git-edits.md",
 					"description": "Apply file changes to a branch, commit them and push the commit."

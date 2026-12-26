@@ -72,7 +72,7 @@ neither header nor a `max-age` streams from the network and is not stored.
 
 | Option             | Default | Applies to                                |
 | ------------------ | ------- | ----------------------------------------- |
-| `maxDocumentBytes` | 4 MiB   | `packages.json` and each package document |
+| `maxDocumentBytes` | 16 MiB  | `packages.json` and each package document |
 | `maxIndexBytes`    | 32 MiB  | Provider indexes                          |
 
 A body larger than its limit raises `BudgetExhausted`.
