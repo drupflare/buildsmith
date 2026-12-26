@@ -7,26 +7,33 @@ import {
 	contentHash,
 	describeSkips,
 	guardedFetch,
+	installLock,
 	lockedPackages,
+	mergeIncludes,
 	parseLock,
+	readMergePlugin,
 	repositoriesWithWarnings,
 	solve,
 	type Candidate,
+	type ParsedLock,
 	type Repository,
 	type RepositoryEntry,
 	type SkippedRepository,
 	type SolveRequest,
+	type SolveResult,
 	type SolveStats,
 	type SolverRepository,
 	type VcsWarning
 } from '../src/composer';
 import { BudgetMeter, defaultBudget } from '../src/core/budget';
 import { BuildsmithError, isBuildsmithError } from '../src/core/errors';
+import type { Policy } from '../src/core/types';
 import { fetchTree } from '../src/git/fetch';
 import { publicHttpsRemote } from '../src/git/transport/http';
 import { createMemoryHost } from '../src/hosts/memory';
 import { makePlan, resolveMake } from '../src/make';
 import { readBytes } from '../src/storage/cas';
+import { Vfs } from '../src/storage/vfs';
 
 type Json = Record<string, unknown>;
 
@@ -103,12 +110,26 @@ export interface ComposerInput {
 	/** The composer.lock text, when the fixture has one. */
 	lockText?: string;
 	platform: Readonly<Record<string, string>>;
-	buildRepositories: () => {
+	/** Builds the repositories a composer.json names. Called again with the merged file when a merge-plugin include adds some. */
+	buildRepositories: (composerJson: Json) => {
 		repositories: RepositoryEntry[];
 		skipped: SkippedRepository[];
 		readonly warnings?: readonly VcsWarning[];
 	};
 	meter: BudgetMeter;
+	/** Reads the JSON files of the solved packages, for the merge-plugin includes. Omit to skip merging. */
+	readIncludes?: (lock: ParsedLock) => Promise<Map<string, string>>;
+	/** Adds a second solve with `require-dev`. Default false. */
+	requireDev?: boolean;
+}
+
+/** One merge-plugin round: the includes read, the merged file and what each re-solve found. */
+export interface MergeRecord {
+	passes: number;
+	merged: string[];
+	solves: SolveCounters[];
+	/** Set when reading the includes failed; the row's verdict is that failure. */
+	error?: string;
 }
 
 /** The solver counters the table shows, with the three packages tried most. */
@@ -163,8 +184,10 @@ export interface ComposerResult extends SolveOutcome {
 	skipped: SkippedRepository[];
 	/** vcs reader warnings: JSON repairs and reads skipped. Read after the solves. */
 	vcsWarnings?: readonly VcsWarning[];
-	/** The second solve, with `require-dev` included. */
+	/** The second solve, with `require-dev` included. Present only with `requireDev`. */
 	requireDev?: SolveOutcome;
+	/** The merge-plugin rounds, when the composer.json includes files. */
+	merge?: MergeRecord;
 	lock?: LockResult;
 }
 
@@ -281,11 +304,13 @@ function rootOf(
 /** One solve over the built repositories, with or without `require-dev`. */
 async function solveSet(
 	input: ComposerInput,
+	cj: Json,
 	repository: Repository,
 	seen: Map<string, string>,
-	dev: boolean
+	dev: boolean,
+	capture: { solved?: SolveResult } = {}
 ): Promise<SolveOutcome> {
-	const { composerJson: cj, meter } = input;
+	const { meter } = input;
 	try {
 		const solved = await solve({
 			require: (cj.require as Record<string, string> | undefined) ?? {},
@@ -299,6 +324,7 @@ async function solveSet(
 			...rootOf(cj),
 			meter
 		});
+		capture.solved = solved;
 		let other = 0;
 		for (const pkg of [...solved.packages, ...solved.packagesDev]) {
 			const source = seen.get(`${pkg.name} ${pkg.version}`) ?? '';
@@ -333,8 +359,9 @@ async function solveSet(
 
 /**
  * Classifies one composer.json, and its composer.lock when given, from the declared inputs. The
- * solve runs against `platform` with the project's own minimum-stability, twice: `require` alone,
- * then with `require-dev`. A skipped repository is reported and the solve goes on without it. Throws
+ * solve runs against `platform` with the project's own minimum-stability: `require` alone, then
+ * again over the merged file when merge-plugin includes add to it, and with `require-dev` only
+ * when `requireDev` is set. A skipped repository is reported and the solve goes on without it. Throws
  * only for a bug; every refusal, budget stop and unsolvable set comes back as a verdict.
  */
 export async function classifyComposer(input: ComposerInput): Promise<ComposerResult> {
@@ -348,13 +375,71 @@ export async function classifyComposer(input: ComposerInput): Promise<ComposerRe
 			...(lock.class === 'solved-from-lock' ? { class: 'solved-from-lock' as Verdict } : {})
 		};
 	};
-	let built: ReturnType<ComposerInput['buildRepositories']>;
+	let first: Attempt;
 	try {
-		built = input.buildRepositories();
+		first = await attemptOf(input, input.composerJson, false);
 	} catch (error) {
 		return withLock({ id: input.id, kind: 'composer', skipped: [], ...verdictOf(error) });
 	}
 
+	let root = input.composerJson;
+	let current = first;
+	let merge: MergeRecord | undefined;
+	if (input.readIncludes && first.solved && readMergePlugin(root) !== undefined) {
+		merge = { passes: 0, merged: [], solves: first.outcome.stats ? [first.outcome.stats] : [] };
+		for (let pass = 1; pass <= MERGE_PASSES; pass++) {
+			let next: ReturnType<typeof mergeIncludes>;
+			try {
+				const files = await input.readIncludes(lockOf(current.solved!, input.platform));
+				next = mergeIncludes(input.composerJson, files);
+			} catch (error) {
+				merge.error = error instanceof Error ? error.message : String(error);
+				current = { ...current, outcome: verdictOf(error), solved: undefined };
+				break;
+			}
+			merge.passes = pass;
+			merge.merged = next.merged;
+			if (JSON.stringify(next.composerJson) === JSON.stringify(root)) break;
+			root = next.composerJson;
+			try {
+				current = await attemptOf(input, root, false);
+			} catch (error) {
+				current = { ...current, outcome: verdictOf(error), solved: undefined };
+				break;
+			}
+			if (current.outcome.stats) merge.solves.push(current.outcome.stats);
+			if (!current.solved) break;
+		}
+	}
+
+	const requireDev = input.requireDev
+		? await solveSet(input, root, current.repository, current.seen, true)
+		: undefined;
+	return withLock({
+		id: input.id,
+		kind: 'composer',
+		...current.outcome,
+		skipped: current.built.skipped,
+		vcsWarnings: current.built.warnings ?? [],
+		...(requireDev ? { requireDev } : {}),
+		...(merge ? { merge } : {})
+	});
+}
+
+const MERGE_PASSES = 3;
+
+/** One build of the repositories and one solve over them, with the solved set when it succeeded. */
+interface Attempt {
+	outcome: SolveOutcome;
+	solved?: SolveResult;
+	built: Built;
+	repository: Repository;
+	seen: Map<string, string>;
+}
+
+/** Builds the repositories for `cj` and solves `require` (plus `require-dev` when `dev`) over them. */
+async function attemptOf(input: ComposerInput, cj: Json, dev: boolean): Promise<Attempt> {
+	const built = input.buildRepositories(cj);
 	const seen = new Map<string, string>();
 	const repository = compositeRepository(
 		built.repositories.map((entry) => ({
@@ -362,16 +447,49 @@ export async function classifyComposer(input: ComposerInput): Promise<ComposerRe
 			repository: recording(entry.repository, seen)
 		}))
 	);
-	const primary = await solveSet(input, repository, seen, false);
-	const withDev = await solveSet(input, repository, seen, true);
-	return withLock({
-		id: input.id,
-		kind: 'composer',
-		...primary,
-		skipped: built.skipped,
-		vcsWarnings: built.warnings ?? [],
-		requireDev: withDev
-	});
+	const capture: { solved?: SolveResult } = {};
+	const outcome = await solveSet(input, cj, repository, seen, dev, capture);
+	return { outcome, solved: capture.solved, built, repository, seen };
+}
+
+/** The lock a solved set makes, so its packages can be installed to read their files. */
+function lockOf(solved: SolveResult, platform: Readonly<Record<string, string>>): ParsedLock {
+	return {
+		contentHash: '',
+		minimumStability: solved.minimumStability,
+		preferStable: true,
+		platform: { ...platform },
+		platformDev: {},
+		stabilityFlags: {},
+		packages: solved.packages,
+		packagesDev: solved.packagesDev,
+		aliases: solved.aliases
+	};
+}
+
+/** The JSON files of an install of `lock`, by tree path. Packages are downloaded; nothing is written. */
+async function jsonFilesOf(
+	host: ReturnType<typeof createMemoryHost>,
+	meter: BudgetMeter,
+	composerJson: Json,
+	lock: ParsedLock
+): Promise<Map<string, string>> {
+	const policy: Policy = {
+		lock: 'frozen',
+		objective: 'latency',
+		compression: { mode: 'auto' },
+		trustScope: 'classify',
+		budget: meter.budget
+	};
+	const install = await installLock({ lock, composerJson, host, meter, policy });
+	const vfs = new Vfs(install.manifest, host.blobs);
+	const files = new Map<string, string>();
+	for (const path of vfs.list('')) {
+		if (!path.endsWith('.json')) continue;
+		const text = await vfs.readText(path);
+		if (text !== null) files.set(path, text);
+	}
+	return files;
 }
 
 /**
@@ -622,6 +740,7 @@ interface Job {
 	meter: BudgetMeter;
 	net: NetCounter;
 	started: number;
+	requireDev: boolean;
 }
 
 function meterOf(meter: BudgetMeter, net: NetCounter, started: number): Record<string, number> {
@@ -678,13 +797,15 @@ async function runComposer(repo: CorpusRepo, job: Job, recordDir?: string): Prom
 		composerJson,
 		...(lockBytes ? { lockText: new TextDecoder().decode(lockBytes) } : {}),
 		platform: TARGET_PLATFORM,
-		buildRepositories: () => {
-			const built = repositoriesWithWarnings(composerJson, { host, meter });
-			if (!dir) return built;
+		buildRepositories: (cj) => {
+			const built = repositoriesWithWarnings(cj, { host, meter });
+			if (!dir || cj !== composerJson) return built;
 			const rec = recordRepositories(built, dir, meta.inputDigest);
 			finishers.push(rec.finish);
 			return rec.built;
 		},
+		readIncludes: (lock) => jsonFilesOf(host, meter, composerJson, lock),
+		requireDev: job.requireDev,
 		meter
 	});
 	for (const finish of finishers) finish();
@@ -853,6 +974,9 @@ async function main(): Promise<void> {
 	const replayDir = replayIndex >= 0 ? process.argv[replayIndex + 1] : undefined;
 	const corpusIndex = process.argv.indexOf('--corpus');
 	const corpusPath = corpusIndex >= 0 ? process.argv[corpusIndex + 1] : CORPUS;
+	const requireDev = process.argv.includes('--require-dev');
+	const onlyIndex = process.argv.indexOf('--only');
+	const only = onlyIndex >= 0 ? process.argv[onlyIndex + 1] : undefined;
 	mkdirSync(out, { recursive: true });
 	const corpus = replayDir
 		? { repos: [] as CorpusRepo[] }
@@ -862,69 +986,77 @@ async function main(): Promise<void> {
 	for (const r of FALLBACK_PINS) {
 		if (!byId.has(r.id)) byId.set(r.id, { ...r, pin: 'fallback' });
 	}
-	const rows: Json[] = [];
+	const ids = [...COMPOSER_FIXTURES, ...MAKE_FIXTURES].filter((id) => !only || id === only);
+	const slots: Array<Json | undefined> = ids.map(() => undefined);
 	const flush = () => {
+		const rows = slots.filter((row): row is Json => row !== undefined);
 		writeFileSync(join(out, 'classification.json'), JSON.stringify(rows, null, '\t') + '\n');
 		writeFileSync(join(out, 'classification.md'), markdown(rows));
 	};
 	flush();
-	for (const id of [...COMPOSER_FIXTURES, ...MAKE_FIXTURES]) {
-		if (replayDir) {
-			if (MAKE_FIXTURES.includes(id)) {
-				console.error(`replay: ${id} is a make fixture and is not recorded`);
-				continue;
-			}
-			const dir = join(replayDir, id);
-			if (!existsSync(join(dir, 'meta.json'))) {
-				console.error(`replay: no record for ${id} in ${replayDir}`);
-				continue;
-			}
-			const meter = new BudgetMeter(defaultBudget('latency'));
-			const started = Date.now();
-			const result = await replayComposer(dir, id, meter);
-			const inputDigest = readRecord<RecordedMeta>(join(dir, 'meta.json'))?.inputDigest;
-			rows.push({
-				...result,
-				pin: 'recorded',
-				inputDigest,
-				meter: meterOf(meter, { requests: 0, bytes: 0 }, started)
-			});
+	await Promise.all(
+		ids.map(async (id, index) => {
+			slots[index] = await fixtureRow(id, byId, { replayDir, recordDir, requireDev });
 			flush();
-			continue;
+		})
+	);
+}
+
+/** One fixture's row, or undefined when there is nothing to report for it. */
+async function fixtureRow(
+	id: string,
+	byId: Map<string, CorpusRepo & { pin: string }>,
+	mode: { replayDir?: string; recordDir?: string; requireDev: boolean }
+): Promise<Json | undefined> {
+	if (mode.replayDir) {
+		if (MAKE_FIXTURES.includes(id)) {
+			console.error(`replay: ${id} is a make fixture and is not recorded`);
+			return undefined;
 		}
-		const repo = byId.get(id);
-		if (!repo) {
-			rows.push({
-				id,
-				kind: MAKE_FIXTURES.includes(id) ? 'make' : 'composer',
-				class: 'unpinned',
-				message: 'no pin in worker/config/corpus.yml and no fallback pin'
-			});
-			flush();
-			continue;
+		const dir = join(mode.replayDir, id);
+		if (!existsSync(join(dir, 'meta.json'))) {
+			console.error(`replay: no record for ${id} in ${mode.replayDir}`);
+			return undefined;
 		}
-		const net: NetCounter = { requests: 0, bytes: 0 };
-		const started = Date.now();
 		const meter = new BudgetMeter(defaultBudget('latency'));
-		const host = createMemoryHost({ fetch: countingFetch(net) });
-		const job: Job = { host, meter, net, started };
-		const pinned = { pin: repo.pin, ...(repo.pinSource ? { pinSource: repo.pinSource } : {}) };
-		try {
-			const row = MAKE_FIXTURES.includes(id)
-				? await runMake(repo, job)
-				: await runComposer(repo, job, recordDir);
-			rows.push({ ...row, ...pinned });
-		} catch (error) {
-			const verdict = verdictOf(error);
-			rows.push({
-				id,
-				kind: MAKE_FIXTURES.includes(id) ? 'make' : 'composer',
-				...pinned,
-				...verdict,
-				meter: meterOf(meter, net, started)
-			});
-		}
-		flush();
+		const started = Date.now();
+		const result = await replayComposer(dir, id, meter);
+		const inputDigest = readRecord<RecordedMeta>(join(dir, 'meta.json'))?.inputDigest;
+		return {
+			...result,
+			pin: 'recorded',
+			inputDigest,
+			meter: meterOf(meter, { requests: 0, bytes: 0 }, started)
+		};
+	}
+	const repo = byId.get(id);
+	if (!repo) {
+		return {
+			id,
+			kind: MAKE_FIXTURES.includes(id) ? 'make' : 'composer',
+			class: 'unpinned',
+			message: 'no pin in worker/config/corpus.yml and no fallback pin'
+		};
+	}
+	const net: NetCounter = { requests: 0, bytes: 0 };
+	const started = Date.now();
+	const meter = new BudgetMeter(defaultBudget('latency'));
+	const host = createMemoryHost({ fetch: countingFetch(net) });
+	const job: Job = { host, meter, net, started, requireDev: mode.requireDev };
+	const pinned = { pin: repo.pin, ...(repo.pinSource ? { pinSource: repo.pinSource } : {}) };
+	try {
+		const row = MAKE_FIXTURES.includes(id)
+			? await runMake(repo, job)
+			: await runComposer(repo, job, mode.recordDir);
+		return { ...row, ...pinned };
+	} catch (error) {
+		return {
+			id,
+			kind: MAKE_FIXTURES.includes(id) ? 'make' : 'composer',
+			...pinned,
+			...verdictOf(error),
+			meter: meterOf(meter, net, started)
+		};
 	}
 }
 

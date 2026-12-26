@@ -14,6 +14,7 @@ import {
 import type { Candidate, Repository, RepositoryEntry, SolverRepository } from '../../src/composer';
 import { repositoriesWithWarnings } from '../../src/composer';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
+import { BuildsmithError } from '../../src/core/errors';
 import { createMemoryHost } from '../../src/hosts/memory';
 
 const PACKAGIST = 'https://repo.packagist.org';
@@ -335,7 +336,9 @@ describe('classifyComposer', () => {
 			'require-dev': { 'acme/dev': '^1.0' }
 		};
 		const result = await classifyComposer(
-			input(composerJson, built(composerJson, [{ repository: packagist }]))
+			input(composerJson, built(composerJson, [{ repository: packagist }]), {
+				requireDev: true
+			})
 		);
 		expect(result.packages).toBe(1);
 		expect(result.requireDev?.class).toBe('solved');
@@ -511,5 +514,78 @@ describe('classifyMake', () => {
 		});
 		expect(result.class).toBe('refused');
 		expect(result.message).toContain('shell syntax');
+	});
+});
+
+describe('require-dev and merge-plugin includes', () => {
+	const packagist = fakeRepo(PACKAGIST, [
+		cand('drupal/webform', '6.0.0', { 'popperjs/popperjs': '^2.11' })
+	]);
+	const popper = fakeRepo('popper', [cand('popperjs/popperjs', '2.11.8')]);
+	const libraries = JSON.stringify({ repositories: { popperjs: { type: 'package' } } });
+	const composerJson = {
+		require: { 'drupal/webform': '^6.0' },
+		extra: { 'merge-plugin': { include: ['vendor/drupal/webform/composer.libraries.json'] } }
+	};
+	/** The popperjs repository appears only once a merged file names it, as the include does. */
+	const buildRepositories = (cj: Record<string, unknown>) => {
+		const repos: RepositoryEntry[] = [{ repository: packagist }];
+		const named = cj.repositories as Record<string, unknown> | undefined;
+		if (named && 'popperjs' in named) repos.push({ repository: popper });
+		return { repositories: repos, skipped: [] };
+	};
+	const includes = (text = libraries) =>
+		vi.fn(async () => new Map([['vendor/drupal/webform/composer.libraries.json', text]]));
+
+	it('reads the includes, then re-solves over the merged repositories', async () => {
+		const readIncludes = includes();
+		const result = await classifyComposer(
+			input(composerJson, buildRepositories, { readIncludes })
+		);
+		const before = await classifyComposer(input(composerJson, buildRepositories));
+		expect(before.relaxations?.join('\n')).toContain('popperjs/popperjs');
+		expect(result.relaxations ?? []).toEqual([]);
+		expect(result.packages).toBe(2);
+		expect(result.merge?.merged).toEqual(['vendor/drupal/webform/composer.libraries.json']);
+		expect(result.merge?.passes).toBe(2);
+		expect(result.merge?.solves).toHaveLength(2);
+		expect(readIncludes).toHaveBeenCalledTimes(2);
+	});
+
+	it('hands the reader the packages the first solve selected', async () => {
+		const readIncludes = includes();
+		await classifyComposer(input(composerJson, buildRepositories, { readIncludes }));
+		const [lock] = readIncludes.mock.calls[0] as unknown as [{ packages: { name: string }[] }];
+		expect(lock.packages.map((pkg) => pkg.name)).toEqual(['drupal/webform']);
+	});
+
+	it('stops after one pass when the includes add nothing', async () => {
+		const readIncludes = includes('{}');
+		const result = await classifyComposer(
+			input(composerJson, buildRepositories, { readIncludes })
+		);
+		expect(result.merge?.passes).toBe(1);
+		expect(result.merge?.solves).toHaveLength(1);
+		expect(result.packages).toBe(1);
+	});
+
+	it('records a failed read as the row error and does not solve', async () => {
+		const readIncludes = vi.fn(async () => {
+			throw new BuildsmithError('NetworkFailure', 'dist returned 404');
+		});
+		const result = await classifyComposer(
+			input(composerJson, buildRepositories, { readIncludes })
+		);
+		expect(result.merge?.error).toBe('dist returned 404');
+		expect(result.class).toBe('network-error');
+		expect(result.packages).toBeUndefined();
+	});
+
+	it('leaves requireDev out of the row unless the flag is set', async () => {
+		const withDev = { ...composerJson, 'require-dev': { 'acme/dev': '^1.0' } };
+		const result = await classifyComposer(
+			input(withDev, built(withDev, [{ repository: packagist }]))
+		);
+		expect(result.requireDev).toBeUndefined();
 	});
 });
