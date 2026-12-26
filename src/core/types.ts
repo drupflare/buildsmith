@@ -139,6 +139,8 @@ export interface Checkpoint {
 	planDigest: Digest;
 	done: readonly string[];
 	outputs: Record<string, Digest>;
+	/** What finished tasks reported for the receipt, so a resumed run still reports it. */
+	receipt?: Record<string, unknown>;
 }
 
 /** What a runner can do. */
@@ -166,6 +168,11 @@ export interface ExecutionJob {
 	expectedExit?: number;
 	/** Cursor from the previous `ExecutionResult` of this job, to continue after a checkpoint. */
 	resume?: string;
+	/**
+	 * Called with what each slice of a sliced run printed, and awaited before the next one. A
+	 * runner that runs the job in one piece does not call it.
+	 */
+	onSlice?: (output: { stdout: string; stderr: string }) => unknown;
 }
 
 /** What a runner reports back. */
@@ -236,7 +243,8 @@ export interface PackageRequest {
 
 export interface ProvisionRequest {
 	kind: 'provision';
-	source: SourceSpec;
+	/** Required unless `input.project` is a stock project. */
+	source?: SourceSpec;
 	cms: NonNullable<Target['cms']>;
 	profile?: string;
 	target: Target;
@@ -247,6 +255,9 @@ export interface EditRequest {
 	kind: 'edit';
 	base: { remote: string; commit: string };
 	edits: readonly FileEdit[];
+	/** The branch the commit goes on. */
+	branch: string;
+	author: { name: string; email: string };
 	message?: string;
 }
 
@@ -343,6 +354,8 @@ export interface Receipt {
 	selected: readonly { name: string; version: string; provenance: Provenance; digest?: Digest }[];
 	tree?: Digest;
 	bundle?: Digest;
+	/** The commit an edit produced, in hex. */
+	commit?: string;
 	execution?: { operation: string; wallMs: number; exitCode: number }[];
 	reuse: { tasksSkipped: number; bytesReused: number };
 	timings: Record<string, number>;
@@ -358,6 +371,10 @@ export interface BuildEvent {
 	stage: Stage;
 	severity: 'debug' | 'info' | 'warn' | 'error';
 	message: string;
+	/** Fraction of the whole job, 0 to 1. Never lower than on an earlier event of the job. */
+	progress?: number;
+	/** Position inside the task, on `fetch` and `extract` events: 23 of 61 packages. */
+	step?: { done: number; total: number };
 	bytes?: number;
 	files?: number;
 }
@@ -369,7 +386,11 @@ export interface PlanOptions {
 
 export interface RunOptions {
 	signal?: AbortSignal;
-	onEvent?: (event: BuildEvent) => void;
+	/**
+	 * Receives progress. A returned promise is awaited before each task starts, so that a write to
+	 * a database or a stream is out before PHP blocks the thread; its rejection is ignored.
+	 */
+	onEvent?: (event: BuildEvent) => unknown;
 	correlationId?: string;
 	credentialScope?: string;
 }

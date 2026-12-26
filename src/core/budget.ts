@@ -12,7 +12,7 @@ export const BUDGETS: Record<Policy['objective'], Budget> = {
 		maxRequests: 5000,
 		maxFiles: 100_000,
 		maxDecisions: 20_000,
-		maxConcurrentFetches: 6
+		maxConcurrentFetches: 12
 	},
 	capacity: {
 		maxMemoryBytes: 256 * MiB,

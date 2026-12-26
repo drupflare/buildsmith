@@ -88,6 +88,25 @@ describe('event sink', () => {
 		expect(seen.map((e) => e.seq)).toEqual([1, 2, 3]);
 	});
 
+	it('delivers progress that moves a point while the clock stands still', () => {
+		const seen: BuildEvent[] = [];
+		const sink = createEventSink((e) => seen.push(e), { clock: () => 0 });
+		for (const progress of [0.1, 0.105, 0.2, 0.3]) {
+			sink.emit({ ...info('t', 'execute', 'step'), progress });
+		}
+		expect(seen.map((e) => e.progress)).toEqual([0.1, 0.2, 0.3]);
+	});
+
+	it('never lets progress go back, and carries it on events that have none', () => {
+		const seen: BuildEvent[] = [];
+		const sink = createEventSink((e) => seen.push(e), { clock: () => 0 });
+		sink.emit({ ...info('a', 'fetch', 'x'), progress: 0.5 });
+		sink.emit({ ...info('b', 'fetch', 'y'), progress: 0.2 });
+		sink.emit({ task: 'b', stage: 'fetch', severity: 'warn', message: 'w' });
+		sink.emit({ ...info('c', 'fetch', 'z'), progress: 7 });
+		expect(seen.map((e) => e.progress)).toEqual([0.5, 0.5, 0.5, 1]);
+	});
+
 	it('works without a callback', () => {
 		const sink = createEventSink();
 		sink.emit({ task: 't', stage: 'fetch', severity: 'error', message: 'e' });
