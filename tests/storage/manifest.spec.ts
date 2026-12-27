@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalDigest } from '../../src/core/canonical';
+import { canonicalDigest, canonicalJson } from '../../src/core/canonical';
 import { digestOf } from '../../src/core/hash';
 import type { TreeEntry } from '../../src/core/types';
 import { buildManifest, createMemoryTreeStore, diffManifests } from '../../src/storage/manifest';
@@ -131,5 +131,41 @@ describe('createMemoryTreeStore', () => {
 	it('refuses an unsafe entry', async () => {
 		const trees = createMemoryTreeStore();
 		await expect(trees.put([file('../a')])).rejects.toMatchObject({ code: 'PolicyDenied' });
+	});
+});
+
+describe('manifest golden bytes', () => {
+	const link = (path: string, target: string): TreeEntry => ({
+		path,
+		mode: '120000',
+		size: target.length,
+		digest: digestOf('sha256', content(target)),
+		target
+	});
+
+	it('keeps the canonical bytes and digest of a mixed tree', async () => {
+		const manifest = await buildManifest([
+			file('b', 'bee'),
+			file('a/run', 'x', '100755'),
+			link('l', 'a/run'),
+			{ path: 'sub', mode: '160000', size: 0, commit: 'c'.repeat(40) },
+			file('\u{1F600}', 'smile')
+		]);
+		expect(canonicalJson(manifest.entries)).toBe(
+			'[{"digest":"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881","mode":"100755","path":"a/run","size":1},{"digest":"sha256:62cb81b5904a262ffaeed02abef36bfc540b09f964b8b0b636662f77ffce6714","mode":"100644","path":"b","size":3},{"digest":"sha256:f7d0da6d172c9b143c417d029082e2d4e213c98007245ac753a3fcdf972a4853","mode":"120000","path":"l","size":5,"target":"a/run"},{"commit":"cccccccccccccccccccccccccccccccccccccccc","mode":"160000","path":"sub","size":0},{"digest":"sha256:fa1eadc4c6995667412681c69ce33adfc9302a2965f521c40908549e670e2e4e","mode":"100644","path":"\u{1F600}","size":5}]'
+		);
+		expect(manifest.digest).toBe(
+			'sha256:3011f661fcc2f3d612b206434c9c54a718250e7d98b77caedc9bc8c853bc6e2c'
+		);
+	});
+
+	it('keeps the digest of a large tree', async () => {
+		const entries = Array.from({ length: 300 }, (_, i) =>
+			file(`dir${i % 7}/file-${i}.txt`, `body ${i}`, i % 11 === 0 ? '100755' : '100644')
+		);
+		const manifest = await buildManifest(entries);
+		expect(manifest.digest).toBe(
+			'sha256:e9d11de533c9d7f855ff830f53a9b627ec2607632df7475494d5220dd77ba5e0'
+		);
 	});
 });

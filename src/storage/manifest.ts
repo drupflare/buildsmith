@@ -1,6 +1,6 @@
-import { canonicalDigest } from '../core/canonical';
+import { canonicalJson } from '../core/canonical';
 import { BuildsmithError } from '../core/errors';
-import type { Digest } from '../core/hash';
+import { digestOf, type Digest } from '../core/hash';
 import type { TreeEntry, TreeManifest, TreeStore } from '../core/types';
 import { assertLinksStayInside } from './links';
 
@@ -87,7 +87,27 @@ export async function buildManifest(
 		}
 	}
 	assertLinksStayInside(sorted);
-	return { entries: sorted, digest: canonicalDigest(sorted) };
+	return { entries: sorted, digest: manifestDigest(sorted) };
+}
+
+const encodedEntries = new WeakMap<TreeEntry, string>();
+const utf8 = new TextEncoder();
+
+/**
+ * The same digest as `canonicalDigest(entries)`. Each entry's JSON is kept by object, so a commit
+ * encodes only the entries it added. Entries must not be mutated after they are passed in.
+ */
+function manifestDigest(entries: readonly TreeEntry[]): Digest {
+	const parts: string[] = [];
+	for (const entry of entries) {
+		let json = encodedEntries.get(entry);
+		if (json === undefined) {
+			json = canonicalJson(entry);
+			encodedEntries.set(entry, json);
+		}
+		parts.push(json);
+	}
+	return digestOf('sha256', utf8.encode(`[${parts.join(',')}]`));
 }
 
 /** A tree store that keeps manifests in memory, keyed by their digest. */
