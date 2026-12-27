@@ -259,12 +259,9 @@ export async function guardedIndex(
 			}
 		})
 	);
-	const entry: CachedDocument = {
-		digest: await blobs.putVerified(undefined, counted, { algorithm: 'sha256' }),
-		size,
-		etag,
-		lastModified
-	};
+	const digest = await blobs.putVerified(undefined, counted, { algorithm: 'sha256' });
+	checkedSet(blobs).add(digest);
+	const entry: CachedDocument = { digest, size, etag, lastModified };
 	record(cache, key, fresh, entry);
 	return storedStream(blobs, entry);
 }
@@ -305,10 +302,9 @@ export async function guardedContent(
 			}
 		})
 	);
-	const entry: CachedDocument = {
-		digest: await blobs.putVerified(digest, counted, { algorithm: 'sha256' }),
-		size
-	};
+	await blobs.putVerified(digest, counted, { algorithm: 'sha256' });
+	checkedSet(blobs).add(digest);
+	const entry: CachedDocument = { digest, size };
 	cache.set(key, entry);
 	return storedStream(blobs, entry);
 }
@@ -443,15 +439,29 @@ async function readStored(blobs: BlobStore, entry: CachedDocument): Promise<Uint
 	return digestOf(parseDigest(entry.digest).algorithm, bytes) === entry.digest ? bytes : null;
 }
 
+// digests a store has checked against their bytes; a blob cannot change under its digest
+const checkedIn = new WeakMap<BlobStore, Set<Digest>>();
+
+function checkedSet(blobs: BlobStore): Set<Digest> {
+	let set = checkedIn.get(blobs);
+	if (!set) checkedIn.set(blobs, (set = new Set()));
+	return set;
+}
+
 /**
- * Streams a stored body only after one full pass has hashed it to its recorded digest. A corrupt
- * or missing body returns null so the caller refetches it.
+ * Streams a stored body. The first stream of a digest in a store hashes the body against its
+ * recorded digest; later streams only check that it is present. A corrupt or missing body returns
+ * null so the caller refetches it.
  */
 async function storedIndex(
 	blobs: BlobStore,
 	entry: CachedDocument
 ): Promise<ReadableStream<Uint8Array> | null> {
 	if (!entry.digest) return null;
+	const checked = checkedSet(blobs);
+	if (checked.has(entry.digest)) {
+		return (await blobs.has(entry.digest)) ? storedStream(blobs, entry) : null;
+	}
 	const body = await blobs.get(entry.digest);
 	if (!body) return null;
 	const hashing = hashingStream(parseDigest(entry.digest).algorithm);
@@ -461,6 +471,7 @@ async function storedIndex(
 		if (next.done) break;
 	}
 	if (hashing.digest() !== entry.digest || hashing.bytes() !== entry.size) return null;
+	checked.add(entry.digest);
 	return storedStream(blobs, entry);
 }
 

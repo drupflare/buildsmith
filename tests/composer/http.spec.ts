@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	guardedContent,
 	guardedFetch,
 	guardedIndex,
 	guardedRequest,
@@ -12,10 +13,10 @@ import {
 import { composerRepository } from '../../src/composer/registry';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
 import { isBuildsmithError } from '../../src/core/errors';
-import { digestOf } from '../../src/core/hash';
-import type { BlobStore } from '../../src/core/types';
+import { digestOf, type Digest } from '../../src/core/hash';
+import type { BlobStore, ByteRange } from '../../src/core/types';
 import { publicHttpsRemote } from '../../src/git/transport/http';
-import { createMemoryBlobStore, type MemoryBlobStore } from '../../src/storage/cas';
+import { createMemoryBlobStore, putBytes, type MemoryBlobStore } from '../../src/storage/cas';
 
 type Call = { url: string; headers: Headers };
 type Reply = (call: Call) => Response;
@@ -470,6 +471,69 @@ describe('document cache', () => {
 			options({ headers: { authorization: 'Bearer t' }, authHost: 'repo.example.org' })
 		);
 		expect(calls[0]?.headers.get('authorization')).toBeNull();
+	});
+});
+
+describe('stored bodies with a known digest', () => {
+	const url = 'https://packages.example.org/p/vendor-index.json';
+	const body = '{"packages":{"vendor/lib":{"sha256":"0a1b"}}}';
+	const digest: Digest = digestOf('sha256', new TextEncoder().encode(body));
+	const sha = digest.slice('sha256:'.length);
+
+	// counts reads of a whole body, the read that hashes it; ranged reads are how a body is streamed
+	function counting(inner: MemoryBlobStore) {
+		const whole: Digest[] = [];
+		const store: MemoryBlobStore = {
+			...inner,
+			get: (key: Digest, range?: ByteRange) => {
+				if (range === undefined) whole.push(key);
+				return inner.get(key, range);
+			}
+		};
+		return { store, whole };
+	}
+
+	it('hashes a stored body once and streams later reads from the store', async () => {
+		const inner = createMemoryBlobStore();
+		const { store, whole } = counting(inner);
+		const cache: DocumentCache = new Map();
+		const { host, calls } = fakeHost({ [url]: text(body) }, store);
+		const opts = options({ cache });
+		for (let i = 0; i < 3; i++) {
+			expect(await readAll((await guardedContent(host, url, sha, opts))!)).toBe(body);
+		}
+		expect(calls).toHaveLength(1);
+		expect(whole).toHaveLength(0);
+	});
+
+	it('hashes a body the process has not checked before streaming it', async () => {
+		const inner = createMemoryBlobStore();
+		await putBytes(inner, new TextEncoder().encode(body));
+		const tampered: MemoryBlobStore = {
+			...inner,
+			get: (key: Digest, range?: ByteRange) =>
+				range === undefined && key === digest
+					? Promise.resolve(new Response('not the body').body)
+					: inner.get(key, range)
+		};
+		const cache: DocumentCache = new Map([[url, { digest, size: body.length }]]);
+		const { host, calls } = fakeHost({ [url]: text(body) }, tampered);
+		expect(await readAll((await guardedContent(host, url, sha, options({ cache })))!)).toBe(
+			body
+		);
+		expect(calls).toHaveLength(1);
+	});
+
+	it('refetches a checked body that has left the store', async () => {
+		const inner = createMemoryBlobStore();
+		const cache: DocumentCache = new Map();
+		const { host, calls } = fakeHost({ [url]: text(body) }, inner);
+		await guardedContent(host, url, sha, options({ cache }));
+		await inner.delete(digest);
+		expect(await readAll((await guardedContent(host, url, sha, options({ cache })))!)).toBe(
+			body
+		);
+		expect(calls).toHaveLength(2);
 	});
 });
 
