@@ -14,7 +14,17 @@ import { BuildsmithError, isBuildsmithError } from '../core/errors';
 import { createEventSink, nextTurn } from '../core/events';
 import type { Digest } from '../core/hash';
 import { Scheduler } from '../core/scheduler';
-import type { BuildEvent, Host, Policy, Provenance, TreeEntry, TreeManifest } from '../core/types';
+import type {
+	BuildEvent,
+	Host,
+	Policy,
+	Provenance,
+	TreeEntry,
+	TreeManifest,
+	UnpackedArchive,
+	UnpackJob,
+	UnpackUpdate
+} from '../core/types';
 import { publicHttpsRemote } from '../git/transport/http';
 import { readBytes } from '../storage/cas';
 import { assertSafePath, buildManifest } from '../storage/manifest';
@@ -29,7 +39,7 @@ export interface InstallOptions {
 	lock: ParsedLock;
 	/** The root composer.json, parsed. Supplies vendor-dir, bin-dir and installer-paths. */
 	composerJson: Record<string, unknown>;
-	host: Pick<Host, 'fetch' | 'blobs' | 'credentials'>;
+	host: Pick<Host, 'fetch' | 'blobs' | 'credentials' | 'unpacker'>;
 	meter: BudgetMeter;
 	policy: Policy;
 	patches?: PatchSet;
@@ -144,6 +154,64 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 	const { installs, skipped, requiresExecution, excluded } = planInstalls(lock, options);
 	const only = options.only;
 	const fetched = only ? installs.filter(({ pkg }) => only.has(pkg.name)) : installs;
+	const byName = new Map(fetched.map(({ pkg }) => [pkg.name, pkg] as const));
+	// downloads over the in-process path and over the lanes, per archive, as the largest count seen
+	const laneBytes = new Map<string, number>();
+	let unpackedFiles = 0;
+	const downloaded = () =>
+		counters.bytes + [...laneBytes.values()].reduce((sum, bytes) => sum + bytes, 0);
+	const sayDownload = (total?: number) =>
+		sink.emit({
+			task: 'install',
+			stage: 'fetch',
+			severity: 'debug',
+			message: `${downloaded()} bytes downloaded`,
+			sub: {
+				key: 'download',
+				label: 'Downloading packages',
+				done: downloaded(),
+				...(total === undefined ? {} : { total }),
+				unit: 'bytes'
+			}
+		});
+	const sayUnpack = (total?: number) =>
+		sink.emit({
+			task: 'install',
+			stage: 'extract',
+			severity: 'debug',
+			message: `${unpackedFiles} files unpacked`,
+			sub: {
+				key: 'unpack',
+				label: 'Unpacking packages',
+				done: unpackedFiles,
+				...(total === undefined ? {} : { total }),
+				unit: 'files'
+			}
+		});
+	const onLane = (update: UnpackUpdate) => {
+		if (update.downloaded !== undefined) {
+			laneBytes.set(
+				update.name,
+				Math.max(laneBytes.get(update.name) ?? 0, update.downloaded)
+			);
+			sayDownload();
+		}
+		if (update.files) {
+			unpackedFiles += update.files;
+			sayUnpack();
+		}
+		if (update.done) {
+			const pkg = byName.get(update.name)!;
+			counters.extracted++;
+			sink.emit({
+				task: pkg.name,
+				stage: 'extract',
+				severity: 'info',
+				message: `- Installing ${pkg.name} (${pkg.version}): Extracting archive`,
+				step: { done: counters.extracted, total: fetched.length }
+			});
+		}
+	};
 
 	const authHeaders = async (url: URL): Promise<Record<string, string>> => {
 		const lease = await host.credentials.lease({ host: url.host, purpose: 'read' });
@@ -228,22 +296,24 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 				}
 			);
 		}
-		const provenance: Provenance =
-			shasum !== undefined
-				? 'publisher-digest'
-				: pinnedCommitArchive(dist.url, dist.reference)
-					? 'pinned-commit'
-					: 'trust-on-first-use';
+		const provenance = provenanceOf(dist);
 		const expected = shasum !== undefined ? (`sha1:${shasum}` as Digest) : undefined;
 		const warm = expected ?? knownIn.get(key);
 		if (warm && (await host.blobs.has(warm))) {
 			counters.reused++;
 			return { digest: warm, provenance };
 		}
+		sink.emit({
+			task: pkg.name,
+			stage: 'fetch',
+			severity: 'info',
+			message: `- Downloading ${pkg.name} (${pkg.version})`
+		});
 		const body = await download(parseUrl(dist.url), pkg.name);
 		const counted = counting(body, (bytes) => {
 			meter.spend('transfer', bytes);
 			counters.bytes += bytes;
+			sayDownload();
 		});
 		const digest = await host.blobs.putVerified(expected, counted, {
 			algorithm: shasum !== undefined ? 'sha1' : 'sha256'
@@ -252,20 +322,7 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 		return { digest, provenance };
 	};
 
-	const put = async (
-		pkg: LockedPackage,
-		dir: string,
-		path: string,
-		bytes: Uint8Array,
-		mode: number
-	) => {
-		if (path.split('/').some((segment) => segment.toLowerCase() === '.git')) {
-			throw new BuildsmithError('PolicyDenied', `${pkg.name} holds a .git entry at ${path}`, {
-				stage: 'extract',
-				remedy: 'remove the .git directory from the archive'
-			});
-		}
-		const full = `${dir}/${path}`;
+	const claim = (pkg: LockedPackage, full: string) => {
 		const owner = owners.get(full);
 		if (owner !== undefined && owner !== pkg.name) {
 			throw new BuildsmithError(
@@ -278,9 +335,31 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 			);
 		}
 		owners.set(full, pkg.name);
+	};
+
+	const adopt = (pkg: LockedPackage, entry: TreeEntry) => {
+		claim(pkg, entry.path);
+		meter.spend('files');
+		meter.spend('expanded', entry.size);
+		vfs.adopt(entry);
+		counters.files++;
+	};
+
+	const put = async (
+		pkg: LockedPackage,
+		dir: string,
+		path: string,
+		bytes: Uint8Array,
+		mode: number
+	) => {
+		assertNoGitEntry(pkg.name, path);
+		const full = `${dir}/${path}`;
+		claim(pkg, full);
 		meter.spend('files');
 		meter.spend('expanded', bytes.byteLength);
 		await vfs.put(full, bytes, { executable: (mode & 0o111) !== 0 });
+		unpackedFiles++;
+		sayUnpack();
 		counters.files++;
 	};
 
@@ -476,6 +555,12 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 			return { ...base, status: 'failed', reason };
 		};
 
+		sink.emit({
+			task: pkg.name,
+			stage: 'transform',
+			severity: 'info',
+			message: `- Applying patch: ${spec.description}`
+		});
 		let loaded: Awaited<ReturnType<typeof loadPatch>>;
 		try {
 			loaded = await loadPatch(spec);
@@ -563,20 +648,29 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 				await put(pkg, dir, path, entry.bytes, entry.mode ?? 0o644);
 			}
 			provenance = 'trust-on-first-use';
+		} else if (unpacked.has(pkg.name)) {
+			const archive = unpacked.get(pkg.name)!;
+			digest = archive.digest;
+			provenance = provenanceOf(dist);
+			for (const entry of archive.entries) adopt(pkg, entry);
 		} else {
 			const fetched = await fetchArchive(pkg, dist);
 			digest = fetched.digest;
 			provenance = fetched.provenance;
 			await extract(pkg, dist, digest, dir);
 		}
-		counters.extracted++;
-		sink.emit({
-			task: pkg.name,
-			stage: 'extract',
-			severity: 'info',
-			message: `extracted ${pkg.name}`,
-			step: { done: counters.extracted, total: fetched.length }
-		});
+		// a lane package's line went out from onLane when its last shard was stored
+		if (!unpacked.has(pkg.name)) {
+			counters.extracted++;
+			const how = dist.type === 'path' ? 'Copying path source' : 'Extracting archive';
+			sink.emit({
+				task: pkg.name,
+				stage: 'extract',
+				severity: 'info',
+				message: `- Installing ${pkg.name} (${pkg.version}): ${how}`,
+				step: { done: counters.extracted, total: fetched.length }
+			});
+		}
 		if (options.onEvent) await nextTurn();
 		const outcomes = await patchesFor(pkg, dir);
 		return {
@@ -591,6 +685,24 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 			patches: outcomes
 		};
 	};
+
+	// zip archives the host unpacks elsewhere; only anonymous public https downloads qualify
+	const unpacker = host.unpacker;
+	const laneJobs: UnpackJob[] = [];
+	for (const { pkg, dist } of unpacker ? fetched : []) {
+		if (dist.type !== 'zip') continue;
+		const url = await direct(parseUrl(dist.url));
+		if (url.protocol !== 'https:' || !allowRemote(url)) continue;
+		if ((await authHeaders(url)).authorization) continue;
+		laneJobs.push({
+			name: pkg.name,
+			url: url.href,
+			dir: installPath(pkg, root, layout),
+			...(dist.shasum ? { shasum: dist.shasum } : {})
+		});
+	}
+	const unpacked: Map<string, UnpackedArchive> =
+		unpacker && laneJobs.length > 0 ? await unpacker.unpack(laneJobs, onLane) : new Map();
 
 	const scheduler = new Scheduler();
 	for (const { pkg, dist } of fetched) {
@@ -614,6 +726,12 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 		if (installedNames.has(pkg)) continue;
 		const reason = excluded.get(pkg) ?? 'package is not in the lock';
 		for (const spec of specs) {
+			sink.emit({
+				task: pkg,
+				stage: 'transform',
+				severity: 'warn',
+				message: `patch ${spec.description} not applied: ${reason}`
+			});
 			unplanned.push({
 				package: pkg,
 				description: spec.description,
@@ -630,6 +748,9 @@ export async function installLock(options: InstallOptions): Promise<InstallResul
 	);
 	const manifest = bins.length === 0 ? base : await withBinLinks(base, bins);
 
+	// the last count of each bar, with its total, so a consumer can close it
+	if (downloaded() > 0) sayDownload(downloaded());
+	if (unpackedFiles > 0) sayUnpack(unpackedFiles);
 	sink.flush();
 	return {
 		manifest,
@@ -722,7 +843,7 @@ function classify(
 	return {};
 }
 
-async function withBinLinks(
+export async function withBinLinks(
 	base: TreeManifest,
 	bins: { link: string; target: string; package: string }[]
 ): Promise<TreeManifest> {
@@ -761,6 +882,22 @@ function relativeTarget(fromDir: string, to: string): string {
 	while (common < from.length && common < dest.length - 1 && from[common] === dest[common])
 		common++;
 	return [...from.slice(common).map(() => '..'), ...dest.slice(common)].join('/');
+}
+
+/** How an archive's content is known: by the lock's sha1, by a pinned commit, or by first use. */
+function provenanceOf(dist: Dist): Provenance {
+	if (dist.shasum) return 'publisher-digest';
+	return pinnedCommitArchive(dist.url, dist.reference) ? 'pinned-commit' : 'trust-on-first-use';
+}
+
+/** Refuses a `.git` entry in a package; a dependency is not a repository. */
+export function assertNoGitEntry(name: string, path: string): void {
+	if (path.split('/').some((segment) => segment.toLowerCase() === '.git')) {
+		throw new BuildsmithError('PolicyDenied', `${name} holds a .git entry at ${path}`, {
+			stage: 'extract',
+			remedy: 'remove the .git directory from the archive'
+		});
+	}
 }
 
 /** A GitHub archive URL that names a full commit, so the content is pinned by the reference. */

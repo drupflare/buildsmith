@@ -1,16 +1,18 @@
-import type { PathFile } from '../composer/install';
+import type { PatchOutcome, PathFile } from '../composer/install';
 import { readJsonLoose } from '../composer/json';
-import { parseLock, type ParsedLock } from '../composer/lock';
-import { writeLock } from '../composer/lock-write';
-import { prepareProject, type ResolveLock } from '../composer/project';
-import { repositoriesFromComposerJson, type PathPackage } from '../composer/registry';
-import { solve, type SolveResult } from '../composer/solver';
+import { parseLock } from '../composer/lock';
+import { prepareProject } from '../composer/project';
+import type { PathPackage } from '../composer/registry';
+import {
+	COMPOSER_PLUGIN_API,
+	composerLockText,
+	composerResolver,
+	type ComposerResolverOptions
+} from '../composer/resolver';
+import type { SolveResult } from '../composer/solver';
 import { BuildsmithError } from '../core/errors';
 import type { Target, TreeManifest } from '../core/types';
-import { publicHttpsRemote } from '../git/transport/http';
 import type { Ctx } from './context';
-
-const COMPOSER_PLUGIN_API = '2.9.0';
 
 /** What a caller hands to {@link installComposer}. */
 export interface ComposerInput {
@@ -51,30 +53,31 @@ export async function installComposer(
 			? parseLock(input.lockText)
 			: undefined;
 
-	const solveAndWrite = async (root: Record<string, unknown>): Promise<string> => {
-		let result: SolveResult;
-		try {
-			result = await solveComposer(ctx, root, input.paths ?? [], locked);
-		} catch (error) {
-			const require = root.require as Record<string, string> | undefined;
-			const added = (input.optional ?? []).filter((pkg) => require?.[pkg.name] === '*');
-			if (!(error instanceof BuildsmithError) || error.code !== 'Unsatisfiable') throw error;
-			if (added.length === 0) throw error;
-			for (const pkg of added) delete require![pkg.name];
-			composerText = `${JSON.stringify(root, null, 4)}\n`;
-			result = await solveComposer(ctx, root, input.paths ?? [], locked);
-			for (const pkg of added) {
-				acc.relaxations.push({
-					subject: pkg.name,
-					requested: '*',
-					effective: 'left out',
-					rule: pkg.rule,
-					evidence: error.message
-				});
-			}
+	let dropped = false;
+	const lockOptions: ComposerResolverOptions = {
+		host,
+		meter,
+		platform: platformOf(plan.target),
+		paths: input.paths ?? [],
+		...(locked ? { locked } : {}),
+		...(ctx.signal ? { signal: ctx.signal } : {}),
+		...(input.optional ? { optional: input.optional } : {}),
+		onLeftOut: (relaxation) => {
+			dropped = true;
+			acc.relaxations.push(relaxation);
+		},
+		onSolved: (result) => {
+			state.solved = result;
+			const s = result.stats;
+			ctx.step({
+				seq: 0,
+				task: '',
+				stage: 'resolve',
+				severity: 'info',
+				message: `solve: ${s.namesLoaded} names, ${s.metadataRequests} metadata requests, ${s.rounds} rounds, peak ${s.peakInFlight} in flight, ${s.loadMs} ms loading, ${s.queueMs} ms queued, ${s.decisions} decisions, ${s.wallMs} ms wall`,
+				step: { done: 0, total: 1 }
+			});
 		}
-		state.solved = result;
-		return writeLock(result, root, { pluginApiVersion: COMPOSER_PLUGIN_API });
 	};
 
 	if (input.lockText === undefined && policy.lock === 'frozen') {
@@ -87,13 +90,13 @@ export async function installComposer(
 			}
 		);
 	}
-	const lockText =
-		input.lockText === undefined || policy.lock === 'refresh'
-			? await solveAndWrite(json)
-			: input.lockText;
+	let lockText = input.lockText;
+	if (lockText === undefined || policy.lock === 'refresh') {
+		lockText = await composerLockText(lockOptions)(json);
+		if (dropped) composerText = `${JSON.stringify(json, null, 4)}\n`;
+	}
 
-	const resolve: ResolveLock = async ({ composerJson }) =>
-		parseLock(await solveAndWrite(composerJson));
+	const resolve = composerResolver(lockOptions);
 	const prepared = await prepareProject({
 		composerJson: composerText,
 		lock: lockText,
@@ -133,37 +136,33 @@ export async function installComposer(
 			`${skip.name} ${skip.version} needs PHP at install time and was not run`
 		);
 	}
+	acc.remaining.push(...unappliedPatches(prepared.patches), ...unreadPatchFiles(json));
 	acc.assurance = 'prepared';
 	return { manifest: prepared.manifest };
 }
 
-async function solveComposer(
-	ctx: Ctx,
-	json: Record<string, unknown>,
-	paths: PathPackage[],
-	locked: ParsedLock | undefined
-): Promise<SolveResult> {
-	const repositories = repositoriesFromComposerJson(json as never, {
-		host: ctx.host,
-		meter: ctx.meter,
-		allowRemote: publicHttpsRemote,
-		paths
-	}).map((entry) => entry.repository);
-	const stability = json['minimum-stability'];
-	const preferStable = json['prefer-stable'];
-	return solve({
-		require: strings(json.require),
-		requireDev: strings(json['require-dev']),
-		dev: false,
-		repositories,
-		platform: platformOf(ctx.plan.target),
-		meter: ctx.meter,
-		...(typeof stability === 'string' ? { minimumStability: stability } : {}),
-		...(typeof preferStable === 'boolean' ? { preferStable } : {}),
-		...(locked ? { locked } : {}),
-		...(ctx.signal ? { signal: ctx.signal } : {})
-	});
+/** One remaining-list line per patch that did not apply: failed, skipped by policy, or for a package not in the lock. */
+export function unappliedPatches(outcomes: readonly PatchOutcome[]): string[] {
+	return outcomes
+		.filter((outcome) => outcome.status !== 'applied')
+		.map(
+			(outcome) =>
+				`patch ${outcome.description} for ${outcome.package} ${outcome.status}: ${outcome.reason ?? 'no reason given'}`
+		);
 }
+
+/** This path does not read a root patches-file, so one that is named is reported rather than dropped silently. */
+export function unreadPatchFiles(json: Record<string, unknown>): string[] {
+	const extra = isRecord(json.extra) ? json.extra : {};
+	const scoped = isRecord(extra['composer-patches']) ? extra['composer-patches'] : {};
+	const named = scoped['patches-file'] ?? extra['patches-file'];
+	return typeof named === 'string'
+		? [`patches-file ${named} was not read, so its patches did not apply`]
+		: [];
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Platform pseudo-packages the target provides. Unknown versions (`*`) are left out, not guessed. */
 function platformOf(target: Target): Record<string, string> {
@@ -184,14 +183,4 @@ function platformOf(target: Target): Record<string, string> {
 		platform[name.startsWith('ext-') ? name : `ext-${name}`] = version;
 	}
 	return platform;
-}
-
-function strings(value: unknown): Record<string, string> {
-	const out: Record<string, string> = {};
-	if (value && typeof value === 'object') {
-		for (const [name, text] of Object.entries(value)) {
-			if (typeof text === 'string') out[name] = text;
-		}
-	}
-	return out;
 }

@@ -95,6 +95,40 @@ function depthFor(extra: Json, pkg: string): number {
 	);
 }
 
+// vardot/varbase-patches replaces the dependency resolver when it is locked, and without an allow
+// list it reads only these two packages (its DEFAULT_ALLOWED_DEPENDENCY_PATCHES).
+const VARBASE_PATCHES_PLUGIN = 'vardot/varbase-patches';
+const VARBASE_PATCHES_ALLOWED = [VARBASE_PATCHES_PLUGIN, 'vardot/drupal-core-patches'];
+
+function pluginAllowsByDefault(lock: ParsedLock): boolean {
+	return lock.packages.some((pkg) => pkg.name === VARBASE_PATCHES_PLUGIN);
+}
+
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * A scheme-less patch names a file of the root project. Only the root and its patches file may
+ * name one, and the path must stay inside the project.
+ */
+function projectUrl(pkg: string, url: string, source: PatchSpec['source']): string {
+	if (URL_SCHEME.test(url) || url.startsWith('//')) return url;
+	if (source !== 'root' && source !== 'file') {
+		throw new BuildsmithError(
+			'PolicyDenied',
+			`patch for ${pkg} names a path, and only the root project's patches can name one`,
+			{ stage: 'resolve', remedy: 'host the patch at an https URL' }
+		);
+	}
+	const path = url.replace(/^(\.\/)+/, '');
+	if (path.startsWith('/') || path.includes('\\') || path.split('/').includes('..')) {
+		throw new BuildsmithError('PolicyDenied', `patch path ${url} leaves the project`, {
+			stage: 'resolve',
+			remedy: 'use a path inside the project'
+		});
+	}
+	return `local:${path}`;
+}
+
 function makeSpec(pkg: string, def: Json, source: PatchSpec['source'], extra: Json): PatchSpec {
 	if (typeof def.url !== 'string' || def.url === '')
 		throw invalid(`a patch for ${pkg} has no url`);
@@ -104,7 +138,7 @@ function makeSpec(pkg: string, def: Json, source: PatchSpec['source'], extra: Js
 	}
 	return {
 		description: typeof def.description === 'string' ? def.description : def.url,
-		url: def.url,
+		url: projectUrl(pkg, def.url, source),
 		...(typeof sha === 'string' ? { sha256: sha } : {}),
 		depth: levelOf(def.depth) ?? depthFor(extra, pkg),
 		source
@@ -152,6 +186,9 @@ function fromPatchesLock(value: unknown, extra: Json): Found[] {
 	return found;
 }
 
+// an ignore entry may name a project file either way
+const plainUrl = (url: string): string => url.replace(/^local:/, '').replace(/^(\.\/)+/, '');
+
 /**
  * Drops the entries of `patches-ignore`. The 2.x shape keys a dependency, then a package, then
  * description and url. The 1.x shape keys the package directly.
@@ -162,7 +199,9 @@ function applyIgnore(found: Found[], ignore: unknown): Found[] {
 	const urlsOf = (map: unknown) =>
 		new Set(
 			isObject(map)
-				? Object.values(map).filter((url): url is string => typeof url === 'string')
+				? Object.values(map)
+						.filter((url): url is string => typeof url === 'string')
+						.map(plainUrl)
 				: []
 		);
 	for (const [key, value] of Object.entries(ignore)) {
@@ -185,7 +224,7 @@ function applyIgnore(found: Found[], ignore: unknown): Found[] {
 				(rule) =>
 					rule.package === pkg &&
 					(rule.source === undefined || rule.source === spec.source) &&
-					rule.urls.has(spec.url)
+					rule.urls.has(plainUrl(spec.url))
 			)
 	);
 }
@@ -276,7 +315,11 @@ export function resolveComposerPatches(input: ResolvePatchesInput): PatchSet {
 
 	const ignored = strings(configValue(extra, 'ignore-dependency-patches'));
 	const allowedValue = configValue(extra, 'allowed-dependency-patches');
-	const allowed = Array.isArray(allowedValue) ? strings(allowedValue) : undefined;
+	const allowed = Array.isArray(allowedValue)
+		? strings(allowedValue)
+		: pluginAllowsByDefault(input.lock)
+			? VARBASE_PATCHES_ALLOWED
+			: undefined;
 	for (const pkg of input.lock.packages) {
 		if (ignored.some((glob) => globMatches(glob, pkg.name))) continue;
 		if (allowed !== undefined && !allowed.some((glob) => globMatches(glob, pkg.name))) continue;

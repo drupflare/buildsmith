@@ -111,6 +111,80 @@ describe('resolveComposerPatches: root and patches file', () => {
 	});
 });
 
+describe('resolveComposerPatches: project-relative paths', () => {
+	it('reads a scheme-less root path as a project file, the same as local:', () => {
+		const set = resolveComposerPatches({
+			composerJson: {
+				extra: { patches: { 'drupal/gin': { 'fix a': 'patches/gin.patch' } } }
+			},
+			lock: lockOf(),
+			policy: PREFER
+		});
+		expect(set.get('drupal/gin')).toEqual([
+			{
+				description: 'fix a',
+				url: 'local:patches/gin.patch',
+				depth: 1,
+				source: 'root'
+			}
+		]);
+	});
+
+	it('strips a leading ./ and reads a patches-file path as a project file', () => {
+		const set = resolveComposerPatches({
+			composerJson: { extra: { 'patches-file': 'p.json' } },
+			lock: lockOf(),
+			policy: PREFER,
+			files: { 'p.json': { patches: { 'drupal/gin': { 'fix b': './patches/b.patch' } } } }
+		});
+		expect(set.get('drupal/gin')?.[0]).toMatchObject({
+			url: 'local:patches/b.patch',
+			source: 'file'
+		});
+	});
+
+	it('refuses a scheme-less path from a dependency', () => {
+		const lock = lockOf([depPackage('vendor/evil', { 'drupal/a': { x: 'patches/a.patch' } })]);
+		expect(
+			codeOf(() =>
+				resolveComposerPatches({
+					composerJson: { extra: { 'allowed-dependency-patches': ['vendor/*'] } },
+					lock,
+					policy: PREFER
+				})
+			)
+		).toBe('PolicyDenied');
+	});
+
+	it('refuses a root path that leaves the project', () => {
+		for (const url of ['../secrets.patch', 'patches/../../x.patch', '/etc/passwd.patch']) {
+			expect(
+				codeOf(() =>
+					resolveComposerPatches({
+						composerJson: { extra: { patches: { 'drupal/gin': { x: url } } } },
+						lock: lockOf(),
+						policy: PREFER
+					})
+				)
+			).toBe('PolicyDenied');
+		}
+	});
+
+	it('matches a patches-ignore entry written as a relative path', () => {
+		const set = resolveComposerPatches({
+			composerJson: {
+				extra: {
+					patches: { 'drupal/gin': { 'fix a': 'patches/gin.patch' } },
+					'patches-ignore': { 'drupal/gin': { 'fix a': 'patches/gin.patch' } }
+				}
+			},
+			lock: lockOf(),
+			policy: PREFER
+		});
+		expect(set.size).toBe(0);
+	});
+});
+
 describe('resolveComposerPatches: dependencies', () => {
 	const lock = lockOf([
 		depPackage('vendor/allowed', { 'drupal/a': { 'fix a': 'https://p.test/a.patch' } }),
@@ -143,6 +217,37 @@ describe('resolveComposerPatches: dependencies', () => {
 			policy: PREFER
 		});
 		expect([...set.keys()].sort()).toEqual(['drupal/a', 'drupal/b']);
+	});
+
+	it('reads only the varbase-patches defaults when that plugin is locked and no allow list is set', () => {
+		const withPlugin = lockOf([
+			depPackage('vardot/varbase-patches', {
+				'drupal/a': { 'fix a': 'https://p.test/a.patch' }
+			}),
+			depPackage('vardot/drupal-core-patches', {
+				'drupal/core': { 'fix core': 'https://p.test/core.patch' }
+			}),
+			depPackage('vendor/other', { 'drupal/b': { 'fix b': 'https://p.test/b.patch' } })
+		]);
+		const set = resolveComposerPatches({ composerJson: {}, lock: withPlugin, policy: PREFER });
+		expect([...set.keys()].sort()).toEqual(['drupal/a', 'drupal/core']);
+	});
+
+	it('keeps an explicit allow list over the varbase-patches defaults', () => {
+		const withPlugin = lockOf([
+			depPackage('vardot/varbase-patches', {
+				'drupal/a': { 'fix a': 'https://p.test/a.patch' }
+			}),
+			depPackage('vendor/other', { 'drupal/b': { 'fix b': 'https://p.test/b.patch' } })
+		]);
+		const set = resolveComposerPatches({
+			composerJson: {
+				extra: { 'composer-patches': { 'allowed-dependency-patches': ['vendor/other'] } }
+			},
+			lock: withPlugin,
+			policy: PREFER
+		});
+		expect([...set.keys()]).toEqual(['drupal/b']);
 	});
 
 	it('drops patches-ignore entries in the 2.x shape, scoped to the named dependency', () => {

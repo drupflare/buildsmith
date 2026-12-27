@@ -13,11 +13,16 @@ import {
 } from '../../src/composer/install';
 import { installPath } from '../../src/composer/installers';
 import { lockedPackages, parseLock, type ParsedLock } from '../../src/composer/lock';
-import { checkPatchSet, type PatchSet, type PatchSpec } from '../../src/composer/patches';
+import {
+	checkPatchSet,
+	resolveComposerPatches,
+	type PatchSet,
+	type PatchSpec
+} from '../../src/composer/patches';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
 import { isBuildsmithError } from '../../src/core/errors';
 import { hashBytes, toHex } from '../../src/core/hash';
-import type { Policy } from '../../src/core/types';
+import type { BuildEvent, Policy } from '../../src/core/types';
 import { createMemoryBlobStore, readBytes } from '../../src/storage/cas';
 import ginPatch from '../archive/fixtures/gin--2026-11-18--3583491--mr-785.patch?raw';
 import ginOriginal from '../archive/fixtures/targets/gin-views-view-field--status.html.twig?raw';
@@ -590,6 +595,40 @@ describe('installLock: patches', () => {
 		]);
 	});
 
+	it('logs one line for each download, extraction and patch, in the order they happen', async () => {
+		const fake = fakeHost();
+		fake.served.set(zipUrl, GIN_ZIP());
+		fake.served.set(GIN_SPEC.url, enc(ginPatch));
+		const patches: PatchSet = new Map([['drupal/gin', [GIN_SPEC]]]);
+		const lines: string[] = [];
+		await installLock(
+			optionsFor(lockOf([{ ...GIN_PACKAGE, dist: { type: 'zip', url: zipUrl } }]), fake, {
+				patches,
+				onEvent: (event) => void (event.sub || lines.push(event.message))
+			})
+		);
+		expect(lines).toEqual([
+			'- Downloading drupal/gin (1.0.0)',
+			'- Installing drupal/gin (1.0.0): Extracting archive',
+			`- Applying patch: ${GIN_SPEC.description}`
+		]);
+	});
+
+	it('closes the download and unpack bars with a final done=total', async () => {
+		const fake = fakeHost();
+		fake.served.set(zipUrl, GIN_ZIP());
+		const subs: BuildEvent['sub'][] = [];
+		await installLock(
+			optionsFor(lockOf([{ ...GIN_PACKAGE, dist: { type: 'zip', url: zipUrl } }]), fake, {
+				onEvent: (event) => event.sub && subs.push(event.sub)
+			})
+		);
+		const last = (key: string) => subs.filter((sub) => sub?.key === key).at(-1);
+		expect(last('download')).toMatchObject({ unit: 'bytes', total: last('download')?.done });
+		expect(last('download')?.done).toBeGreaterThan(0);
+		expect(last('unpack')).toMatchObject({ unit: 'files', total: last('unpack')?.done });
+	});
+
 	it('applies a project-local patch through patchSources and refuses one without it', async () => {
 		const fake = fakeHost();
 		fake.served.set(zipUrl, GIN_ZIP());
@@ -622,6 +661,31 @@ describe('installLock: patches', () => {
 		};
 		const without = await installLock(optionsFor(lock, fake, { patches, policy: tolerant }));
 		expect(without.patches[0]).toMatchObject({ status: 'failed' });
+	});
+
+	it('applies a patch that composer.json names by a relative path', async () => {
+		const fake = fakeHost();
+		fake.served.set(zipUrl, GIN_ZIP());
+		const patches = resolveComposerPatches({
+			composerJson: { extra: { patches: { 'drupal/gin': { fix: 'patches/gin.patch' } } } },
+			lock: lockOf([]),
+			policy: { lock: 'prefer' }
+		});
+		const read: string[] = [];
+		const result = await installLock(
+			optionsFor(lockOf([{ ...GIN_PACKAGE, dist: { type: 'zip', url: zipUrl } }]), fake, {
+				patches,
+				patchSources: async (path) => {
+					read.push(path);
+					return enc(ginPatch);
+				}
+			})
+		);
+		expect(read).toEqual(['patches/gin.patch']);
+		expect(result.patches[0]).toMatchObject({
+			status: 'applied',
+			url: 'local:patches/gin.patch'
+		});
 	});
 
 	it('refuses a local patch from a dependency, an unsafe local path and a non-patch file', async () => {
@@ -699,6 +763,25 @@ describe('installLock: patches', () => {
 		expect(result.patches[0]?.status).toBe('failed');
 		expect(result.patches[0]?.reason).toContain('does not match');
 		expect(await fileText(result, blobs, GIN_INSTALLED)).toBe(ginOriginal);
+	});
+
+	it('warns, and records a skip, for a patch whose package the lock does not install', async () => {
+		const fake = fakeHost();
+		const warnings: string[] = [];
+		const result = await installLock(
+			optionsFor(lockOf([]), fake, {
+				patches: new Map([['drupal/gin', [GIN_SPEC]]]),
+				onEvent: (event) => {
+					if (event.severity === 'warn') warnings.push(event.message);
+				}
+			})
+		);
+		expect(result.patches).toMatchObject([
+			{ status: 'skipped', reason: 'package is not in the lock' }
+		]);
+		expect(warnings).toEqual([
+			`patch ${GIN_SPEC.description} not applied: package is not in the lock`
+		]);
 	});
 
 	it('stops the install under exit with a Conflict that names the package and the patch', async () => {

@@ -165,6 +165,27 @@ describe('installPath', () => {
 		);
 	});
 
+	it('places a type named in extra.installer-types by installer-paths, as installers-extender does', () => {
+		const root: RootManifest = {
+			extra: {
+				'installer-types': ['bower-asset', 'npm-asset'],
+				'installer-paths': {
+					'docroot/libraries/{$name}': ['type:drupal-library', 'type:npm-asset']
+				}
+			}
+		};
+		expect(installPath(pkg('npm-asset/dropzone', 'npm-asset'), root)).toBe(
+			'docroot/libraries/dropzone'
+		);
+		// a named type that no path claims stays in vendor, and so does a type that is not named
+		expect(installPath(pkg('bower-asset/x', 'bower-asset'), root)).toBe('vendor/bower-asset/x');
+		expect(
+			installPath(pkg('npm-asset/dropzone', 'npm-asset'), {
+				extra: { 'installer-paths': root.extra!['installer-paths'] }
+			})
+		).toBe('vendor/npm-asset/dropzone');
+	});
+
 	it('refuses not-matching selectors by name', () => {
 		const root: RootManifest = {
 			extra: { 'installer-paths': { 'web/x/{$name}': ['not-matching:drupal/token'] } }
@@ -335,6 +356,29 @@ describe('composer/installers activation', () => {
 			extra: { 'installer-paths': { 'web/plugins/{$name}': ['type:wordpress-plugin'] } }
 		};
 		expect(installPath(wp, root)).toBe('web/plugins/akismet');
+	});
+});
+
+describe('composer/installers WordPress core', () => {
+	const core = pkg('roots/wordpress-no-content', 'wordpress-core');
+
+	it('installs core into the root wordpress-install-dir, as roots/wordpress-core-installer does', () => {
+		expect(installPath(core, { extra: { 'wordpress-install-dir': 'web/wp' } })).toBe('web/wp');
+	});
+
+	it('reads a per-package map, then the package extra, then the default', () => {
+		const mapped = { extra: { 'wordpress-install-dir': { [core.name]: 'site/core' } } };
+		expect(installPath(core, mapped)).toBe('site/core');
+		const own = pkg('roots/wordpress-no-content', 'wordpress-core', {
+			extra: { 'wordpress-install-dir': 'own/wp' }
+		});
+		expect(installPath(own, {})).toBe('own/wp');
+		expect(installPath(core, {})).toBe('wordpress');
+	});
+
+	it('refuses a core directory that leaves the project', () => {
+		const root = { extra: { 'wordpress-install-dir': '../wp' } };
+		expect(codeOf(() => installPath(core, root))).toBe('PolicyDenied');
 	});
 });
 

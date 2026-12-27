@@ -211,6 +211,24 @@ function frameworkPath(pkg: LockedPackage, root: RootManifest, framework: string
 }
 
 /**
+ * roots/wordpress-core-installer's directory for core: the root `wordpress-install-dir` (a string or
+ * a map by package name), then the package's own, then `wordpress`. It does not depend on
+ * composer/installers being active.
+ */
+function wordpressCorePath(pkg: LockedPackage, root: RootManifest): string {
+	const own = (pkg.raw.extra as Record<string, unknown> | undefined)?.['wordpress-install-dir'];
+	const top = coreDirOf(root.extra?.['wordpress-install-dir'], pkg.name);
+	return safePath(top ?? coreDirOf(own, pkg.name) ?? 'wordpress');
+}
+
+function coreDirOf(value: unknown, name: string): string | undefined {
+	if (typeof value === 'string') return value === '' ? undefined : value;
+	if (typeof value !== 'object' || value === null) return undefined;
+	const mapped = (value as Record<string, unknown>)[name];
+	return typeof mapped === 'string' && mapped !== '' ? mapped : undefined;
+}
+
+/**
  * The project-relative directory a locked package installs into, following composer/installers
  * (`extra.installer-paths` first, then its generated type table) and Composer's library path
  * (`vendor-dir/name[/target-dir]`). Drupal types always use the table. Other types use it only
@@ -230,11 +248,25 @@ export function installPath(
 	}
 
 	if (pkg.type.startsWith('drupal-')) return frameworkPath(pkg, root, 'drupal');
+	if (pkg.type === 'wordpress-core') return wordpressCorePath(pkg, root);
 
 	const framework = installersActive(root, options)
 		? frameworkOf(pkg.type, disabledFrameworks(root))
 		: undefined;
 	if (framework !== undefined) return frameworkPath(pkg, root, framework);
+
+	// oomphinc/composer-installers-extender hands the types a root names to installer-paths
+	const extended = root.extra?.['installer-types'];
+	const template =
+		Array.isArray(extended) && extended.includes(pkg.type)
+			? customTemplate(root, pkg)
+			: undefined;
+	if (template !== undefined) {
+		const [vendor = '', name = ''] = pkg.name.split('/');
+		return safePath(
+			render(template, { vendor, type: pkg.type, name: pkg.installerName ?? name })
+		);
+	}
 
 	const targetDir = typeof pkg.raw['target-dir'] === 'string' ? pkg.raw['target-dir'] : '';
 	return safePath([vendorDir, pkg.name, targetDir].filter(Boolean).join('/'));
