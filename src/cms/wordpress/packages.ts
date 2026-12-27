@@ -101,18 +101,6 @@ export const WORDPRESS_CORE: WordPressCore = {
 	digest: 'sha256:050814351b0dd7c57a6753e1f02d56774349cfcaa55dc5164583f67b316d705c'
 };
 
-/**
- * The SQLite drop-in the worker pins in `config/wp-plugins.yml`. Its `db.copy` becomes
- * `wp-content/db.php`.
- */
-export const SQLITE_DROPIN: WordPressSource = {
-	from: 'wporg',
-	type: 'plugin',
-	slug: 'sqlite-database-integration',
-	version: '3.1.3',
-	digest: 'sha256:f6ce35e8419d0b9326221a907627d905e25c2a5ba2afc86492811f14c851efe0'
-};
-
 /** The WordPress.org document that names a slug's latest version. */
 export function wordpressMetadataUrl(kind: WordPressPackageType, slug: string): string {
 	if (!SLUG.test(slug)) throw new TypeError('Invalid WordPress package');

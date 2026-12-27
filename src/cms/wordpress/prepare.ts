@@ -1,5 +1,5 @@
 import { TarLimitError, untarStream } from '@drupflare/untarl';
-import { defaultLimits, gunzip } from '../../archive';
+import { defaultLimits, gunzip, readZipTree } from '../../archive';
 import { drain, guardedFetch } from '../../composer/http';
 import { BudgetMeter, defaultBudget } from '../../core/budget';
 import { BuildsmithError, isBuildsmithError } from '../../core/errors';
@@ -24,8 +24,11 @@ export interface PrepareWordPressOptions {
 	origin: string;
 	/** The core release. `WORDPRESS_CORE` is the worker's pin. */
 	core: WordPressCore;
-	/** The SQLite drop-in plugin, which is copied to `wp-content/db.php` and never activated. */
-	sqlite: WordPressSource;
+	/**
+	 * The driver map `bakeDriver` packs for WordPress, keyed by tree path. It holds the bridge at
+	 * `wp-content/db.php`, which sends queries to the consumer's MySQL translator.
+	 */
+	driver: Readonly<Record<string, string>>;
 	/** Plugins and themes the site runs. Their `Requires Plugins` are resolved from `catalog`. */
 	packages?: readonly WordPressSource[];
 	/** Sources for plugins named by `Requires Plugins` and not in `packages`, keyed by slug. */
@@ -46,7 +49,7 @@ export interface WordPressWarning {
 }
 
 export interface PreparedWordPress {
-	/** Tree entries for core, every package, the drop-in and `wp-config.php`. Store them as a tree. */
+	/** Tree entries for core, every package, the driver and `wp-config.php`. Store them as a tree. */
 	entries: TreeEntry[];
 	core: string;
 	packages: {
@@ -71,17 +74,16 @@ const SALT_NAMES = [
 	'LOGGED_IN_SALT',
 	'NONCE_SALT'
 ] as const;
-const DROPIN_SLUG = 'sqlite-database-integration';
-
 /**
  * Lays out a WordPress site in a tree: core at the root, plugins and themes under `wp-content`,
- * the SQLite drop-in at `wp-content/db.php`, and a `wp-config.php` with eight 64-character salts
- * from the platform CSPRNG. Nothing is installed here; `installWordPress` runs core's installer.
+ * the driver's files (the bridge at `wp-content/db.php`, must-use plugins and shims), and a
+ * `wp-config.php` with eight 64-character salts from the platform CSPRNG. Nothing is installed
+ * here; `installWordPress` runs core's installer.
  *
  * Throws `IntegrityMismatch` for a pinned archive whose digest differs or a core tarball whose
- * version is not the one asked for, `Unsatisfiable` for a dependency no source supplies, and
- * `PolicyDenied` for an origin or prefix that cannot be written into the config. A version the
- * target misses is a warning in the result.
+ * version is not the one asked for, `Unsatisfiable` for a dependency no source supplies or a driver
+ * map without `wp-content/db.php`, and `PolicyDenied` for an origin or prefix that cannot be written
+ * into the config. A version the target misses is a warning in the result.
  */
 export async function prepareWordPress(
 	options: PrepareWordPressOptions
@@ -108,41 +110,37 @@ export async function prepareWordPress(
 		...(options.signal ? { signal: options.signal } : {})
 	};
 
-	const coreFiles = await loadCore(options.core, ctx);
-	const dropin = (await resolvePackages([options.sqlite], {}, ctx)).find(
-		(p) => p.slug === DROPIN_SLUG && p.type === 'plugin'
-	);
-	if (dropin === undefined) {
-		throw new BuildsmithError(
-			'Unsatisfiable',
-			`the SQLite drop-in must be the ${DROPIN_SLUG} plugin`,
-			{ stage: 'plan' }
-		);
-	}
-	const copy = dropin.files.find((f) => f.path === 'db.copy');
-	if (copy === undefined) {
-		throw new BuildsmithError('UnsupportedFeature', `${DROPIN_SLUG} has no db.copy file`, {
-			stage: 'extract',
-			remedy: 'pin a release that ships db.copy'
+	if (options.driver['wp-content/db.php'] === undefined) {
+		throw new BuildsmithError('Unsatisfiable', 'the driver map has no wp-content/db.php', {
+			stage: 'plan',
+			remedy: 'pack the WordPress driver with bakeDriver(sources, { cms: "wordpress" })'
 		});
 	}
+	const coreFiles = await loadCore(options.core, ctx);
 
 	const packages = await resolvePackages(options.packages ?? [], options.catalog ?? {}, ctx);
 	const warnings = requirementWarnings(packages, options.core.version, options.php);
 
 	const files = new Map<string, WordPressFile>();
 	for (const file of coreFiles) files.set(file.path, file);
-	for (const pkg of [...packages, dropin]) {
+	for (const pkg of packages) {
 		for (const file of pkg.files) files.set(`${dirOf(pkg)}/${file.path}`, file);
 	}
-	files.set('wp-content/db.php', {
-		path: 'wp-content/db.php',
-		bytes: copy.bytes,
-		mode: '100644'
-	});
+	for (const [path, text] of Object.entries(options.driver)) {
+		files.set(path, { path, bytes: new TextEncoder().encode(text), mode: '100644' });
+	}
+	const values: Record<string, string> = {
+		DB_NAME: 'wordpress',
+		DB_USER: 'bridge',
+		DB_PASSWORD: '',
+		DB_HOST: 'bridge',
+		...salts()
+	};
 	files.set('wp-config.php', {
 		path: 'wp-config.php',
-		bytes: new TextEncoder().encode(configText(options.origin, prefix, salts())),
+		bytes: new TextEncoder().encode(
+			configText(`'${options.origin}'`, prefix, (name) => `'${values[name]}'`)
+		),
 		mode: '100644'
 	});
 
@@ -195,20 +193,31 @@ async function loadCore(core: WordPressCore, ctx: WordPressFetchContext): Promis
 	const limits = defaultLimits(ctx.meter.budget);
 	const files: WordPressFile[] = [];
 	try {
-		const stream = gunzip(streamOf(doc.bytes), { maxBytes: limits.expandedBytes });
-		for await (const entry of untarStream(stream, {
-			strip: 1,
-			links: 'refuse',
-			maxEntries: limits.entries,
-			maxEntryBytes: limits.entryBytes,
-			maxTotalBytes: limits.expandedBytes
-		})) {
-			if (entry.type !== 'file') continue;
-			files.push({
-				path: entry.path,
-				bytes: await drain(entry.body),
-				mode: (entry.mode & 0o111) !== 0 ? '100755' : '100644'
-			});
+		// wordpress.org ships a zip; a GitHub source archive is gzipped
+		if (doc.bytes[0] === 0x50 && doc.bytes[1] === 0x4b) {
+			for await (const file of readZipTree(doc.bytes, limits, { strip: 'auto' })) {
+				files.push({
+					path: file.path,
+					bytes: file.bytes,
+					mode: (file.mode & 0o111) !== 0 ? '100755' : '100644'
+				});
+			}
+		} else {
+			const stream = gunzip(streamOf(doc.bytes), { maxBytes: limits.expandedBytes });
+			for await (const entry of untarStream(stream, {
+				strip: 1,
+				links: 'refuse',
+				maxEntries: limits.entries,
+				maxEntryBytes: limits.entryBytes,
+				maxTotalBytes: limits.expandedBytes
+			})) {
+				if (entry.type !== 'file') continue;
+				files.push({
+					path: entry.path,
+					bytes: await drain(entry.body),
+					mode: (entry.mode & 0o111) !== 0 ? '100755' : '100644'
+				});
+			}
 		}
 	} catch (error) {
 		throw archiveError(error);
@@ -301,22 +310,23 @@ function salts(): Record<(typeof SALT_NAMES)[number], string> {
 }
 
 /**
- * The text of `wp-config.php`, with the constants the worker's site harness writes. Every value is
- * validated before it reaches this function, so none needs escaping.
+ * The text of `wp-config.php`, with the constants the worker's site harness writes. `home` and
+ * `value` are PHP expressions: `value` renders each database and salt constant. A stock install
+ * passes quoted literals, and a project passes reads from the environment.
  */
-function configText(origin: string, prefix: string, salt: Record<string, string>): string {
+export function configText(home: string, prefix: string, value: (name: string) => string): string {
 	return [
 		'<?php',
-		"define( 'DB_NAME', 'wordpress' );",
-		"define( 'DB_USER', 'bridge' );",
-		"define( 'DB_PASSWORD', '' );",
-		"define( 'DB_HOST', 'bridge' );",
+		`define( 'DB_NAME', ${value('DB_NAME')} );`,
+		`define( 'DB_USER', ${value('DB_USER')} );`,
+		`define( 'DB_PASSWORD', ${value('DB_PASSWORD')} );`,
+		`define( 'DB_HOST', ${value('DB_HOST')} );`,
 		"define( 'DB_CHARSET', 'utf8mb4' );",
 		"define( 'DB_COLLATE', '' );",
-		...SALT_NAMES.map((name) => `define( '${name}', '${salt[name]}' );`),
+		...SALT_NAMES.map((name) => `define( '${name}', ${value(name)} );`),
 		`$table_prefix = '${prefix}';`,
-		`define( 'WP_HOME', '${origin}' );`,
-		`define( 'WP_SITEURL', '${origin}' );`,
+		`define( 'WP_HOME', ${home} );`,
+		`define( 'WP_SITEURL', ${home} );`,
 		"define( 'DISALLOW_FILE_MODS', true );",
 		"define( 'DISABLE_WP_CRON', true );",
 		"define( 'WP_HTTP_BLOCK_EXTERNAL', true );",

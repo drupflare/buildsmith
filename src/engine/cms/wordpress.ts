@@ -3,29 +3,46 @@ import {
 	INSTALL_OPERATION,
 	installWordPress
 } from '../../cms/wordpress/install';
+import { layoutOf, STOCK_LAYOUT, type WordPressLayout } from '../../cms/wordpress/layout';
 import {
-	SQLITE_DROPIN,
 	WORDPRESS_CORE,
 	type WordPressCore,
 	type WordPressSource
 } from '../../cms/wordpress/packages';
 import { prepareWordPress } from '../../cms/wordpress/prepare';
+import { projectConfig, projectDriver, projectEnvironment } from '../../cms/wordpress/project';
+import { readJsonLoose } from '../../composer/json';
+import { phpOnlyTree } from '../../composer/platform-tree';
+import { BudgetMeter } from '../../core/budget';
 import { canonicalDigest } from '../../core/canonical';
 import { BuildsmithError } from '../../core/errors';
 import type { Digest } from '../../core/hash';
-import type { ProvisionRequest, Task } from '../../core/types';
+import type {
+	Plan,
+	Policy,
+	ProvisionRequest,
+	Target,
+	Task,
+	TreeEntry,
+	TreeManifest
+} from '../../core/types';
 import { putBytes } from '../../storage/cas';
+import { installComposer } from '../composer';
 import {
 	pinnedOutput,
+	planSource,
 	recordInstall,
 	requireRunner,
 	siteName,
 	task,
 	textOf,
+	treeOf,
 	type CmsProvision,
 	type Ctx,
+	type EngineHost,
 	type PlanContext
 } from '../context';
+import { newAccumulator } from '../receipt';
 
 /** Input of a WordPress `provision` request. Repositories go in `packages` as `git` sources. */
 export interface WordPressInput {
@@ -65,24 +82,42 @@ function coreFor(version: string): WordPressCore {
 
 async function plan(request: ProvisionRequest, ctx: PlanContext) {
 	const input = wordpressInput(request);
-	if (request.source !== undefined) {
-		throw new BuildsmithError('UnsupportedFeature', 'a WordPress request takes no source', {
+	const sourceTasks = request.source !== undefined ? await planSource(request.source, ctx) : [];
+	const last = sourceTasks[sourceTasks.length - 1];
+	const named = input.packages !== undefined || input.catalog !== undefined || input.core;
+	if (last !== undefined && named) {
+		throw new BuildsmithError(
+			'UnsupportedFeature',
+			'a WordPress project takes its core and plugins from composer.json',
+			{
+				stage: 'plan',
+				remedy: 'require them in composer.json, or drop input.packages, catalog and core'
+			}
+		);
+	}
+	if (!ctx.host.wordpressDriver) {
+		throw new BuildsmithError('ExecutionRequired', 'the host has no WordPress driver', {
 			stage: 'plan',
-			remedy: 'name the repository in input.packages as a git source'
+			remedy: 'set host.wordpressDriver to the map bakeDriver packs for WordPress',
+			detail: { capability: 'wordpress-driver' }
 		});
 	}
+	// layout v1: prepare outputs carry the layout, so an older cached prepare is not reused
 	const key = canonicalDigest({
 		input: input as unknown as Record<string, unknown>,
 		version: request.cms.version,
-		php: request.target.runtime.version
+		php: request.target.runtime.version,
+		...(last ? { source: last.idempotencyKey } : {}),
+		layout: 'v1'
 	});
 	return {
 		policy: ctx.policy,
 		operations: [INSTALL_OPERATION, ACTIVATE_OPERATION],
 		tasks: [
+			...sourceTasks,
 			task('wordpress.prepare', 'layout', 'wordpress-prepare', {
-				inputs: [],
-				outputs: ['tree', 'activate'],
+				...(last ? { needs: [last.id], inputs: [`${last.id}/tree`] } : { inputs: [] }),
+				outputs: ['tree', 'activate', 'layout'],
 				key: `wordpress-prepare:${key}`
 			}),
 			task('wordpress.install', 'execute', 'wordpress-install', {
@@ -95,14 +130,116 @@ async function plan(request: ProvisionRequest, ctx: PlanContext) {
 	};
 }
 
+async function prepareProject(ctx: Ctx, t: Task): Promise<Record<string, Digest>> {
+	const { tree, layout } = await layProject(
+		ctx,
+		await treeOf(ctx, t.needs[0]!),
+		ctx.host.wordpressDriver ?? {}
+	);
+	return {
+		tree,
+		activate: await putBytes(ctx.host.blobs, new TextEncoder().encode('[]')),
+		layout: await putBytes(ctx.host.blobs, new TextEncoder().encode(JSON.stringify(layout)))
+	};
+}
+
+/** Input to {@link prepareWordPressProject}. `driver` is the WordPress driver map bakeDriver packs. */
+export interface PrepareProjectOptions {
+	tree: TreeManifest;
+	driver: Readonly<Record<string, string>>;
+	host: EngineHost;
+	target: Target;
+	policy: Policy;
+	meter: BudgetMeter;
+	signal?: AbortSignal;
+}
+
+/**
+ * Lays a WordPress composer project onto its source tree without installing a site: the project's
+ * own composer install, then the driver under its content directory. Needs no PHP runner. Returns
+ * the prepared tree, which writeTree can write out for a bake.
+ */
+export async function prepareWordPressProject(
+	options: PrepareProjectOptions
+): Promise<TreeManifest> {
+	const ctx = {
+		plan: { target: options.target, policy: options.policy } as Plan,
+		host: options.host,
+		meter: options.meter,
+		clock: Date.now,
+		produced: new Map<string, Digest>(),
+		acc: newAccumulator(),
+		emit: () => undefined,
+		step: () => undefined,
+		...(options.signal ? { signal: options.signal } : {})
+	} as Ctx;
+	const { tree } = await layProject(ctx, options.tree, options.driver);
+	const manifest = await options.host.trees.get(tree);
+	if (manifest === null)
+		throw new BuildsmithError('Unsatisfiable', 'the prepared tree is not in the store', {
+			stage: 'layout'
+		});
+	return manifest;
+}
+
+/** A project's own composer install, with the driver laid under its content directory. */
+async function layProject(
+	ctx: Ctx,
+	base: TreeManifest,
+	driver: Readonly<Record<string, string>>
+): Promise<{ tree: Digest; layout: WordPressLayout }> {
+	const composer = base.entries.find((e) => e.path === 'composer.json');
+	if (composer?.digest === undefined) {
+		throw new BuildsmithError('Unsatisfiable', 'the source tree has no composer.json', {
+			stage: 'layout',
+			remedy: 'point the source at a WordPress project root'
+		});
+	}
+	const composerText = await textOf(ctx.host, composer.digest, 'the composer.json bytes');
+	const lockDigest = base.entries.find((e) => e.path === 'composer.lock')?.digest;
+	const lockText = lockDigest
+		? await textOf(ctx.host, lockDigest, 'the composer.lock bytes')
+		: undefined;
+	const layout = layoutOf(readJsonLoose(composerText, 'composer.json').value);
+	const { manifest } = await installComposer(ctx, {
+		composerText,
+		...(lockText !== undefined ? { lockText } : {}),
+		base
+	});
+	const config = projectConfig(
+		layout,
+		manifest.entries.map((e) => e.path)
+	);
+	const written = {
+		...projectDriver(driver, layout),
+		...(config ? { [config.path]: config.text } : {})
+	};
+	const laid = new Set(Object.keys(written));
+	const entries: TreeEntry[] = [];
+	for (const [path, text] of Object.entries(written)) {
+		const bytes = new TextEncoder().encode(text);
+		const digest = await putBytes(ctx.host.blobs, bytes);
+		entries.push({ path, mode: '100644', size: bytes.byteLength, digest });
+	}
+	const tree = await phpOnlyTree(
+		await ctx.host.trees.put([
+			...manifest.entries.filter((e) => !laid.has(e.path)),
+			...entries
+		]),
+		ctx.host
+	);
+	return { tree: tree.digest, layout };
+}
+
 async function prepare(ctx: Ctx, t: Task): Promise<Record<string, Digest>> {
 	const request = ctx.plan.request as ProvisionRequest;
 	const input = wordpressInput(request);
+	if (request.source !== undefined) return prepareProject(ctx, t);
 	const core = input.core ?? coreFor(request.cms.version);
 	const prepared = await prepareWordPress({
 		origin: input.site.origin,
 		core,
-		sqlite: SQLITE_DROPIN,
+		driver: ctx.host.wordpressDriver ?? {},
 		...(input.packages ? { packages: input.packages } : {}),
 		...(input.catalog ? { catalog: input.catalog } : {}),
 		php: request.target.runtime.version,
@@ -132,15 +269,24 @@ async function prepare(ctx: Ctx, t: Task): Promise<Record<string, Digest>> {
 		ctx.host.blobs,
 		new TextEncoder().encode(JSON.stringify(prepared.activate))
 	);
+	const layout = await putBytes(
+		ctx.host.blobs,
+		new TextEncoder().encode(JSON.stringify(STOCK_LAYOUT))
+	);
 	ctx.acc.assurance = 'prepared';
-	return { tree: tree.digest, activate };
+	return { tree: tree.digest, activate, layout };
 }
 
 async function install(ctx: Ctx): Promise<Record<string, Digest>> {
-	const input = wordpressInput(ctx.plan.request as ProvisionRequest);
+	const request = ctx.plan.request as ProvisionRequest;
+	const input = wordpressInput(request);
 	const runner = requireRunner(ctx, INSTALL_OPERATION);
 	requireRunner(ctx, ACTIVATE_OPERATION);
 	const activate = pinnedOutput(ctx, 'wordpress.prepare', 'activate');
+	const layoutDigest = pinnedOutput(ctx, 'wordpress.prepare', 'layout');
+	const layout = JSON.parse(
+		await textOf(ctx.host, layoutDigest, 'the WordPress layout')
+	) as WordPressLayout;
 	const started = ctx.clock();
 	const outcome = await installWordPress({
 		tree: { digest: pinnedOutput(ctx, 'wordpress.prepare', 'tree') },
@@ -152,6 +298,8 @@ async function install(ctx: Ctx): Promise<Record<string, Digest>> {
 				? { adminPassword: ctx.host.adminPassword }
 				: {})
 		},
+		layout,
+		...(request.source !== undefined ? { env: projectEnvironment(input.site.origin) } : {}),
 		runner,
 		host: ctx.host,
 		meter: ctx.meter,
