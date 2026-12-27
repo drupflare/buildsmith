@@ -1,23 +1,41 @@
 // Builds one Drupal distribution from the worker corpus end to end with the engine, installs it on
-// SQLite through the native runner, and requests its front and login pages. Writes one JSON row.
+// the worker's php-wasm build through the Durable Object driver, and requests its front and login
+// pages through the same build. Writes one JSON row. Only runs under bun; no php binary is involved.
 //
-//   bun scripts/prove-distro.ts --corpus ../worker/config/corpus.yml --id thunder \
+//   bun scripts/prove-distro.ts --corpus ../worker/config/corpus.yml --worker ../worker --id thunder \
 //     --cache <dir> --out <row.json>
-//
-// Needs `php` on PATH with the extensions a Drupal install wants. The cache holds the blobs and can
-// be shared between runs.
 
-import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { parse as parseYaml } from 'yaml';
-import { defaultBudget } from '../src/core/budget';
-import type { Policy, ProvisionRequest } from '../src/core/types';
+import { BudgetMeter, defaultBudget } from '../src/core/budget';
+import type { Policy, ProvisionRequest, TreeHandle } from '../src/core/types';
 import { plan, run } from '../src/engine';
-import { createNativeRunner } from '../src/hosts/node/runner';
+import type { EngineHost } from '../src/engine/context';
 import { createNodeHost } from '../src/hosts/node/store';
+import type { PhpRun } from '../src/php/job';
+import {
+	pageScript,
+	phpOnlyTree,
+	probeTarget,
+	servedTree,
+	visit,
+	wasmInterpreter,
+	wasmRunner,
+	webrootOf,
+	WORKER_DATABASE
+} from './wasm-drupal';
 
-type PageRow = { status?: number; fatal?: boolean; title?: string; bytes?: number };
+type PageRow = {
+	status?: number;
+	location?: string | null;
+	cookies?: string[];
+	fatal?: boolean;
+	title?: string | null;
+	bytes?: number;
+	body?: string | null;
+};
 
 interface Fixture {
 	id: string;
@@ -37,7 +55,7 @@ const PROFILES: Record<string, Known> = {
 	thunder: {
 		profile: 'thunder',
 		template: 'thunder/thunder-project',
-		require: { 'drupal/gin_toolbar': '^3.0' }
+		require: { 'drupal/gin_toolbar': '^3.0', 'drupflare/rom': '0.*' }
 	},
 	farmos: { profile: 'farm', template: 'farmos/project:4.x-dev' },
 	yusaopeny: { profile: 'openy', template: 'ycloudyusa/yusaopeny-project' },
@@ -58,6 +76,7 @@ function flag(name: string): string {
 const id = flag('id');
 const out = resolve(flag('out'));
 const cache = resolve(flag('cache'));
+const worker = resolve(flag('worker'));
 const corpus = parseYaml(readFileSync(flag('corpus'), 'utf8')) as { repos: Fixture[] };
 const fixture = corpus.repos.find((r) => r.id === id);
 const known = PROFILES[id];
@@ -71,12 +90,19 @@ for (const arg of fixture.install_args ?? []) {
 	(forms[pair[1]!] ??= {})[pair[2]!] = pair[3]!;
 }
 
-const php = (code: string) => execFileSync('php', ['-r', code], { encoding: 'utf8' });
-const extensions = JSON.parse(
-	php(
-		'$o = []; foreach (get_loaded_extensions() as $e) $o[strtolower($e)] = PHP_VERSION; echo json_encode($o);'
-	)
-) as Record<string, string>;
+mkdirSync(cache, { recursive: true });
+const started = Date.now();
+const row: Record<string, unknown> = { id, sha: fixture.sha, core: fixture.core, php: 'wasm' };
+const save = () => {
+	row.seconds = Math.round((Date.now() - started) / 1000);
+	writeFileSync(out, `${JSON.stringify(row, null, 2)}\n`);
+};
+const log = (message: string) =>
+	console.log(`${((Date.now() - started) / 1000).toFixed(1)}s ${message}`);
+
+const db = new DatabaseSync(join(cache, `site-${id}-${started}.sqlite`));
+const interpreter = await wasmInterpreter(worker, db);
+const target = await probeTarget(interpreter);
 
 const policy: Policy = {
 	lock: 'prefer',
@@ -93,41 +119,48 @@ const request: ProvisionRequest = {
 	target: {
 		os: 'linux',
 		arch: 'x64',
-		runtime: { name: 'php', version: php('echo PHP_VERSION;'), extensions }
+		runtime: { name: 'php', version: target.phpVersion, extensions: target.extensions }
 	},
 	input: {
 		site: { name: `corpus ${known.profile}` },
 		project: {
 			kind: 'profile',
 			...(known.template ? { template: known.template } : {}),
-			require: { 'drupal/core': fixture.core, ...known.require }
+			// the install goes through the durable object driver, so every tree carries it
+			require: { 'drupal/core': fixture.core, 'drupflare/rom': '0.*', ...known.require }
 		},
 		...(Object.keys(forms).length > 0 ? { forms } : {}),
 		...(fixture.recipe_requires ? { recipeRequires: fixture.recipe_requires } : {})
 	}
 };
 
-mkdirSync(cache, { recursive: true });
-let siteDir = '';
-const host = createNodeHost({ root: join(cache, 'store') });
-host.runner = createNativeRunner({
-	php: 'php',
-	tmpRoot: join(cache, 'jobs', id),
-	host,
-	keep: true,
-	onTree: (dir) => (siteDir = dir)
-});
+const host = createNodeHost({ root: join(cache, 'store') }) as EngineHost;
+const runner = wasmRunner(interpreter, host);
+host.runner = runner;
+host.drupalDatabase = WORKER_DATABASE;
+const env: PhpRun = { runner, host, meter: new BudgetMeter(defaultBudget('latency')) };
 
-const started = Date.now();
-const row: Record<string, unknown> = { id, sha: fixture.sha, core: fixture.core };
-const save = () => {
-	row.seconds = Math.round((Date.now() - started) / 1000);
-	writeFileSync(out, `${JSON.stringify(row, null, 2)}\n`);
-};
+/** Signs in as user 1 with a one-time link, then requests `/` with the session it set. */
+async function signedFront(tree: TreeHandle, webroot: string): Promise<PageRow> {
+	const { link } = (await visit(env, tree, pageScript(webroot, '/', undefined, true))) as {
+		link: string;
+	};
+	const { pathname, search } = new URL(link);
+	const login = (await visit(
+		env,
+		tree,
+		// the bare link only shows the reset form; its login route signs the user in
+		pageScript(webroot, `${pathname}/login${search}`, undefined, false)
+	)) as PageRow;
+	row.signedLogin = { status: login.status, location: login.location };
+	return (await visit(
+		env,
+		tree,
+		pageScript(webroot, '/', (login.cookies ?? []).join('; '), false)
+	)) as PageRow;
+}
 
-const log = (message: string) =>
-	console.log(`${((Date.now() - started) / 1000).toFixed(1)}s ${message}`);
-
+let failed = false;
 try {
 	const built = await plan(request, { host, policy });
 	row.pins = built.pins;
@@ -147,8 +180,33 @@ try {
 	row.core_selected = receipt.selected.find((s) => s.name === 'drupal/core')?.version;
 	row.relaxations = receipt.relaxations;
 	row.remaining = receipt.remaining;
-	if (receipt.outcome === 'complete') await serve(siteDir);
+	if (receipt.outcome === 'complete' && receipt.tree !== undefined) {
+		const installed = await phpOnlyTree({ digest: receipt.tree }, host);
+		const manifest = await host.trees.get(installed.digest);
+		const webroot = manifest === null ? undefined : webrootOf(manifest);
+		if (webroot === undefined) throw new Error('no index.php in the installed tree');
+		const tree = await servedTree(installed, webroot, '', host);
+		const front = (await visit(
+			env,
+			tree,
+			pageScript(webroot, '/', undefined, false)
+		)) as PageRow;
+		row.front = front;
+		log(`/ ${front.status} ${front.title ?? ''}`);
+		const login = (await visit(
+			env,
+			tree,
+			pageScript(webroot, '/user/login', undefined, false)
+		)) as PageRow;
+		row.login = login;
+		log(`/user/login ${login.status} ${login.title ?? ''}`);
+		if (front.status === 403) {
+			row.signedFront = await signedFront(tree, webroot);
+			log(`signed / ${(row.signedFront as PageRow).status}`);
+		}
+	}
 } catch (error) {
+	failed = true;
 	row.outcome = 'threw';
 	row.error = String(error instanceof Error ? (error.stack ?? error.message) : error);
 }
@@ -160,91 +218,13 @@ const frontOk =
 	front?.status === 200
 		? !front.fatal
 		: front?.status === 403 && signed?.status === 200 && !signed.fatal;
-row.ok = row.outcome === 'complete' && frontOk === true && login?.status === 200 && !login.fatal;
+row.ok =
+	!failed &&
+	row.outcome === 'complete' &&
+	frontOk === true &&
+	login?.status === 200 &&
+	!login.fatal;
+db.close();
 save();
 log(`ok=${row.ok} outcome=${row.outcome}`);
 process.exit(row.ok ? 0 : 1);
-
-/** Serves the installed tree with PHP's own server and records what two pages answer. */
-async function serve(root: string): Promise<void> {
-	const web = ['web', 'docroot', 'html'].find((dir) => {
-		try {
-			readFileSync(join(root, dir, 'index.php'));
-			return true;
-		} catch {
-			return false;
-		}
-	});
-	if (!web) throw new Error(`no index.php under ${root}`);
-	const port = 8000 + Math.floor(Math.random() * 1000);
-	const server = spawn(
-		'php',
-		['-d', 'memory_limit=512M', '-S', `127.0.0.1:${port}`, '.ht.router.php'],
-		{ cwd: join(root, web), stdio: ['ignore', 'ignore', 'pipe'] }
-	);
-	let stderr = '';
-	server.stderr
-		.setEncoding('utf8')
-		.on('data', (chunk) => (stderr = (stderr + chunk).slice(-4000)));
-	try {
-		await new Promise((done) => setTimeout(done, 1000));
-		for (const [key, path] of [
-			['front', '/'],
-			['login', '/user/login']
-		] as const) {
-			const response = await fetch(`http://127.0.0.1:${port}${path}`, {
-				signal: AbortSignal.timeout(300_000)
-			});
-			const body = await response.text();
-			row[key] = {
-				status: response.status,
-				fatal: /Fatal error|Uncaught/.test(body),
-				title: /<title>([^<]*)<\/title>/.exec(body)?.[1]?.trim(),
-				bytes: body.length,
-				...(response.ok ? {} : { body: body.slice(0, 1500) })
-			};
-			log(`${path} ${response.status} ${(row[key] as { title?: string }).title ?? ''}`);
-		}
-		if ((row.front as PageRow).status === 403) {
-			row.signedFront = await signedFront(root, web, port);
-			log(`signed / ${(row.signedFront as PageRow).status}`);
-		}
-		row.serverErrors = stderr
-			.split('\n')
-			.filter((line) => /PHP (Fatal|Warning|Parse)|Uncaught/.test(line))
-			.slice(0, 20);
-	} finally {
-		server.kill('SIGKILL');
-	}
-}
-
-/** Signs in as user 1 with a drush one-time link on this copy, then requests `/` with the session. */
-async function signedFront(root: string, web: string, port: number): Promise<PageRow> {
-	const base = `http://127.0.0.1:${port}`;
-	const output = execFileSync(
-		'php',
-		[
-			'-d',
-			'memory_limit=512M',
-			join(root, 'vendor', 'bin', 'drush.php'),
-			'uli',
-			`--uri=${base}`,
-			'--no-browser'
-		],
-		{ cwd: join(root, web), encoding: 'utf8' }
-	);
-	const link = output.trim().split('\n').pop() ?? '';
-	const login = await fetch(link, { redirect: 'manual' });
-	const cookie = login.headers
-		.getSetCookie()
-		.map((c) => c.split(';')[0])
-		.join('; ');
-	const response = await fetch(`${base}/`, { headers: { cookie } });
-	const body = await response.text();
-	return {
-		status: response.status,
-		fatal: /Fatal error|Uncaught/.test(body),
-		title: /<title>([^<]*)<\/title>/.exec(body)?.[1]?.trim(),
-		bytes: body.length
-	};
-}
