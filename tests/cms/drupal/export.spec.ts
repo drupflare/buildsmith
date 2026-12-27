@@ -1,17 +1,57 @@
 import { untarStream } from '@drupflare/untarl';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { decodeBundle, MAX_BUNDLE_BYTES } from '../../../src/cms/drupal/bundle';
 import {
 	countRows,
 	exportBundle,
 	isRuntimeFile,
+	scrubSiteRow,
 	type ExportBundleOptions
 } from '../../../src/cms/drupal/export';
 import type { Digest } from '../../../src/core/hash';
 import { createMemoryHost } from '../../../src/hosts/memory';
 import { putBytes } from '../../../src/storage/cas';
-import type { DbExporter } from '../../../src/storage/sqlite-dump';
+import { openDbExporter, type DbExporter } from '../../../src/storage/sqlite-dump';
 import { makeTree } from '../../utils/tree';
+
+describe('scrubSiteRow', () => {
+	const build = () => {
+		const db = new DatabaseSync(':memory:');
+		db.exec(`
+			CREATE TABLE key_value (collection TEXT, name TEXT, value BLOB);
+			CREATE TABLE sessions (sid TEXT);
+			CREATE TABLE cache_bootstrap (cid TEXT, data BLOB);
+		`);
+		const put = db.prepare('INSERT INTO key_value VALUES (?, ?, ?)');
+		put.run('state', 'system.cron_key', Buffer.from('s:3:"old";'));
+		put.run('state', 'system.private_key', Buffer.from('s:3:"old";'));
+		put.run('state', 'system.theme', Buffer.from('s:3:"old";'));
+		db.exec("INSERT INTO sessions VALUES ('s1')");
+		db.exec("INSERT INTO cache_bootstrap VALUES ('state', x'00'), ('module', x'00')");
+		return db;
+	};
+
+	it('drops sessions and the private key and replaces the cron key', async () => {
+		const source = build();
+		const exporter = openDbExporter({
+			exec: (query) => ({ toArray: () => source.prepare(query).all() })
+		});
+		const stream = (await exporter.dump(undefined, scrubSiteRow)) as ReadableStream<Uint8Array>;
+		const restored = new DatabaseSync(':memory:');
+		restored.exec(await new Response(stream).text());
+		const rows = restored
+			.prepare('SELECT name, CAST(value AS TEXT) AS v FROM key_value ORDER BY name')
+			.all() as { name: string; v: string }[];
+		expect(rows.map((r) => r.name)).toEqual(['system.cron_key', 'system.theme']);
+		expect(rows[0]!.v).toMatch(/^s:74:"[A-Za-z0-9_-]{74}";$/);
+		expect(rows[1]!.v).toBe('s:3:"old";');
+		expect(restored.prepare('SELECT COUNT(*) AS n FROM sessions').get()).toEqual({ n: 0 });
+		expect(restored.prepare('SELECT cid FROM cache_bootstrap').all()).toEqual([
+			{ cid: 'module' }
+		]);
+	});
+});
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

@@ -9,12 +9,19 @@ export interface DatabaseFile {
 	bytes(): Promise<Uint8Array>;
 }
 
+/** Rewrites or drops one row of a dump, given its SQL literals in column order; null drops it. */
+export type RowFilter = (
+	table: string,
+	columns: readonly string[],
+	values: string[]
+) => string[] | null;
+
 /** Turns a sqlite database file into logical dump text: `CREATE` and `INSERT` statements. */
 export interface DbExporter {
 	/** True when `dump` reads a database that is already open, so it takes no file. */
 	readonly live?: boolean;
-	/** `db` is left out only for an exporter that is `live`. */
-	dump(db?: DatabaseFile): Promise<ReadableStream<Uint8Array> | Uint8Array>;
+	/** `db` is left out only for an exporter that is `live`. Every row passes through `filter`. */
+	dump(db?: DatabaseFile, filter?: RowFilter): Promise<ReadableStream<Uint8Array> | Uint8Array>;
 }
 
 const MAGIC = new TextEncoder().encode('SQLite format 3\0');
@@ -115,13 +122,13 @@ interface Table {
  */
 export function sqliteDbExporter(): DbExporter {
 	return {
-		async dump(db) {
+		async dump(db, filter) {
 			if (!db) throw corrupt('there is no database file to read');
 			const bytes = await db.bytes();
 			try {
 				const file = openDatabase(bytes);
 				const { tables, tail } = plan(file);
-				return toStream(statements(file, tables, tail));
+				return toStream(statements(file, tables, tail, filter));
 			} catch (error) {
 				throw asCorrupt(error);
 			}
@@ -144,7 +151,7 @@ export function openDbExporter(sql: OpenDatabase): DbExporter {
 	const rows = (query: string) => sql.exec(query).toArray();
 	return {
 		live: true,
-		async dump() {
+		async dump(_db, filter) {
 			const tables: { name: string; sql: string; columns: string[] }[] = [];
 			const tail: string[] = [];
 			const schema = rows(
@@ -164,7 +171,7 @@ export function openDbExporter(sql: OpenDatabase): DbExporter {
 					columns: columns.filter((c) => !c.generated).map((c) => c.name)
 				});
 			}
-			return toStream(liveStatements(rows, tables, tail));
+			return toStream(liveStatements(rows, tables, tail, filter));
 		}
 	};
 }
@@ -172,7 +179,8 @@ export function openDbExporter(sql: OpenDatabase): DbExporter {
 function* liveStatements(
 	rows: (query: string) => Record<string, unknown>[],
 	tables: { name: string; sql: string; columns: string[] }[],
-	tail: string[]
+	tail: string[],
+	filter?: RowFilter
 ): Generator<string> {
 	yield 'PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n';
 	for (const table of tables) {
@@ -181,8 +189,9 @@ function* liveStatements(
 		else yield table.sql;
 		const list = table.columns.map(quote).join(',');
 		for (const row of rows(`SELECT ${list} FROM ${quote(table.name)}`)) {
-			const values = table.columns.map((column) => liveLiteral(row[column]));
-			yield `INSERT INTO ${quote(table.name)} VALUES(${values.join(',')});\n`;
+			const all = table.columns.map((column) => liveLiteral(row[column]));
+			const values = filter ? filter(table.name, table.columns, all) : all;
+			if (values) yield `INSERT INTO ${quote(table.name)} VALUES(${values.join(',')});\n`;
 		}
 	}
 	yield* tail;
@@ -236,8 +245,8 @@ function openDatabase(bytes: Uint8Array): Database {
 const WORD = /[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*/y;
 
 // the dump copies each schema sql into a file that sqlite3 runs, so an entry must be one CREATE.
-// answers the statement with its terminator
-function terminated(type: string, name: string, sql: string): string {
+// answers the statement with its terminator. Also the check for a schema entry a caller runs itself.
+export function terminated(type: string, name: string, sql: string): string {
 	const deny = (why: string) =>
 		new BuildsmithError('PolicyDenied', `the schema entry ${name} ${why}`, {
 			stage: 'publish',
@@ -374,14 +383,21 @@ function plan(file: Database): { tables: Table[]; tail: string[] } {
 	return { tables, tail };
 }
 
-function* statements(file: Database, tables: Table[], tail: string[]): Generator<string> {
+function* statements(
+	file: Database,
+	tables: Table[],
+	tail: string[],
+	filter?: RowFilter
+): Generator<string> {
 	yield 'PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n';
 	for (const table of tables) {
 		// the engine creates sqlite_sequence with the first AUTOINCREMENT table
 		if (table.name === 'sqlite_sequence') yield 'DELETE FROM sqlite_sequence;\n';
 		else yield table.sql;
+		const columns = table.shape.columns.filter((c) => !c.generated).map((c) => c.name);
 		for (const cell of walk(file, table.root, table.shape.withoutRowid, 0)) {
-			yield insertOf(table, cell);
+			const statement = insertOf(table, cell, columns, filter);
+			if (statement) yield statement;
 		}
 	}
 	yield* tail;
@@ -425,8 +441,15 @@ function schemaOf(file: Database): SchemaEntry[] {
 	return entries;
 }
 
-function insertOf(table: Table, cell: Cell): string {
-	const values = rowLiterals(table.shape, cell.rowid, decodeRecord(cell.payload));
+function insertOf(
+	table: Table,
+	cell: Cell,
+	columns: readonly string[],
+	filter?: RowFilter
+): string | null {
+	const all = rowLiterals(table.shape, cell.rowid, decodeRecord(cell.payload));
+	const values = filter ? filter(table.name, columns, all) : all;
+	if (!values) return null;
 	const list = values.length > 0 ? `VALUES(${values.join(',')})` : 'DEFAULT VALUES';
 	return `INSERT INTO ${quote(table.name)} ${list};\n`;
 }

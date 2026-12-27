@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MAX_BUNDLE_BYTES } from '../../cms/drupal/bundle';
 import { BuildsmithError } from '../../core/errors';
-import type { DatabaseFile, DbExporter } from '../../storage/sqlite-dump';
+import {
+	sqliteDbExporter,
+	type DatabaseFile,
+	type DbExporter,
+	type RowFilter
+} from '../../storage/sqlite-dump';
 
 /** Options for {@link nativeDbExporter}. */
 export interface NativeDbExporterOptions {
@@ -24,7 +29,9 @@ export interface NativeDbExporterOptions {
 export function nativeDbExporter(options: NativeDbExporterOptions = {}): DbExporter {
 	const sqlite3 = options.sqlite3 ?? 'sqlite3';
 	return {
-		async dump(db: DatabaseFile) {
+		async dump(db: DatabaseFile, filter?: RowFilter) {
+			// the cli cannot filter rows, and a filtered dump must never keep what was to go
+			if (filter) return sqliteDbExporter().dump(db, filter);
 			const dir = await mkdtemp(join(options.tmpRoot ?? tmpdir(), 'buildsmith-db-'));
 			try {
 				const file = join(dir, 'site.sqlite');

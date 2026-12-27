@@ -3,7 +3,7 @@ import { BuildsmithError } from '../../core/errors';
 import { createHasher, toHex, type Digest } from '../../core/hash';
 import type { Host, TreeHandle } from '../../core/types';
 import { readBytes } from '../../storage/cas';
-import type { DatabaseFile, DbExporter } from '../../storage/sqlite-dump';
+import type { DatabaseFile, DbExporter, RowFilter } from '../../storage/sqlite-dump';
 import {
 	BUNDLE_VERSION,
 	bundleStream,
@@ -11,6 +11,35 @@ import {
 	type BundleHeader,
 	type StreamSection
 } from './bundle';
+
+/** 55 random bytes as base64url, the form Drupal writes a cron key in. */
+function newCronKey(): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(55));
+	return btoa(String.fromCharCode(...bytes))
+		.replaceAll('+', '-')
+		.replaceAll('/', '_')
+		.replace(/=+$/, '');
+}
+
+/**
+ * Keeps what makes the build site itself out of a bundle. Sessions and the private key are dropped;
+ * Drupal mints a new private key on first use. The cron key is replaced, since Drupal makes one only
+ * at install. The cached copy of state goes too, or it would bring the old keys back.
+ */
+export const scrubSiteRow: RowFilter = (table, columns, values) => {
+	const at = (name: string) => values[columns.indexOf(name)];
+	if (table === 'sessions') return null;
+	if (table === 'cache_bootstrap' && at('cid') === "'state'") return null;
+	if (table !== 'key_value' || at('collection') !== "'state'") return values;
+	if (at('name') === "'system.private_key'") return null;
+	if (at('name') !== "'system.cron_key'") return values;
+	const key = newCronKey();
+	const serialized = `s:${key.length}:"${key}";`;
+	const blob = `X'${Array.from(serialized, (c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('')}'`;
+	return values.map((value, i) =>
+		columns[i] !== 'value' ? value : value.startsWith("'") ? `'${serialized}'` : blob
+	);
+};
 
 /** Paths under the files directory that never go into `files.tar`: the database and the PHP cache. */
 export function isRuntimeFile(relative: string): boolean {
@@ -189,7 +218,7 @@ export async function exportBundle(options: ExportBundleOptions): Promise<Export
 	}
 	const source =
 		options.databasePath === undefined ? undefined : await databaseFile(options.databasePath);
-	const sql = await collect(await options.exporter.dump(source), MAX_BUNDLE_BYTES);
+	const sql = await collect(await options.exporter.dump(source, scrubSiteRow), MAX_BUNDLE_BYTES);
 	const rows = countRows(sql);
 	if (rows === 0) {
 		throw new BuildsmithError('IntegrityMismatch', 'the database dump holds no rows', {
