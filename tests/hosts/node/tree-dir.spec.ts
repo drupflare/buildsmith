@@ -117,6 +117,32 @@ describe('writeTree and readTree', () => {
 		});
 	});
 
+	it('reads a large tree with several files in flight, at most 32, and keeps path order', async () => {
+		const dir = newRoot();
+		const inner = createFsBlobStore(newRoot());
+		let inFlight = 0;
+		let peak = 0;
+		const blobs = {
+			...inner,
+			async putVerified(...args: Parameters<typeof inner.putVerified>) {
+				inFlight++;
+				peak = Math.max(peak, inFlight);
+				try {
+					return await inner.putVerified(...args);
+				} finally {
+					inFlight--;
+				}
+			}
+		};
+		const names = Array.from({ length: 80 }, (_, i) => `f${String(i).padStart(3, '0')}.txt`);
+		for (const [i, name] of names.entries()) writeFileSync(join(dir, name), `content ${i}`);
+
+		const manifest = await readTree(dir, { blobs });
+		expect(manifest.entries.map((e) => e.path)).toEqual(names);
+		expect(peak).toBeGreaterThan(1);
+		expect(peak).toBeLessThanOrEqual(32);
+	});
+
 	it('refuses names a checkout would fold into .git, before writing or reading anything', async () => {
 		const host = { blobs: createFsBlobStore(newRoot()) };
 		const dir = newRoot();

@@ -23,6 +23,7 @@ export interface WriteTreeResult {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const READ_CONCURRENCY = 32;
 
 /**
  * Writes a manifest to a directory, with each file's mode. Content comes from `host.blobs` and is
@@ -94,16 +95,24 @@ export async function readTree(dir: string, host: Pick<Host, 'blobs'>): Promise<
 	);
 	for (const { path } of found) for (const part of path.split('/')) assertSafeName(part);
 
-	const entries: TreeEntry[] = [];
-	for (const { path, mode } of found) {
+	const readOne = async (path: string, mode: TreeEntry['mode']): Promise<TreeEntry> => {
 		const bytes = (await files.read(path)) ?? new Uint8Array();
 		const digest = await putBytes(host.blobs, bytes);
 		const size = bytes.byteLength;
-		entries.push(
-			mode === '120000'
-				? { path, mode, size, digest, target: decoder.decode(bytes) }
-				: { path, mode, size, digest }
+		return mode === '120000'
+			? { path, mode, size, digest, target: decoder.decode(bytes) }
+			: { path, mode, size, digest };
+	};
+	const entries: TreeEntry[] = [];
+	for (let at = 0; at < found.length; at += READ_CONCURRENCY) {
+		const settled = await Promise.allSettled(
+			found.slice(at, at + READ_CONCURRENCY).map(({ path, mode }) => readOne(path, mode))
 		);
+		// the first failure in path order, as a serial read would have thrown
+		for (const result of settled) {
+			if (result.status === 'rejected') throw result.reason;
+			entries.push(result.value);
+		}
 	}
 	return buildManifest(entries);
 }
