@@ -1,15 +1,19 @@
 import { tarStream, type TarWriteEntry } from '@drupflare/untarl';
-import { sha512 } from '@noble/hashes/sha2.js';
+import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { zipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gzip } from '../../src/archive/gzip';
 import { isBuildsmithError } from '../../src/core/errors';
+import type { BuildEvent } from '../../src/core/types';
 import {
 	discoverLibraries,
+	installLibraries,
+	listLibraries,
 	parseComposerLibraries,
 	prepareLibraries,
-	type LibraryDeclaration
+	type LibraryDeclaration,
+	type LibraryInventory
 } from '../../src/libraries';
 import { createMemoryBlobStore } from '../../src/storage/cas';
 
@@ -402,5 +406,432 @@ describe('failures and offline', () => {
 			]
 		}).catch((error: unknown) => error);
 		expect(isBuildsmithError(failure, 'PolicyDenied')).toBe(true);
+	});
+});
+
+const POPPER_YML = 'popper:\n  js:\n    /libraries/popper/popper.js: {}\n';
+const sri256 = (bytes: Uint8Array) => `sha256-${b64(sha256(bytes))}`;
+const byName = (inv: LibraryInventory, name: string) => inv.items.find((i) => i.name === name);
+
+/** A tree of text files and the bytes of each path, without the network. */
+function treeOf(files: Record<string, string>) {
+	const entries = Object.entries(files).map(([path, text]) => ({
+		path,
+		mode: '100644' as const,
+		size: enc(text).byteLength
+	}));
+	return { entries, read: async (path: string) => enc(files[path] ?? '') };
+}
+
+/** Serves one npm version: its registry document, with a digest, and its tarball. Returns the digest. */
+async function servePackage(
+	net: ReturnType<typeof fakeFetch>,
+	pkg: string,
+	version: string,
+	files: Record<string, string>
+): Promise<string> {
+	const tgz = await targz(
+		Object.fromEntries(Object.entries(files).map(([p, t]) => [`package/${p}`, t]))
+	);
+	const tarball = `https://registry.npmjs.org/${pkg}/-/${pkg}-${version}.tgz`;
+	const integrity = sri512(tgz);
+	net.served.set(
+		`https://registry.npmjs.org/${pkg}/${version}`,
+		enc(
+			JSON.stringify({
+				version,
+				license: 'MIT',
+				homepage: `https://example.org/${pkg}`,
+				description: `${pkg} test package`,
+				dist: {
+					tarball,
+					integrity,
+					unpackedSize: 1234,
+					fileCount: Object.keys(files).length
+				}
+			})
+		)
+	);
+	net.served.set(tarball, tgz);
+	return integrity;
+}
+
+describe('listing libraries', () => {
+	it('marks a library required when an enabled module wants it and optional when a disabled one does', async () => {
+		const { entries, read } = treeOf({
+			'modules/contrib/webform/webform.libraries.yml': LIBRARIES_YML,
+			'modules/contrib/extra/extra.libraries.yml': POPPER_YML,
+			'config/sync/core.extension.yml': 'module:\n  webform: 0\n'
+		});
+		const inv = await listLibraries({ entries, read, offline: true });
+		expect(inv.enabled).toBe('known');
+		expect(byName(inv, 'chosen')).toMatchObject({
+			level: 'required',
+			status: 'unavailable',
+			where: 'libraries/chosen',
+			files: ['chosen.jquery.js'],
+			wantedBy: [{ module: 'webform', kind: 'libraries', enabled: true }]
+		});
+		expect(byName(inv, 'popper')).toMatchObject({
+			level: 'optional',
+			wantedBy: [{ module: 'extra', enabled: false, required: false }]
+		});
+	});
+
+	it('treats every wanting module as required, and says so, when the tree shows no enablement', async () => {
+		const { entries, read } = treeOf({
+			'modules/webform/webform.libraries.yml': LIBRARIES_YML
+		});
+		const inv = await listLibraries({ entries, read, offline: true });
+		expect(inv.enabled).toBe('unknown');
+		expect(byName(inv, 'chosen')).toMatchObject({
+			level: 'required',
+			wantedBy: [{ module: 'webform', enabled: null }]
+		});
+	});
+
+	it('does not count core defaults or a profile without an install list as enablement', async () => {
+		const { entries, read } = treeOf({
+			'modules/contrib/webform/webform.libraries.yml': LIBRARIES_YML,
+			'web/core/config/install/core.extension.yml': 'module:\n  node: 0\n',
+			'web/core/profiles/standard/standard.info.yml': 'type: profile\ninstall:\n  - node\n',
+			'modules/contrib/trash/tests/profiles/t/t.info.yml':
+				'type: profile\ninstall:\n  - trash\n',
+			'profiles/contrib/p/p.info.yml': 'type: profile\ninstall:\n  theme: x\n'
+		});
+		const inv = await listLibraries({ entries, read, offline: true });
+		expect(inv.enabled).toBe('unknown');
+		expect(byName(inv, 'chosen')?.level).toBe('required');
+	});
+
+	it('pins a CDN file to its npm tarball and records the registry metadata', async () => {
+		const net = fakeFetch();
+		const integrity = await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const { entries, read } = treeOf({
+			'modules/contrib/bar/bar.libraries.yml':
+				'bar:\n  js:\n    https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js: { type: external }\n'
+		});
+		const inv = await listLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			entries,
+			read
+		});
+		expect(byName(inv, 'nprogress')).toMatchObject({
+			id: 'nprogress',
+			level: 'optional',
+			status: 'missing',
+			version: '0.2.0',
+			license: 'MIT',
+			unpackedBytes: null,
+			fileCount: null,
+			largestFileBytes: null,
+			where: 'libraries/nprogress',
+			files: ['nprogress.js'],
+			source: {
+				kind: 'npm',
+				package: 'nprogress',
+				version: '0.2.0',
+				files: ['nprogress.js'],
+				integrity
+			}
+		});
+	});
+
+	it('marks a GitHub remote unavailable, because a commit is not a digest', async () => {
+		const { entries, read } = treeOf({
+			'modules/contrib/x/x.libraries.yml':
+				'chosen:\n  remote: https://github.com/harvesthq/chosen\n  version: 1.8.7\n  js:\n    /libraries/chosen/chosen.jquery.js: {}\n'
+		});
+		const inv = await listLibraries({ entries, read, offline: true });
+		expect(byName(inv, 'chosen')).toMatchObject({
+			status: 'unavailable',
+			reason: expect.stringMatching(/commit/),
+			source: { kind: 'github', repo: 'harvesthq/chosen', ref: '1.8.7' }
+		});
+	});
+
+	it('takes an exact version a module package.json declares for a library of the same name', async () => {
+		const net = fakeFetch();
+		const integrity = await servePackage(net, 'chosen', '1.8.7', { 'chosen.jquery.js': 'c' });
+		const { entries, read } = treeOf({
+			'modules/contrib/x/x.libraries.yml': LIBRARIES_YML,
+			'modules/contrib/x/package.json': JSON.stringify({ dependencies: { chosen: '1.8.7' } })
+		});
+		const inv = await listLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			entries,
+			read
+		});
+		expect(byName(inv, 'chosen')).toMatchObject({
+			status: 'missing',
+			unpackedBytes: 1234,
+			fileCount: 1,
+			source: { kind: 'npm', package: 'chosen', version: '1.8.7', integrity }
+		});
+	});
+
+	it('lists a library with no source as unavailable, and gives PHP asks and local directories', async () => {
+		const { entries, read } = treeOf({
+			'modules/contrib/a/a.module':
+				"<?php\nfunction a_requirements($phase) { return []; }\n$p = DRUPAL_ROOT . '/libraries/popper/popper.js';\n",
+			'modules/contrib/b/b.module': "<?php\n$p = '/libraries/tippy/tippy.js';\n",
+			'modules/contrib/c/c.module': "<?php\n$d = __DIR__ . '/node_modules/x';\n"
+		});
+		const inv = await listLibraries({ entries, read, offline: true });
+		expect(byName(inv, 'popper')).toMatchObject({
+			level: 'required',
+			status: 'unavailable',
+			reason: expect.stringMatching(/no source/),
+			wantedBy: [{ module: 'a', kind: 'php', required: true }]
+		});
+		expect(byName(inv, 'tippy')).toMatchObject({
+			level: 'optional',
+			wantedBy: [{ module: 'b', kind: 'php', required: false }]
+		});
+		expect(inv.localDirs).toEqual([
+			{ module: 'c', file: 'modules/contrib/c/c.module', dir: 'node_modules' }
+		]);
+	});
+
+	it('returns JSON that survives a round trip unchanged', async () => {
+		const { entries, read } = treeOf({
+			'modules/contrib/webform/webform.libraries.yml': LIBRARIES_YML
+		});
+		const inv = await listLibraries({ entries, read, offline: true });
+		expect(JSON.parse(JSON.stringify(inv))).toEqual(inv);
+	});
+});
+
+describe('installing chosen libraries', () => {
+	it('gives each library its own bar, ended at done equal to total', async () => {
+		const net = fakeFetch();
+		const integrity = await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const events: BuildEvent[] = [];
+		await installLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			onEvent: (event) => events.push(event),
+			items: [
+				{
+					name: 'nprogress',
+					source: {
+						kind: 'npm',
+						package: 'nprogress',
+						version: '0.2.0',
+						files: ['nprogress.js'],
+						integrity
+					}
+				},
+				{ name: 'gone' }
+			]
+		});
+		const bars = events.filter((event) => event.sub);
+		expect(new Set(bars.map((event) => event.sub!.key))).toEqual(
+			new Set(['library:nprogress', 'library:gone'])
+		);
+		for (const name of ['nprogress', 'gone']) {
+			const last = bars.filter((event) => event.sub!.key === `library:${name}`).at(-1)!;
+			expect(last.sub!.done).toBe(last.sub!.total);
+		}
+		expect(bars.every((event) => event.severity === 'debug')).toBe(true);
+	});
+
+	it('installs a chosen npm item and verifies the digest the listing stored', async () => {
+		const net = fakeFetch();
+		const integrity = await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const result = await installLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			items: [
+				{
+					name: 'nprogress',
+					source: {
+						kind: 'npm',
+						package: 'nprogress',
+						version: '0.2.0',
+						files: ['nprogress.js'],
+						integrity
+					}
+				}
+			]
+		});
+		expect(result.packages).toEqual([
+			expect.objectContaining({
+				name: 'nprogress',
+				version: '0.2.0',
+				mount: 'libraries/nprogress',
+				outsideWebroot: false,
+				entries: [
+					expect.objectContaining({ path: 'libraries/nprogress/nprogress.js', size: 2 })
+				]
+			})
+		]);
+		expect(result.results[0]).toMatchObject({
+			name: 'nprogress',
+			status: 'installed',
+			version: '0.2.0',
+			fileCount: 1,
+			bytes: 2,
+			largestFileBytes: 2
+		});
+	});
+
+	it('refuses an item whose bytes do not match its digest and still installs the others', async () => {
+		const net = fakeFetch();
+		await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const good = await servePackage(net, 'chosen', '1.8.7', { 'chosen.jquery.js': 'c' });
+		const result = await installLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			items: [
+				{
+					name: 'nprogress',
+					source: {
+						kind: 'npm',
+						package: 'nprogress',
+						version: '0.2.0',
+						integrity: sri512(enc('other'))
+					}
+				},
+				{
+					name: 'chosen',
+					source: { kind: 'npm', package: 'chosen', version: '1.8.7', integrity: good }
+				}
+			]
+		});
+		expect(result.results.map((r) => [r.name, r.status])).toEqual([
+			['nprogress', 'unavailable'],
+			['chosen', 'installed']
+		]);
+		expect(result.results[0]!.reason).toMatch(/does not match/);
+	});
+
+	it('marks an item with a file over the file limit unavailable', async () => {
+		const net = fakeFetch();
+		const integrity = await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const result = await installLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			items: [
+				{
+					name: 'nprogress',
+					source: { kind: 'npm', package: 'nprogress', version: '0.2.0', integrity }
+				}
+			],
+			limits: { fileBytes: 1, listBytes: 2 * 1024 * 1024 }
+		});
+		expect(result.results[0]).toMatchObject({
+			status: 'unavailable',
+			reason: expect.stringMatching(/file limit/)
+		});
+		expect(result.packages).toEqual([]);
+	});
+
+	it('marks an item whose file list is over the list limit unavailable', async () => {
+		const net = fakeFetch();
+		const integrity = await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const result = await installLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			items: [
+				{
+					name: 'nprogress',
+					source: { kind: 'npm', package: 'nprogress', version: '0.2.0', integrity }
+				}
+			],
+			limits: { fileBytes: 8 * 1024 * 1024, listBytes: 10 }
+		});
+		expect(result.results[0]).toMatchObject({
+			status: 'unavailable',
+			reason: expect.stringMatching(/file list/)
+		});
+	});
+
+	it('refuses an arbitrary URL and a version range, and takes an exact npm name@version', async () => {
+		const net = fakeFetch();
+		await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const result = await installLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			items: [
+				{
+					name: 'a',
+					source: {
+						kind: 'url',
+						url: 'https://example.org/a.zip',
+						integrity: sri512(enc('a'))
+					}
+				},
+				{ name: 'b', npm: 'nprogress@^0.2.0' },
+				{ name: 'nprogress', npm: 'nprogress@0.2.0' }
+			]
+		});
+		expect(result.results.map((r) => [r.name, r.status])).toEqual([
+			['a', 'unavailable'],
+			['b', 'unavailable'],
+			['nprogress', 'installed']
+		]);
+		expect(result.results[0]!.reason).toMatch(/URL/);
+		expect(result.results[1]!.reason).toMatch(/exact/);
+	});
+
+	it('installs an upload whose digest matches, and refuses one that does not', async () => {
+		const bytes = zipOf({ 'x.js': 'x' });
+		const result = await installLibraries({
+			host: { fetch: fakeFetch().fetch as typeof fetch, blobs: createMemoryBlobStore() },
+			items: [
+				{ name: 'up', upload: { bytes, integrity: sri256(bytes) } },
+				{ name: 'bad', upload: { bytes, integrity: sri256(enc('no')) } }
+			]
+		});
+		expect(result.results.map((r) => [r.name, r.status])).toEqual([
+			['up', 'installed'],
+			['bad', 'unavailable']
+		]);
+		expect(result.packages[0]?.entries.map((e) => e.path)).toEqual(['libraries/up/x.js']);
+	});
+
+	it('emits progress events for the libraries it fetches', async () => {
+		const net = fakeFetch();
+		const integrity = await servePackage(net, 'nprogress', '0.2.0', { 'nprogress.js': 'np' });
+		const events: BuildEvent[] = [];
+		await installLibraries({
+			host: { fetch: net.fetch, blobs: createMemoryBlobStore() },
+			items: [
+				{
+					name: 'nprogress',
+					source: { kind: 'npm', package: 'nprogress', version: '0.2.0', integrity }
+				}
+			],
+			onEvent: (event) => events.push(event)
+		});
+		expect(events.length).toBeGreaterThan(0);
+		expect(events[0]).toMatchObject({ task: 'libraries', stage: 'fetch' });
+	});
+});
+
+describe('required and optional in the install step', () => {
+	it('places a required library and leaves an optional one listed', async () => {
+		const { net, run } = setup({
+			'modules/contrib/webform/webform.libraries.yml': LIBRARIES_YML,
+			'modules/contrib/extra/extra.libraries.yml': POPPER_YML,
+			'config/sync/core.extension.yml': 'module:\n  webform: 0\n',
+			'composer.libraries.json': JSON.stringify({
+				repositories: {
+					popperjs: {
+						type: 'package',
+						package: {
+							name: 'popperjs/popper',
+							version: '2.11.8',
+							type: 'drupal-library',
+							extra: { 'installer-name': 'popper' },
+							dist: { url: 'https://example.org/popper.zip', type: 'zip' }
+						}
+					}
+				}
+			})
+		});
+		net.served.set('https://example.org/chosen.zip', zipOf({ 'chosen.jquery.js': 'chosen' }));
+		const result = await run({
+			declared: [
+				{ name: 'chosen', source: { kind: 'url', url: 'https://example.org/chosen.zip' } }
+			]
+		});
+		expect(result.entries.map((e) => e.path)).toEqual(['libraries/chosen/chosen.jquery.js']);
+		expect(net.hits).toEqual(['https://example.org/chosen.zip']);
 	});
 });

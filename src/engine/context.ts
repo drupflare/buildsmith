@@ -40,6 +40,8 @@ export type EngineHost = Host & {
 	drupalDatabase?: DrupalDatabase;
 	/** The MySQL or MariaDB database a Joomla install writes to. */
 	database?: JoomlaDatabase;
+	/** The driver map `bakeDriver` packs for WordPress. A WordPress install needs it. */
+	wordpressDriver?: Readonly<Record<string, string>>;
 };
 
 /** Target for a request with no platform of its own: an edit or a bundle export. */

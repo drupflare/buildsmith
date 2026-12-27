@@ -107,7 +107,8 @@ function select(lockPath: string, manifestPath: string, outDir: string, roots: s
 }
 
 async function replay(lockPath: string, outDir: string) {
-	const lock = parseBunLock(readFileSync(lockPath, 'utf8'));
+	const text = readFileSync(lockPath, 'utf8');
+	const lock = lockPath.endsWith('.json') ? parsePackageLock(text) : parseBunLock(text);
 	const blobs = createMemoryBlobStore();
 	const meter = new BudgetMeter(defaultBudget('latency'));
 	const started = performance.now();

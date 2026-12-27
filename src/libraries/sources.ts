@@ -16,7 +16,7 @@ import { parseIntegrity } from '../npm/lock';
 import { assertSafePath } from '../storage/manifest';
 import type { LibrarySource } from './declare';
 
-const NPM_REGISTRY = 'https://registry.npmjs.org';
+export const NPM_REGISTRY = 'https://registry.npmjs.org';
 const HASHES = { sha1, sha256, sha384, sha512 } as const;
 
 /** A file a library holds, relative to its directory. */
@@ -49,7 +49,7 @@ export async function resolveSource(
 ): Promise<ResolvedLibrary> {
 	switch (source.kind) {
 		case 'npm':
-			return fromNpm(source.package, source.version, source.registry ?? NPM_REGISTRY, ctx);
+			return fromNpm(source, ctx);
 		case 'jsdelivr':
 			return fromJsDelivr(source, ctx);
 		case 'github':
@@ -61,29 +61,38 @@ export async function resolveSource(
 	}
 }
 
-interface NpmVersion {
+/** The fields of a registry version document that a library listing reads. */
+export interface NpmVersion {
 	version: string;
-	dist?: { tarball?: string; integrity?: string };
+	license?: string;
+	homepage?: string;
+	description?: string;
+	dist?: { tarball?: string; integrity?: string; unpackedSize?: number; fileCount?: number };
 }
 
 async function fromNpm(
-	pkg: string,
-	version: string,
-	registry: string,
+	source: Extract<LibrarySource, { kind: 'npm' }>,
 	ctx: SourceContext
 ): Promise<ResolvedLibrary> {
-	const doc = await npmVersion(ctx, pkg, version, registry);
+	const { package: pkg, version } = source;
+	const doc = await npmVersion(ctx, pkg, version, source.registry ?? NPM_REGISTRY);
 	const tarball = doc.dist?.tarball;
 	if (tarball === undefined) throw unpublished(`${pkg}@${version} names no tarball`);
 	const bytes = await fetchBody(ctx, tarball);
 	const label = `${pkg}@${doc.version}`;
-	if (doc.dist?.integrity !== undefined) verify(bytes, doc.dist.integrity, label);
-	return {
-		pin: doc.version,
-		provenance: doc.dist?.integrity !== undefined ? 'publisher-digest' : 'trust-on-first-use',
-		artifacts: [sriOf(bytes)],
-		files: await requireFiles(bytes, ctx, label)
-	};
+	for (const digest of [source.integrity, doc.dist?.integrity]) {
+		if (digest !== undefined) verify(bytes, digest, label);
+	}
+	const all = await requireFiles(bytes, ctx, label);
+	const files = source.files ? all.filter((file) => source.files!.includes(file.path)) : all;
+	if (files.length === 0) throw unpublished(`${label} has none of the files the source names`);
+	const provenance: Provenance =
+		doc.dist?.integrity !== undefined
+			? 'publisher-digest'
+			: source.integrity !== undefined
+				? 'lock-digest'
+				: 'trust-on-first-use';
+	return { pin: doc.version, provenance, artifacts: [sriOf(bytes)], files };
 }
 
 async function fromJsDelivr(
@@ -203,7 +212,10 @@ async function fromUrl(
 }
 
 /** Files of an archive. A tar or gzip tar loses its top folder; a zip loses its top folder when it has one. */
-async function filesOf(bytes: Uint8Array, ctx: SourceContext): Promise<LibraryFile[] | undefined> {
+export async function filesOf(
+	bytes: Uint8Array,
+	ctx: SourceContext
+): Promise<LibraryFile[] | undefined> {
 	const limits = defaultLimits(ctx.meter.budget);
 	switch (sniffCompression(bytes)) {
 		case 'zip': {
@@ -286,7 +298,8 @@ function archiveError(error: unknown): unknown {
 	);
 }
 
-async function npmVersion(
+/** The registry document of one version. Throws `Unsatisfiable` when the registry does not publish it. */
+export async function npmVersion(
 	ctx: SourceContext,
 	pkg: string,
 	version: string,
@@ -333,7 +346,28 @@ async function fetchJson<T>(ctx: SourceContext, url: string): Promise<T> {
 	}
 }
 
-function verify(bytes: Uint8Array, integrity: string, label: string): void {
+/**
+ * Why a source is refused, or undefined when it may be fetched. Only an npm source is fetched by
+ * the install: its digest is the registry's or the one the listing stored. A URL is never fetched.
+ */
+export function refusalOf(source: LibrarySource): string | undefined {
+	switch (source.kind) {
+		case 'npm':
+			return undefined;
+		case 'url':
+			return 'a URL source is not installed; supply an npm name@version or an upload';
+		case 'jsdelivr':
+			return source.ecosystem === 'npm'
+				? 'jsDelivr files are not installed directly; use the npm package'
+				: 'pins a commit, which is not a digest to verify';
+		case 'github':
+		case 'gist':
+			return 'pins a commit or revision, which is not a digest to verify';
+	}
+}
+
+/** Checks bytes against an SRI value. Throws `IntegrityMismatch` or `UnsupportedFeature`. */
+export function verify(bytes: Uint8Array, integrity: string, label: string): void {
 	const sri = parseIntegrity(integrity);
 	if (sri === undefined) {
 		throw new BuildsmithError(

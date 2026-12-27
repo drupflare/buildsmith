@@ -110,6 +110,28 @@ describe('installNpmLock layout', () => {
 		expect(entryOf(result, 'web/theme/node_modules/.bin/a')?.target).toBe('../a/x.js');
 	});
 
+	it('stores a .gitignore as .npmignore the way npm does, and a .npmignore wins over it', async () => {
+		const fake = fakeHost();
+		const blobs = createMemoryBlobStore();
+		const plain = await servedPackage(fake, 'node_modules/ignored', '1.0.0', {
+			'stubs/.gitignore': { text: 'git' },
+			'both/.gitignore': { text: 'git-both' },
+			'both/.npmignore': { text: 'npm-both' },
+			'late/.npmignore': { text: 'npm-late' },
+			'late/.gitignore': { text: 'git-late' }
+		});
+		const result = await installNpmLock(installOptions([plain], fake, { blobs }));
+		expect(await fileText(result, blobs, 'node_modules/ignored/stubs/.npmignore')).toBe('git');
+		expect(entryOf(result, 'node_modules/ignored/stubs/.gitignore')).toBeUndefined();
+		expect(await fileText(result, blobs, 'node_modules/ignored/both/.npmignore')).toBe(
+			'npm-both'
+		);
+		expect(await fileText(result, blobs, 'node_modules/ignored/late/.npmignore')).toBe(
+			'npm-late'
+		);
+		expect(entryOf(result, 'node_modules/ignored/late/.gitignore')).toBeUndefined();
+	});
+
 	it('warns and skips a bin whose file is missing, and keeps the first of two equal bin names', async () => {
 		const fake = fakeHost();
 		const a = await servedPackage(

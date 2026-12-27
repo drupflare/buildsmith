@@ -364,6 +364,7 @@ export async function installNpmLock(options: NpmInstallOptions): Promise<NpmIns
 		}
 		try {
 			const plain = gunzip(stored, { maxBytes: limits.expandedBytes });
+			const npmIgnores = new Set<string>();
 			for await (const entry of untarStream(plain, {
 				strip: 1,
 				links: 'keep',
@@ -377,9 +378,17 @@ export async function installNpmLock(options: NpmInstallOptions): Promise<NpmIns
 					continue;
 				}
 				if (entry.type !== 'file') continue;
+				// npm stores a .gitignore as .npmignore, unless the package has its own .npmignore
+				let file = entry.path;
+				const name = file.slice(file.lastIndexOf('/') + 1);
+				if (name === '.npmignore') npmIgnores.add(file);
+				else if (name === '.gitignore') {
+					file = `${file.slice(0, -'.gitignore'.length)}.npmignore`;
+					if (npmIgnores.has(file)) continue;
+				}
 				meter.reserve(entry.size);
 				try {
-					await put(pkg, entry.path, await collect(entry.body), entry.mode);
+					await put(pkg, file, await collect(entry.body), entry.mode);
 				} finally {
 					meter.release(entry.size);
 				}

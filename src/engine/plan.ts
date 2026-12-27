@@ -82,8 +82,19 @@ function planPackage(request: PackageRequest): Task[] {
 	) {
 		return [];
 	}
-	const inputs = [request.manifest.digest, ...(request.lock ? [request.lock.digest] : [])];
+	if (request.ecosystem === 'composer' && (request.tree !== undefined || request.dev)) {
+		throw new BuildsmithError('UnsupportedFeature', 'composer takes no tree or dev yet', {
+			stage: 'plan',
+			remedy: 'install composer into an empty tree, or use an npm or bun lock'
+		});
+	}
+	const inputs = [
+		request.manifest.digest,
+		...(request.lock ? [request.lock.digest] : []),
+		...(request.tree ? [request.tree] : [])
+	];
 	const lockKey = request.lock?.digest ?? '';
+	const extra = [...(request.tree ? [request.tree] : []), ...(request.dev ? ['dev'] : [])];
 	return [
 		task(
 			'package.install',
@@ -92,7 +103,7 @@ function planPackage(request: PackageRequest): Task[] {
 			{
 				inputs,
 				outputs: ['tree'],
-				key: `${request.ecosystem}:${request.manifest.digest}:${lockKey}`
+				key: [request.ecosystem, request.manifest.digest, lockKey, ...extra].join(':')
 			}
 		)
 	];
