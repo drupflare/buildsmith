@@ -14,6 +14,8 @@ import { createTreeOverBlobs } from '../../storage/blob-helpers';
  * below the root and every file is opened without following a link.
  */
 export function createFsBlobStore(root: string): BlobStore {
+	// directories this store has checked; a put would otherwise walk the same few levels every time
+	const walked = new Set<string>();
 	const locate = (digest: Digest) => {
 		const { algorithm, hex } = parseDigest(digest);
 		return { dir: join(root, algorithm, hex.slice(0, 2)), name: hex.slice(2) };
@@ -22,14 +24,14 @@ export function createFsBlobStore(root: string): BlobStore {
 	return {
 		async has(key) {
 			const { dir, name } = locate(key);
-			const found = await walk(root, dir, false);
+			const found = await walk(root, dir, false, walked);
 			if (found === null) return false;
 			const stat = await orNull(lstat(join(found, name)));
 			return stat?.isFile() ?? false;
 		},
 		async get(key, range) {
 			const { dir, name } = locate(key);
-			const found = await walk(root, dir, false);
+			const found = await walk(root, dir, false, walked);
 			if (found === null) return null;
 			const handle = await openBlob(join(found, name));
 			if (handle === null) return null;
@@ -49,14 +51,18 @@ export function createFsBlobStore(root: string): BlobStore {
 		},
 		async putVerified(expected, input, options) {
 			const algorithm = options?.algorithm ?? 'sha256';
-			const tmpDir = await walk(root, join(root, 'tmp'), true);
+			const tmpDir = await walk(root, join(root, 'tmp'), true, walked);
 			const tmp = join(tmpDir!, randomUUID());
-			const handle = await open(
-				tmp,
-				constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-				0o644
-			);
+			let handle: FileHandle | undefined;
 			try {
+				handle = await open(
+					tmp,
+					constants.O_WRONLY |
+						constants.O_CREAT |
+						constants.O_EXCL |
+						constants.O_NOFOLLOW,
+					0o644
+				);
 				const hashing = hashingStream(algorithm);
 				const reader = input.pipeThrough(hashing.stream).getReader();
 				for (;;) {
@@ -78,18 +84,20 @@ export function createFsBlobStore(root: string): BlobStore {
 					);
 				}
 				const { dir, name } = locate(digest);
-				const target = await walk(root, dir, true);
+				const target = await walk(root, dir, true, walked);
 				await rename(tmp, join(target!, name));
 				return digest;
 			} catch (error) {
-				await handle.close().catch(() => undefined);
+				await handle?.close().catch(() => undefined);
 				await unlink(tmp).catch(() => undefined);
+				// a directory removed behind the store is checked again on the next call
+				if (code(error) === 'ENOENT') walked.clear();
 				throw error;
 			}
 		},
 		async delete(key) {
 			const { dir, name } = locate(key);
-			const found = await walk(root, dir, false);
+			const found = await walk(root, dir, false, walked);
 			if (found === null) return;
 			await orNull(unlink(join(found, name)));
 		}
@@ -106,8 +114,10 @@ export function createFsTreeStore(root: string): TreeStore {
  * with `overrides`.
  */
 export function createNodeHost({ root, ...overrides }: { root: string } & Partial<Host>): Host {
+	const wrapped = (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> =>
+		globalThis.fetch(input, init);
 	return {
-		fetch: (input, init) => globalThis.fetch(input, init),
+		fetch: wrapped as typeof fetch,
 		blobs: createFsBlobStore(root),
 		trees: createFsTreeStore(root),
 		credentials: { lease: async () => null },
@@ -119,11 +129,20 @@ export function createNodeHost({ root, ...overrides }: { root: string } & Partia
  * Walks the directories between root and dir, refusing any link. Creates them when `create` is
  * set. Returns null when one is missing and `create` is not set.
  */
-export async function walk(root: string, dir: string, create: boolean): Promise<string | null> {
-	if (create) await mkdir(root, { recursive: true });
+export async function walk(
+	root: string,
+	dir: string,
+	create: boolean,
+	checked = new Set<string>()
+): Promise<string | null> {
+	if (create && !checked.has(root)) {
+		await mkdir(root, { recursive: true });
+		checked.add(root);
+	}
 	let at = root;
 	for (const part of relative(root, dir).split(sep)) {
 		at = join(at, part);
+		if (checked.has(at)) continue;
 		if (create) {
 			await mkdir(at).catch((error: NodeJS.ErrnoException) => {
 				if (error.code !== 'EEXIST') throw error;
@@ -136,6 +155,7 @@ export async function walk(root: string, dir: string, create: boolean): Promise<
 				remedy: 'remove the link; the store writes only real directories and files'
 			});
 		}
+		checked.add(at);
 	}
 	return at;
 }

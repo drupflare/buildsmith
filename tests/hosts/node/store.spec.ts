@@ -104,6 +104,18 @@ describe('node store layout and safety', () => {
 		});
 		expect(readdirSync(outside)).toEqual([]);
 	});
+
+	it('recovers after a store directory is removed under a live store', async () => {
+		const root = newRoot();
+		const store = createFsBlobStore(root);
+		await store.putVerified(undefined, streamOf(enc.encode('first')));
+		rmSync(join(root, 'tmp'), { recursive: true });
+		await expect(
+			store.putVerified(undefined, streamOf(enc.encode('second')))
+		).rejects.toMatchObject({ code: 'ENOENT' });
+		const digest = await store.putVerified(undefined, streamOf(enc.encode('third')));
+		expect(await store.has(digest)).toBe(true);
+	});
 });
 
 describe('createNodeHost', () => {

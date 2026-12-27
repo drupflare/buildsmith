@@ -278,15 +278,8 @@ describe('composer repositories', () => {
 			cache: new Map()
 		});
 		expect((await repo.versions('vendor/lib'))?.map((c) => c.version)).toEqual(['1.0.0']);
-		const readsAfterFirst = reads.length;
 		expect((await repo.versions('vendor/other'))?.map((c) => c.version)).toEqual(['2.0.0']);
-		const indexCalls = calls.filter((call) => call.url === indexUrl);
-		expect(indexCalls).toHaveLength(2);
-		expect(
-			indexCalls.filter((call) => call.headers.get('if-none-match') === null)
-		).toHaveLength(1);
-		expect(indexCalls[1]?.headers.get('if-none-match')).toBe('"i1"');
-		expect(reads.length).toBeGreaterThan(readsAfterFirst);
+		expect(calls.filter((call) => call.url === indexUrl)).toHaveLength(1);
 	});
 
 	it('reads an index whose URL names its digest once and never requests it again', async () => {
@@ -320,11 +313,55 @@ describe('composer repositories', () => {
 			cache: new Map()
 		});
 		expect((await repo.versions('vendor/lib'))?.map((c) => c.version)).toEqual(['1.0.0']);
-		const readsAfterFirst = reads.length;
 		expect((await repo.versions('vendor/other'))?.map((c) => c.version)).toEqual(['2.0.0']);
 		expect(await repo.versions('vendor/none')).toBeNull();
 		expect(countOf(calls, indexUrl)).toBe(1);
-		expect(reads.length).toBeGreaterThan(readsAfterFirst);
+		expect(reads.filter((key) => key.endsWith(sha256Hex(indexBody)))).toHaveLength(1);
+	});
+
+	it('finds a name whose entry straddles two chunks of an index', async () => {
+		const index = `{"providers":{"vendor/lib":{"sha256":"${LIB_HASH}"}}}`;
+		const cut = index.indexOf('"sha256"') + 3;
+		const indexUrl = 'https://repo.example.org/p/provider-plain.json';
+		const { host } = fakeHost({
+			[ROOT]: json({
+				'providers-url': 'https://repo.example.org/p/%package%$%hash%.json',
+				'provider-includes': { 'p/provider-plain.json': { sha256: 'e'.repeat(64) } }
+			}),
+			[indexUrl]: () =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						start(controller) {
+							controller.enqueue(new TextEncoder().encode(index.slice(0, cut)));
+							controller.enqueue(new TextEncoder().encode(index.slice(cut)));
+							controller.close();
+						}
+					})
+				),
+			[`https://repo.example.org/p/vendor/lib$${LIB_HASH}.json`]: plain(LIB_DOC)
+		});
+		const repo = composerRepository({ host, meter: meter(), url: 'https://repo.example.org' });
+		expect((await repo.versions('vendor/lib'))?.map((c) => c.version)).toEqual(['1.0.0']);
+	});
+
+	it('takes a name from the first index that lists it', async () => {
+		const first = `{"providers":{"vendor/lib":{"sha256":"${LIB_HASH}"}}}`;
+		const second = `{"providers":{"vendor/lib":{"sha256":"${OTHER_HASH}"}}}`;
+		const { host } = fakeHost({
+			[ROOT]: json({
+				'providers-url': 'https://repo.example.org/p/%package%$%hash%.json',
+				'provider-includes': {
+					'p/first.json': { sha256: 'e'.repeat(64) },
+					'p/second.json': { sha256: 'f'.repeat(64) }
+				}
+			}),
+			'https://repo.example.org/p/first.json': plain(first),
+			'https://repo.example.org/p/second.json': plain(second),
+			[`https://repo.example.org/p/vendor/lib$${LIB_HASH}.json`]: plain(LIB_DOC),
+			[`https://repo.example.org/p/vendor/lib$${OTHER_HASH}.json`]: plain(OTHER_DOC)
+		});
+		const repo = composerRepository({ host, meter: meter(), url: 'https://repo.example.org' });
+		expect((await repo.versions('vendor/lib'))?.map((c) => c.version)).toEqual(['1.0.0']);
 	});
 
 	it('refuses index bytes that do not match the digest in the URL and stores nothing', async () => {
@@ -385,7 +422,7 @@ describe('composer repositories', () => {
 		const found = await repo.versions('vendor/target');
 		expect(found?.map((c) => c.version)).toEqual(['1.0.0']);
 		expect(budget.peakMemory).toBeLessThan(4 * 1024 * 1024);
-		expect(read).toBeLessThan(size);
+		expect(read).toBe(size);
 	});
 
 	it('shares a stored document across repositories with a conditional request', async () => {

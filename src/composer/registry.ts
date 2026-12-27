@@ -148,6 +148,21 @@ export function composerRepository(options: ComposerRepositoryOptions): SolverRe
 		return documentOf(doc.bytes, packagesUrl);
 	};
 
+	const indexes = new Map<string, Promise<Map<string, string>>>();
+	// an index is read and scanned once per repository, not once per name it is asked about
+	const providerIndex = (
+		url: string,
+		open: () => Promise<ReadableStream<Uint8Array> | null>
+	): Promise<Map<string, string>> => {
+		let pending = indexes.get(url);
+		if (!pending) {
+			pending = open().then((body) => (body ? providerIndexOf(body, meter) : new Map()));
+			indexes.set(url, pending);
+			pending.catch(() => indexes.delete(url));
+		}
+		return pending;
+	};
+
 	const providerRecords = async (
 		doc: Json,
 		name: string,
@@ -159,12 +174,12 @@ export function composerRepository(options: ComposerRepositoryOptions): SolverRe
 		for (const [path, meta] of Object.entries(plainObject(doc['provider-includes']))) {
 			const sha256 = isObject(meta) && typeof meta.sha256 === 'string' ? meta.sha256 : '';
 			const url = at(path, { hash: sha256 });
-			const body =
+			const index = await providerIndex(url, () =>
 				path.includes('%hash%') && SHA256.test(sha256)
-					? await guardedContent(host, url, sha256, indexOptions(signal))
-					: await guardedIndex(host, url, indexOptions(signal));
-			if (!body) continue;
-			hash = await scanProviderHash(body, name, meter);
+					? guardedContent(host, url, sha256, indexOptions(signal))
+					: guardedIndex(host, url, indexOptions(signal))
+			);
+			hash = index.get(name);
 			if (hash) break;
 		}
 		if (!hash) return [];
@@ -521,35 +536,39 @@ function asRecord(value: unknown, name: string): Json {
 	return value;
 }
 
+const PROVIDER_ENTRY =
+	/"([^"\\]{1,255})"\s{0,256}:\s{0,256}\{\s{0,256}"sha256"\s{0,256}:\s{0,256}"([0-9a-f]{64})"/g;
+
+const CARRY = 2048;
+
 /**
- * Scans a provider index for `"<name>": { "sha256": "<hex>"`, with any whitespace between the
- * tokens, without holding the index. A match can straddle two chunks, so the tail of each chunk
- * is carried into the next one; the carry is the name plus `CARRY` bytes, which covers the widest
- * match the whitespace allowance can produce. Each chunk is reserved on the meter while it is read.
+ * Reads a provider index once and keeps the first `sha256` each package name carries in it. An
+ * entry can straddle two chunks, so the tail of each chunk is carried into the next one; the carry
+ * covers the widest entry the whitespace allowance can produce. Each chunk is reserved on the meter
+ * while it is read.
  */
-async function scanProviderHash(
+async function providerIndexOf(
 	body: ReadableStream<Uint8Array>,
-	name: string,
 	meter: BudgetMeter
-): Promise<string | undefined> {
-	const gap = '\\s{0,256}';
-	const needle = new RegExp(
-		`"${escapeRegExp(name)}"${gap}:${gap}\\{${gap}"sha256"${gap}:${gap}"([0-9a-f]{64})"`
-	);
+): Promise<Map<string, string>> {
+	const index = new Map<string, string>();
 	const reader = body.getReader();
 	const decoder = new TextDecoder();
 	let carry = '';
 	try {
 		for (;;) {
 			const next = await reader.read();
-			if (next.done) return undefined;
+			if (next.done) return index;
 			const size = next.value.byteLength;
 			meter.reserve(size);
 			try {
 				const text = carry + decoder.decode(next.value, { stream: true });
-				const hash = needle.exec(text)?.[1];
-				if (hash) return hash;
-				carry = text.slice(-(name.length + CARRY));
+				for (const [, name, hash] of text.matchAll(PROVIDER_ENTRY)) {
+					if (name !== undefined && hash !== undefined && !index.has(name)) {
+						index.set(name, hash);
+					}
+				}
+				carry = text.slice(-CARRY);
 			} finally {
 				meter.release(size);
 			}
@@ -557,12 +576,6 @@ async function scanProviderHash(
 	} finally {
 		await reader.cancel().catch(() => undefined);
 	}
-}
-
-const CARRY = 2048;
-
-function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function stringList(value: unknown): string[] | undefined {

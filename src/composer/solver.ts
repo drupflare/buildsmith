@@ -105,6 +105,16 @@ export interface SolveStats {
 	candidatesLoaded: number;
 	/** Wall time from the start of the solve to the result, across relaxation retries. */
 	wallMs: number;
+	/** Pool rounds: each one loads the names the round before reached. */
+	rounds: number;
+	/** Distinct names whose versions were loaded. */
+	namesLoaded: number;
+	/** Wall time summed over every name load, so it can exceed `wallMs`. */
+	loadMs: number;
+	/** Time summed over loads that waited for a fetch slot. */
+	queueMs: number;
+	/** Most fetches in flight at once. */
+	peakInFlight: number;
 }
 
 /** A selected package that its registry marks abandoned. */
@@ -338,6 +348,7 @@ interface Shared {
 	/** Set when a plain attempt met a required name that no repository offers. */
 	sawMissingPackage: boolean;
 	slots: number;
+	inFlight: number;
 	waiters: (() => void)[];
 }
 
@@ -376,13 +387,19 @@ function newShared(concurrency: number): Shared {
 			attempts: [],
 			maxDepth: 0,
 			candidatesLoaded: 0,
-			wallMs: 0
+			wallMs: 0,
+			rounds: 0,
+			namesLoaded: 0,
+			loadMs: 0,
+			queueMs: 0,
+			peakInFlight: 0
 		},
 		attempts: new Map(),
 		started: Date.now(),
 		sawMissingExtension: false,
 		sawMissingPackage: false,
 		slots: Math.max(1, concurrency),
+		inFlight: 0,
 		waiters: []
 	};
 }
@@ -888,19 +905,27 @@ class Solver {
 
 	async #limited<T>(fn: () => Promise<T>): Promise<T> {
 		const shared = this.#shared;
-		if (shared.slots <= 0) await new Promise<void>((resolve) => shared.waiters.push(resolve));
-		shared.slots--;
+		const queued = Date.now();
+		// a finished fetch hands its slot to the next waiter, so the cap is never exceeded in between
+		if (shared.slots > 0) shared.slots--;
+		else await new Promise<void>((resolve) => shared.waiters.push(resolve));
+		shared.stats.queueMs += Date.now() - queued;
+		shared.inFlight++;
+		shared.stats.peakInFlight = Math.max(shared.stats.peakInFlight, shared.inFlight);
 		try {
 			return await fn();
 		} finally {
-			shared.slots++;
-			shared.waiters.shift()?.();
+			shared.inFlight--;
+			const next = shared.waiters.shift();
+			if (next) next();
+			else shared.slots++;
 		}
 	}
 
 	#load(name: string): Promise<Candidate[]> {
 		let pending = this.#shared.loads.get(name);
 		if (!pending) {
+			this.stats.namesLoaded++;
 			pending = this.#limited(() => this.#fetch(name));
 			// the walk awaits this later; an early rejection must not count as unhandled
 			pending.catch(() => undefined);
@@ -912,19 +937,24 @@ class Solver {
 	async #fetch(name: string): Promise<Candidate[]> {
 		const merged: Candidate[] = [];
 		const seen = new Set<string>();
-		for (const repo of this.#request.repositories) {
-			this.#signal?.throwIfAborted();
-			this.#meter.checkDeadline();
-			this.stats.metadataRequests++;
-			const list = await repo.versions(name, this.#signal);
-			if (list === null) continue;
-			for (const c of list) {
-				if (seen.has(c.version)) continue;
-				seen.add(c.version);
-				merged.push(c);
-				this.stats.candidatesLoaded++;
+		const started = Date.now();
+		try {
+			for (const repo of this.#request.repositories) {
+				this.#signal?.throwIfAborted();
+				this.#meter.checkDeadline();
+				this.stats.metadataRequests++;
+				const list = await repo.versions(name, this.#signal);
+				if (list === null) continue;
+				for (const c of list) {
+					if (seen.has(c.version)) continue;
+					seen.add(c.version);
+					merged.push(c);
+					this.stats.candidatesLoaded++;
+				}
+				if (repo.canonical !== false) break;
 			}
-			if (repo.canonical !== false) break;
+		} finally {
+			this.stats.loadMs += Date.now() - started;
 		}
 		return merged;
 	}
@@ -1067,6 +1097,7 @@ class Solver {
 		for (;;) {
 			while (frontier.size > 0) {
 				this.#signal?.throwIfAborted();
+				this.stats.rounds++;
 				const names = [...frontier];
 				frontier = new Set();
 				await fill(names);

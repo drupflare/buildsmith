@@ -1389,6 +1389,38 @@ describe('search statistics', () => {
 		expect(stats.wallMs).toBeGreaterThanOrEqual(0);
 	});
 
+	it('never has more fetches in flight than the budget allows', async () => {
+		const packages: Candidate[] = [];
+		const require: Record<string, string> = {};
+		for (let i = 0; i < 40; i++) {
+			const name = `f/p${String(i).padStart(2, '0')}`;
+			packages.push(pkg(name, '1.0.0'));
+			require[name] = '*';
+		}
+		const inner = new MemoryRepo('t', packages);
+		let inFlight = 0;
+		let peak = 0;
+		const slow: SolverRepository = {
+			name: 't',
+			async versions(name) {
+				inFlight++;
+				peak = Math.max(peak, inFlight);
+				try {
+					await new Promise((resolve) => setTimeout(resolve, 1));
+					return await inner.versions(name);
+				} finally {
+					inFlight--;
+				}
+			}
+		};
+		const result = await solve(
+			request(slow, { require, meter: meter({ maxConcurrentFetches: 3 }) })
+		);
+		expect(Object.keys(versionsOf(result))).toHaveLength(40);
+		expect(peak).toBe(3);
+		expect(result.stats.peakInFlight).toBe(3);
+	});
+
 	it('orders the attempts by count, most first', async () => {
 		const packages = [
 			// only choosing r/r 3.0.0 shows that neither r/x version can live with its r/q
