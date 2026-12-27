@@ -1,0 +1,14 @@
+{
+	"name": "buildsmith-lanes-proof",
+	"main": "worker.ts",
+	"compatibility_date": "2025-09-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"r2_buckets": [{ "binding": "BUCKET", "bucket_name": "buildsmith-lanes-proof" }],
+	"durable_objects": {
+		"bindings": [
+			{ "name": "COORD", "class_name": "Coordinator" },
+			{ "name": "LANES", "class_name": "Lane" }
+		]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Coordinator", "Lane"] }]
+}

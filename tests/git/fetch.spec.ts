@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
 import { digestOf } from '../../src/core/hash';
 import type { Host } from '../../src/core/types';
-import { fetchTree } from '../../src/git/fetch';
+import { fetchTree, type FetchTreeOptions } from '../../src/git/fetch';
 import { encodePacket } from '../../src/git/pktline';
 import {
 	assertLinksStayInside,
@@ -597,5 +597,75 @@ describe('tree parsing', () => {
 		expect(filter.reaches('src')).toBe(true);
 		expect(filter.reaches('docs')).toBe(false);
 		expect(() => new PathFilter(['../x'])).toThrow(TypeError);
+	});
+});
+
+describe.skipIf(!hasGit)('fetchTree blob shares', () => {
+	function shareRepo(): string {
+		const dir = mkdtempSync(join(tmpdir(), 'buildsmith-share-'));
+		git(dir, 'init', '-q', '-b', 'main');
+		for (let i = 0; i < 9; i++) {
+			mkdirSync(join(dir, `d${i % 3}`), { recursive: true });
+			writeFileSync(join(dir, `d${i % 3}`, `f${i}.txt`), `file ${i}\n`);
+		}
+		writeFileSync(join(dir, 'd0', '.gitattributes'), '# empty\n');
+		git(dir, 'add', '-A');
+		git(dir, 'commit', '-q', '-m', 'shares');
+		git(dir, 'config', 'uploadpack.allowFilter', 'true');
+		return dir;
+	}
+
+	const share = (dir: string, blobShare: FetchTreeOptions['blobShare'], version?: 0 | 2) =>
+		fetchTree({
+			remote,
+			ref: 'main',
+			host: createMemoryHost({ fetch: serverFetch(dir, []) }) as Host,
+			meter: new BudgetMeter(defaultBudget()),
+			blobShare,
+			version
+		});
+
+	it('splits the blobs into shares that are disjoint and together complete', async () => {
+		const dir = shareRepo();
+		try {
+			const whole = await share(dir, undefined);
+			const parts = await Promise.all(
+				[0, 1, 2].map((index) => share(dir, { index, shards: 3 }))
+			);
+			const paths = parts.flatMap((part) => part.manifest.entries.map((entry) => entry.path));
+			expect(paths.sort()).toEqual(whole.manifest.entries.map((entry) => entry.path).sort());
+			expect(new Set(paths).size).toBe(paths.length);
+			for (const part of parts) expect(part.manifest.entries.length).toBeGreaterThan(0);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('fetches the pinned paths in every share', async () => {
+		const dir = shareRepo();
+		try {
+			const always = (path: string) => path.endsWith('.gitattributes');
+			const parts = await Promise.all(
+				[0, 1, 2].map((index) => share(dir, { index, shards: 3, always }))
+			);
+			for (const part of parts) {
+				expect(part.manifest.entries.map((entry) => entry.path)).toContain(
+					'd0/.gitattributes'
+				);
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('refuses a share from a server that does not filter by ID', async () => {
+		const dir = shareRepo();
+		try {
+			await expect(share(dir, { index: 0, shards: 2 }, 0)).rejects.toMatchObject({
+				code: 'UnsupportedFeature'
+			});
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

@@ -38,6 +38,12 @@ export interface FetchTreeOptions {
 	 * blobs under `paths` by ID.
 	 */
 	paths?: readonly string[];
+	/**
+	 * Fetch one share of the blobs: those at a position `index` modulo `shards` in tree-walk order,
+	 * plus every blob with a path `always` keeps. Needs a v2 server that advertises `filter`. Each
+	 * share gets the whole tree, and its manifest holds only the entries whose blobs it fetched.
+	 */
+	blobShare?: { index: number; shards: number; always?: (path: string) => boolean };
 	/** Commits to fetch. Default 1. */
 	depth?: number;
 	/** Protocol version. By default v2 is tried first and v0 is the fallback. */
@@ -125,6 +131,8 @@ function refusedById(error: unknown): boolean {
 export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree> {
 	const { remote, ref, host, meter, signal } = options;
 	const filter = options.paths ? new PathFilter(options.paths) : undefined;
+	const share = options.blobShare;
+	const sharing = filter !== undefined || share !== undefined;
 	const transport = createHttpGitTransport({
 		fetch: host.fetch,
 		credentials: host.credentials,
@@ -192,7 +200,7 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	const commits = new Map<string, string>();
 	const stored = new Map<string, { digest: Digest; size: number }>();
 	let rootTree: string | undefined;
-	let wanted: Set<string> | undefined;
+	let wanted: ReadonlyMap<string, boolean> | undefined;
 	let treesAtLastWalk = -1;
 	let objects = 0;
 	let skipped = 0;
@@ -205,9 +213,10 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	const reaches = (path: string) => !filter || filter.reaches(path);
 
 	// the blobs to keep, or undefined while a tree on the way is still missing
-	const reachable = (): Set<string> | undefined => {
+	// blob ID to whether a path the share pins names it
+	const reachable = (): Map<string, boolean> | undefined => {
 		if (!rootTree) return undefined;
-		const found = new Set<string>();
+		const found = new Map<string, boolean>();
 		const walk = (oid: string, dir: string): boolean => {
 			const entries = trees.get(oid);
 			if (!entries) return false;
@@ -215,7 +224,10 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 				const path = dir ? `${dir}/${entry.name}` : entry.name;
 				if (entry.mode === '40000') {
 					if (reaches(path) && !walk(entry.oid, path)) return false;
-				} else if (entry.mode !== '160000' && keeps(path)) found.add(entry.oid);
+				} else if (entry.mode !== '160000' && keeps(path)) {
+					const pinned = share?.always?.(path) ?? false;
+					found.set(entry.oid, (found.get(entry.oid) ?? false) || pinned);
+				}
 			}
 			return true;
 		};
@@ -224,7 +236,7 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 
 	const want = (info: { type: string; oid: string }): boolean => {
 		if (info.type !== 'blob') return true;
-		if (!filter) return true;
+		if (!sharing) return true;
 		if (!wanted && treesAtLastWalk !== trees.size) {
 			treesAtLastWalk = trees.size;
 			wanted = reachable();
@@ -293,9 +305,21 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 	};
 
 	// the blobs under the filter, requested by ID once the trees are in
-	const pullBlobs = async (found: Set<string>): Promise<void> => {
+	// this share's blobs, with the pinned ones in every share
+	const shareOf = (all: ReadonlyMap<string, boolean>): ReadonlyMap<string, boolean> => {
+		if (!share) return all;
+		const out = new Map<string, boolean>();
+		let at = 0;
+		for (const [oid, pinned] of all) {
+			if (pinned || at++ % share.shards === share.index) out.set(oid, pinned);
+		}
+		return out;
+	};
+
+	const pullBlobs = async (all: ReadonlyMap<string, boolean>): Promise<void> => {
+		const found = shareOf(all);
 		wanted = found;
-		const ids = [...found];
+		const ids = [...found.keys()];
 		blobsRequested = ids.length;
 		for (let i = 0; i < ids.length; i += BLOB_BATCH) {
 			await pull(ids.slice(i, i + BLOB_BATCH), {});
@@ -386,14 +410,20 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 		);
 	};
 
-	const treeFirst = protocol === 2 && canFilter && filter !== undefined;
+	const treeFirst = protocol === 2 && canFilter && sharing;
+	if (share && !treeFirst) {
+		throw new BuildsmithError('UnsupportedFeature', `${remote} does not filter blobs by ID`, {
+			stage: 'fetch',
+			remedy: 'fetch the whole package instead of one share'
+		});
+	}
 	let fetched = false;
 	if (tip) {
 		try {
 			await fetchTip(tip, treeFirst);
 			fetched = true;
 		} catch (error) {
-			if (!refusedById(error)) throw error;
+			if (share || !refusedById(error)) throw error;
 			reset();
 			if (treeFirst) {
 				// a refused blob ID: the full fetch of the tip is the next try
@@ -444,6 +474,8 @@ export async function fetchTree(options: FetchTreeOptions): Promise<FetchedTree>
 				continue;
 			}
 			const blob = stored.get(entry.oid);
+			// a share leaves out the blobs other shares fetch
+			if (!blob && share) continue;
 			if (!blob) throw missing(entry.oid);
 			if (mode === '120000') {
 				const bytes = await readBytes(host.blobs, blob.digest);
