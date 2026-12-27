@@ -1,4 +1,6 @@
-import { anachronBootstrap } from '../../cms/drupal/bootstrap';
+import { overlayFiles } from '../../bake/overlay';
+import { anachronBootstrap, hasLegacyInfo } from '../../cms/drupal/bootstrap';
+import { patchDrupalCore } from '../../cms/drupal/core-patches';
 import { exportBundle } from '../../cms/drupal/export';
 import { PROVISION_OPERATION, provisionDrupal } from '../../cms/drupal/install';
 import {
@@ -23,6 +25,7 @@ import {
 import { projectTree } from '../../cms/drupal/project/tree';
 import type { PathFile } from '../../composer/install';
 import { readJsonLoose } from '../../composer/json';
+import { phpOnlyTree } from '../../composer/platform-tree';
 import { findTemplate, templateComposerJson } from '../../composer/template';
 import { canonicalDigest } from '../../core/canonical';
 import { BuildsmithError } from '../../core/errors';
@@ -235,6 +238,7 @@ async function composerProvision(ctx: Ctx, t: Task): Promise<Record<string, Dige
 	const spec = projectOf(ctx);
 	const dir = spec ? localDir(spec) : undefined;
 	const local = dir !== undefined ? await localPath(ctx, base, dir) : undefined;
+	const legacyInfo = await hasLegacyInfo(base.entries, ctx.host);
 	const { manifest } = await installComposer(ctx, {
 		composerText,
 		...(lockText !== undefined ? { lockText } : {}),
@@ -242,17 +246,22 @@ async function composerProvision(ctx: Ctx, t: Task): Promise<Record<string, Dige
 		...(local ?? {}),
 		// drush is ours to add, so it must not be what fails a build
 		...(spec && spec.kind !== 'stock' ? { optional: [DRUSH] } : {}),
-		bootstrap: drupalBootstrap
+		bootstrap: (relaxations) => drupalBootstrap(relaxations, { legacyInfo })
 	});
-	if (dir === undefined) return { tree: manifest.digest };
-	const kept = await buildManifest(manifest.entries.filter((e) => !e.path.startsWith(`${dir}/`)));
-	await ctx.host.trees.put(kept.entries);
-	return { tree: kept.digest };
+	let kept = manifest;
+	if (dir !== undefined) {
+		kept = await buildManifest(manifest.entries.filter((e) => !e.path.startsWith(`${dir}/`)));
+		await ctx.host.trees.put(kept.entries);
+	}
+	return { tree: (await phpOnlyTree(kept, ctx.host)).digest };
 }
 
-/** Anachron's switches for the Drupal relaxations a solve applied. */
-export function drupalBootstrap(relaxations: readonly { ruleId: string }[]) {
-	const file = anachronBootstrap(relaxations);
+/** Anachron's switches for the relaxations a solve applied and for a legacy-converted tree. */
+export function drupalBootstrap(
+	relaxations: readonly { ruleId: string }[],
+	options: { legacyInfo?: boolean } = {}
+) {
+	const file = anachronBootstrap(relaxations, options);
 	return file ? [file] : [];
 }
 
@@ -486,8 +495,20 @@ async function drupalInstall(ctx: Ctx): Promise<Record<string, Digest>> {
 	acc.remaining.push(...enables.warnings);
 	const base = await treeOf(ctx, 'provision.prepare');
 	const started = clock();
+	// a real Fiber aborts the interpreter; the port is for the run, and the output keeps `base`
+	const { files: ported } = await patchDrupalCore(
+		{ tree: base, blobs: host.blobs },
+		{ fibersOnly: true }
+	);
+	const running = ported.length
+		? (
+				await host.trees.put(
+					(await overlayFiles({ tree: base, blobs: host.blobs }, ported)).tree.entries
+				)
+			).digest
+		: prepared;
 	const outcome = await provisionDrupal({
-		tree: { digest: prepared },
+		tree: { digest: running },
 		profile: request.profile ?? defaultProfile(input.project),
 		site: {
 			...input.site,
@@ -496,15 +517,17 @@ async function drupalInstall(ctx: Ctx): Promise<Record<string, Digest>> {
 		modules: [...new Set([...(input.modules ?? []), ...enables.modules])],
 		themes: enables.themes,
 		...(host.drupalDatabase ? { database: host.drupalDatabase } : {}),
-		onProgress: (done, total) =>
+		onProgress: (done, total, task) =>
 			ctx.step({
 				seq: 0,
 				task: '',
 				stage: 'execute',
 				severity: 'info',
-				message: `installer task ${done} of ${total}`,
+				message: `Drupal installer task ${done} of ${total}${task ? `: ${task}` : ''}`,
 				step: { done, total }
 			}),
+		onLog: (message) =>
+			ctx.step({ seq: 0, task: '', stage: 'execute', severity: 'info', message }),
 		runner,
 		host,
 		meter: ctx.meter,
