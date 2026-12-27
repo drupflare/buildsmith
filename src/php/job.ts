@@ -39,6 +39,8 @@ export async function storedTree(
 	return manifest;
 }
 
+const STDERR_KEEP = 64 * 1024;
+
 /** Options for {@link runToEnd}. */
 export interface RunToEndOptions {
 	runner: Runner;
@@ -50,20 +52,23 @@ export interface RunToEndOptions {
 }
 
 /**
- * Runs a job to its end, calling the runner again with the cursor each time it cuts the job.
+ * Runs a job to its end, calling the runner again with the cursor each time it cuts the job. The
+ * stderr of every call comes back, since a cut job can fail in a call that wrote nothing.
  * Throws `ExecutionRequired` when a cut has no cursor, and `BudgetExhausted` past `maxCalls`.
  */
 export async function runToEnd(
 	options: RunToEndOptions
-): Promise<{ result: ExecutionResult; calls: number }> {
+): Promise<{ result: ExecutionResult; calls: number; stderr: string }> {
 	const { runner, job, tree, meter, signal, maxCalls } = options;
 	let resume: string | undefined;
 	let calls = 0;
+	let stderr = '';
 	for (;;) {
 		meter.checkDeadline();
 		const result = await runner.run({ ...job, resume }, tree, signal);
 		calls++;
-		if (result.done) return { result, calls };
+		stderr = (stderr + (result.stderr ?? '')).slice(-STDERR_KEEP);
+		if (result.done) return { result, calls, stderr };
 		if (result.cursor === undefined) {
 			throw new BuildsmithError(
 				'ExecutionRequired',
@@ -109,6 +114,10 @@ export interface PhpJob {
 	label: string;
 	/** Each slice's output, when the runner slices the run. */
 	onSlice?: ExecutionJob['onSlice'];
+	/** Report every file the job writes under its tree, in `result.writes`. */
+	keepWrites?: boolean;
+	/** What to mount: `assets` or `all`. Unset, the runner's default rule applies. */
+	mount?: 'assets' | 'all';
 	remedy?: string;
 }
 
@@ -125,7 +134,7 @@ export interface PhpOutcome {
  */
 export async function runPhp(env: PhpRun, job: PhpJob): Promise<PhpOutcome> {
 	const scriptDigest = await putBytes(env.host.blobs, ENCODER.encode(job.script));
-	const { result, calls } = await runToEnd({
+	const { result, calls, stderr } = await runToEnd({
 		runner: env.runner,
 		job: {
 			operation: job.operation,
@@ -141,7 +150,9 @@ export async function runPhp(env: PhpRun, job: PhpJob): Promise<PhpOutcome> {
 				deadlineMs: env.limits?.deadlineMs ?? 600_000
 			},
 			outputs: [...job.outputs],
-			...(job.onSlice ? { onSlice: job.onSlice } : {})
+			...(job.onSlice ? { onSlice: job.onSlice } : {}),
+			...(job.keepWrites ? { keepWrites: true } : {}),
+			...(job.mount ? { mount: job.mount } : {})
 		},
 		tree: job.tree,
 		meter: env.meter,
@@ -149,14 +160,26 @@ export async function runPhp(env: PhpRun, job: PhpJob): Promise<PhpOutcome> {
 		maxCalls: env.maxCalls ?? 100_000
 	});
 	if (result.exitCode !== 0) {
-		const lines = (result.stderr ?? '').trim().split('\n');
+		// stdout holds the message when stderr is silent, such as a WordPress error page
+		const lines = (stderr.trim() !== '' ? stderr : (result.stdout ?? '')).trim().split('\n');
 		const tail = lines.slice(-8);
-		// the exception line sits above a long trace, which the last lines alone would drop
-		const cause = lines.find((line) => /Fatal error|Uncaught|Exception/.test(line));
+		// the exception line sits above a long trace, which the last lines alone would drop.
+		// the last one thrown ended the job; warnings and trace frames also name exceptions
+		const thrown = lines
+			.filter((line) => !/^\s*(#|(PHP )?(Warning|Notice|Deprecated))/.test(line))
+			.reverse();
+		const cause =
+			thrown.find((line) => /Fatal error|Uncaught/.test(line)) ??
+			thrown.find((line) => /Exception/.test(line));
 		if (cause !== undefined && !tail.includes(cause)) tail.unshift(cause);
+		// a step marker is the last place the job reached, so it survives a long tail
+		const step = lines.filter((line) => line.startsWith('buildsmith step: ')).pop();
+		if (step !== undefined && !tail.includes(step)) tail.unshift(step);
+		const reason = tail.join('\n').trim();
+		const detail = reason === '' ? ' and printed nothing' : `: ${reason}`;
 		throw new BuildsmithError(
 			'ExecutionRequired',
-			`${job.label} exited with code ${result.exitCode}: ${tail.join('\n')}`,
+			`${job.label} exited with code ${result.exitCode}${detail}`,
 			{ stage: 'execute', retrySafe: false, remedy: job.remedy ?? 'read the stderr tail' }
 		);
 	}

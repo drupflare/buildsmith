@@ -14,7 +14,7 @@ import type {
 	TreeHandle
 } from '../core/types';
 import { putBytes, readBytes } from '../storage/cas';
-import { diffCarried, planMount, type MountPlan, type SkipRule } from './mount';
+import { assetSkip, diffCarried, planMount, type MountPlan, type SkipRule } from './mount';
 
 /** One file a slice wrote under a carry root. `bytes` is null when the slice removed it. */
 export interface SliceChange {
@@ -54,6 +54,12 @@ export interface PhpSession extends OutputSource {
 		inputPath: string,
 		options: { cursor?: string; sliceMs?: number; signal: AbortSignal }
 	): Promise<SliceResult>;
+	/**
+	 * Calls `visit` for each file under the root that differs from the boot's mount: the new or
+	 * changed ones with their bytes, the removed ones with null. One file is read at a time. Needs a
+	 * plan with `keepWrites`.
+	 */
+	visitChanges?(visit: (change: SliceChange) => Promise<void>): Promise<void>;
 	close(): Promise<void>;
 }
 
@@ -73,8 +79,8 @@ export interface BootPlan {
 	mount: MountPlan;
 	/** The bytes of a mounted tree file. */
 	read(entry: TreeEntry): Promise<Uint8Array>;
-	/** Files an earlier call carried, written after the mount so they win over tree files. */
-	carried: GuestFile[];
+	/** Files an earlier call carried, written after the mount so they win over tree files. Read like mounted files. */
+	carried: TreeEntry[];
 	/** Tree paths under a carry root that an earlier call removed. */
 	removed: string[];
 	/** The entry script and the input file. They sit outside every carry root. */
@@ -84,6 +90,8 @@ export interface BootPlan {
 	network?: { allow: readonly string[] };
 	/** The interpreter cursor of the call being resumed. */
 	cursor?: string;
+	/** Stamp the mounted files, so the session can report what the run writes. */
+	keepWrites?: boolean;
 }
 
 /** Starts PHP. The consumer supplies it: a wasm build, a container, a test double. */
@@ -236,13 +244,19 @@ export function checkOutputs(
 	}
 }
 
+/** A carried file as the cursor keeps it: its stored digest and its size, so it can be mounted lazily. */
+interface CarriedRecord {
+	digest: Digest;
+	size: number;
+}
+
 interface CursorState {
-	v: 1;
+	v: 2;
 	bind: Digest;
 	slice: number;
 	interp?: string;
-	/** Digest of each carried file that differs from the tree, and null for a removed tree file. */
-	carried: Record<string, Digest | null>;
+	/** Each carried file that differs from the tree, and null for a removed tree file. */
+	carried: Record<string, CarriedRecord | null>;
 }
 
 function parseCursor(text: string): CursorState {
@@ -256,7 +270,7 @@ function parseCursor(text: string): CursorState {
 	if (
 		state === null ||
 		typeof state !== 'object' ||
-		state.v !== 1 ||
+		state.v !== 2 ||
 		typeof state.bind !== 'string' ||
 		!Number.isInteger(state.slice) ||
 		typeof state.carried !== 'object' ||
@@ -359,7 +373,7 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 		});
 		const state: CursorState =
 			job.resume === undefined
-				? { v: 1, bind, slice: 0, carried: {} }
+				? { v: 2, bind, slice: 0, carried: {} }
 				: parseCursor(job.resume);
 		if (state.bind !== bind) {
 			throw new BuildsmithError(
@@ -373,37 +387,30 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 		const directories = job.outputs.filter((path) => path.endsWith('/'));
 		const mount = planMount(manifest, {
 			carryRoots: [...carryRoots, ...directories],
-			skip: options.skip
+			skip:
+				job.mount === 'all'
+					? () => false
+					: job.mount === 'assets'
+						? assetSkip
+						: options.skip
 		});
 		const kept = [...carryRoots, ...job.outputs.map((path) => path.replace(/\/+$/, ''))];
 		const byPath = new Map(manifest.entries.map((e) => [e.path, e]));
-		const carried: GuestFile[] = [];
+		// the carried set as the run starts: tree files under a root, overlaid by the cursor
+		const current = new Map<string, CarriedRecord>();
+		for (const entry of mount.carried) {
+			if (entry.digest) current.set(entry.path, { digest: entry.digest, size: entry.size });
+		}
+		const carried: TreeEntry[] = [];
 		const removed: string[] = [];
-		for (const [path, digest] of Object.entries(state.carried)) {
-			if (digest === null) {
+		for (const [path, record] of Object.entries(state.carried)) {
+			if (record === null) {
 				removed.push(path);
+				current.delete(path);
 				continue;
 			}
-			const bytes = await readBytes(host.blobs, digest);
-			if (bytes === null) {
-				throw new BuildsmithError(
-					'IntegrityMismatch',
-					`the carried file ${path} is not in the store`,
-					{
-						stage: 'execute',
-						remedy: 'keep the blob store the cursor was written against'
-					}
-				);
-			}
-			carried.push({ path, bytes });
-		}
-
-		// the carried set as the run starts: tree files under a root, overlaid by the cursor
-		const current = new Map<string, Digest>();
-		for (const entry of mount.carried) if (entry.digest) current.set(entry.path, entry.digest);
-		for (const [path, digest] of Object.entries(state.carried)) {
-			if (digest === null) current.delete(path);
-			else current.set(path, digest);
+			carried.push({ path, mode: '100644', size: record.size, digest: record.digest });
+			current.set(path, record);
 		}
 
 		const startedAt = clock();
@@ -434,7 +441,8 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 			memoryBytes: job.limits.memoryBytes,
 			cpuMs: job.limits.cpuMs,
 			network: job.network,
-			cursor: state.interp
+			cursor: state.interp,
+			keepWrites: job.keepWrites === true
 		};
 		emit(
 			'info',
@@ -449,32 +457,45 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 		} catch (error) {
 			throw sessionFailure('boot', error, clean);
 		}
+		if (job.keepWrites && session.visitChanges === undefined) {
+			void session.close().catch(() => undefined);
+			throw new BuildsmithError(
+				'UnsupportedFeature',
+				'the interpreter cannot report the files a job writes',
+				{
+					stage: 'execute',
+					remedy: 'use an interpreter with visitChanges, or drop keepWrites'
+				}
+			);
+		}
 
 		async function commit(changes: readonly SliceChange[]): Promise<void> {
-			const after = new Map(current);
+			const before = new Map(
+				[...current].map(([path, record]) => [path, record.digest] as const)
+			);
+			const after = new Map(before);
 			const pendingBytes = new Map<string, Uint8Array>();
 			for (const change of changes) {
 				if (change.bytes === null) {
 					after.delete(change.path);
 					continue;
 				}
-				const previous = current.get(change.path) ?? byPath.get(change.path)?.digest;
+				const previous =
+					current.get(change.path)?.digest ?? byPath.get(change.path)?.digest;
 				const algorithm = previous ? parseDigest(previous).algorithm : 'sha256';
 				after.set(change.path, digestOf(algorithm, change.bytes));
 				pendingBytes.set(change.path, change.bytes);
 			}
-			const diff = diffCarried(current, after, kept);
+			const diff = diffCarried(before, after, kept);
 			for (const path of diff.changed) {
 				const digest = after.get(path) as Digest;
-				const stored = await putBytes(
-					host.blobs,
-					pendingBytes.get(path) as Uint8Array,
-					parseDigest(digest).algorithm
-				);
+				const bytes = pendingBytes.get(path) as Uint8Array;
+				const stored = await putBytes(host.blobs, bytes, parseDigest(digest).algorithm);
+				const record = { digest: stored, size: bytes.byteLength };
 				const treeDigest = byPath.get(path)?.digest;
 				if (stored === treeDigest) delete state.carried[path];
-				else state.carried[path] = stored;
-				current.set(path, stored);
+				else state.carried[path] = record;
+				current.set(path, record);
 			}
 			for (const path of diff.removed) {
 				if (byPath.has(path)) state.carried[path] = null;
@@ -483,12 +504,32 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 			}
 		}
 
+		// each visited file is stored as it arrives, and kept only as its digest
+		async function keep(change: SliceChange): Promise<void> {
+			const treeDigest = byPath.get(change.path)?.digest;
+			if (change.bytes === null) {
+				if (treeDigest === undefined) delete state.carried[change.path];
+				else state.carried[change.path] = null;
+				return;
+			}
+			const algorithm = treeDigest ? parseDigest(treeDigest).algorithm : 'sha256';
+			// a file PHP only read hashes to its tree digest, and is not stored again
+			if (digestOf(algorithm, change.bytes) === treeDigest) {
+				delete state.carried[change.path];
+				return;
+			}
+			const stored = await putBytes(host.blobs, change.bytes, algorithm);
+			state.carried[change.path] = { digest: stored, size: change.bytes.byteLength };
+		}
+
 		const controller = new AbortController();
 		const slices = AbortSignal.any([signal, controller.signal]);
 		let stdout = '';
 		let stderr = '';
 		let last: SliceResult | undefined;
 		let stopped: 'deadline' | 'abort' | undefined;
+		// a slice cut off by the timer may have written files past the committed position
+		let discarded = false;
 		try {
 			for (;;) {
 				const remaining = Math.max(deadlineAt - clock(), 1);
@@ -503,6 +544,7 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 				const outcome = await Promise.race([pending, race]);
 				clearTimeout(timer);
 				if (outcome === TIMED_OUT) {
+					discarded = true;
 					controller.abort();
 					stopped = signal.aborted ? 'abort' : 'deadline';
 					emit(
@@ -536,6 +578,8 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 				}
 			}
 
+			if (job.keepWrites && !discarded) await session.visitChanges!(keep);
+
 			const wallMs = Math.max(clock() - startedAt, 0);
 			const limits = { memoryBytes: job.limits.memoryBytes, cpuMs: job.limits.cpuMs };
 			if (stopped !== undefined || last === undefined || !last.done) {
@@ -556,7 +600,16 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 			checkOutputs(job, last.exit, missing);
 			emit('info', `finished with exit ${last.exit}`);
 			sink.flush();
-			return { exitCode: last.exit, done: true, outputs, stdout, stderr, wallMs, limits };
+			return {
+				exitCode: last.exit,
+				done: true,
+				outputs,
+				...(job.keepWrites ? { writes: carriedDigests(state.carried) } : {}),
+				stdout,
+				stderr,
+				wallMs,
+				limits
+			};
 		} finally {
 			// a hung session may never close; the abort above is what stops it
 			void session.close().catch(() => undefined);
@@ -565,6 +618,16 @@ export function createWasmRunner(options: WasmRunnerOptions): Runner {
 
 	const capabilities = interpreter.capabilities;
 	return { capabilities, run };
+}
+
+/** The digest of each carried file, and null for a removed one: what a result reports. */
+function carriedDigests(carried: CursorState['carried']): Record<string, Digest | null> {
+	return Object.fromEntries(
+		Object.entries(carried).map(([path, record]): [string, Digest | null] => [
+			path,
+			record?.digest ?? null
+		])
+	);
 }
 
 function sessionFailure(

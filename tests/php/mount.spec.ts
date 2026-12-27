@@ -31,9 +31,10 @@ describe('planMount', () => {
 		expect(mounted).toEqual([
 			'composer.json',
 			'core/lib/Drupal.php',
+			'core/modules/media/images/icons/video.svg',
 			'core/modules/media/media.module'
 		]);
-		expect(plan.skipped).toBe(4);
+		expect(plan.skipped).toBe(3);
 	});
 
 	it('lists parents before children and every ancestor of every file', async () => {

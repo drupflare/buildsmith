@@ -34,20 +34,34 @@ const SKIP_DIRS = new Set([
 	'example',
 	'examples'
 ]);
-const SKIP_FILE = /(\.md|\.txt|\.png|\.jpg|\.gif|\.ico|\.svg|\.woff2?|\.ttf|\.map|\.zip|\.gz)$/i;
+const SKIP_FILE = /(\.md|\.txt|\.png|\.jpg|\.gif|\.ico|\.woff2?|\.ttf|\.map|\.zip|\.gz)$/i;
 const KEEP_FILE = /(composer\.(json|lock)|LICENSE|robots\.txt)$/;
 const KEEP_DIR = 'core/modules/system/tests';
 
 /**
- * The rule the spike mounted with: documentation, tests, examples, images, fonts and archives are
- * not needed to run Drupal. Composer files, licenses and `robots.txt` stay, and so does
- * `core/modules/system/tests`.
+ * The rule the spike mounted with: documentation, tests, examples, raster images, fonts and archives
+ * are not needed to run Drupal. `.svg` stays because Twig includes some at render time. Composer
+ * files, licenses and `robots.txt` stay, and so does `core/modules/system/tests`.
  */
 export const defaultSkip: SkipRule = (path) => {
-	const segments = path.split('/');
-	const name = segments[segments.length - 1] as string;
+	const name = path.slice(path.lastIndexOf('/') + 1);
 	if (KEEP_FILE.test(name)) return false;
-	if (SKIP_FILE.test(name)) return true;
+	return SKIP_FILE.test(name) || skipsDirectory(path);
+};
+
+/**
+ * The default rule without its file-type list: a file under a test, docs or example directory is
+ * still left out, but images, fonts and archives mount. A Drupal install copies core's icons from
+ * `core/modules/media`, so it needs them.
+ */
+export const assetSkip: SkipRule = (path) => {
+	const name = path.slice(path.lastIndexOf('/') + 1);
+	if (KEEP_FILE.test(name)) return false;
+	return skipsDirectory(path);
+};
+
+function skipsDirectory(path: string): boolean {
+	const segments = path.split('/');
 	let dir = '';
 	for (let i = 0; i < segments.length - 1; i++) {
 		const segment = segments[i] as string;
@@ -55,7 +69,7 @@ export const defaultSkip: SkipRule = (path) => {
 		if (SKIP_DIRS.has(segment) && dir !== KEEP_DIR) return true;
 	}
 	return false;
-};
+}
 
 /** True when `path` is `root` or sits below it. A trailing slash on `root` is ignored. */
 export function isUnderRoot(path: string, root: string): boolean {

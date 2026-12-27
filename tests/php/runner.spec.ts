@@ -13,6 +13,7 @@ import {
 	type BootPlan,
 	type PhpInterpreter,
 	type PhpSession,
+	type SliceChange,
 	type SliceResult
 } from '../../src/php/runner';
 import { putBytes, readBytes } from '../../src/storage/cas';
@@ -279,7 +280,7 @@ describe('deadline and resume', () => {
 		expect(interp.runs[1]!.cursor).toBe('interp-1');
 		const carried = interp.boots[1]!.carried;
 		expect(carried.map((f) => f.path)).toEqual(['sites/default/files/a.dat']);
-		expect(dec.decode(carried[0]!.bytes)).toBe('first');
+		expect(dec.decode(await interp.boots[1]!.read(carried[0]!))).toBe('first');
 		expect(JSON.parse(first.cursor!).slice).toBe(1);
 		expect(await host.blobs.has(digestOf('sha256', enc.encode('first')))).toBe(true);
 	});
@@ -369,7 +370,11 @@ describe('deadline and resume', () => {
 			code: 'Conflict'
 		});
 		await expect(
-			runner.run(job({ resume: '{"v":2}' }), handle, signal())
+			runner.run(
+				job({ resume: '{"v":1,"bind":"sha256:0","slice":0,"carried":{}}' }),
+				handle,
+				signal()
+			)
 		).rejects.toMatchObject({
 			code: 'IntegrityMismatch'
 		});
@@ -386,7 +391,7 @@ describe('mount and carried files', () => {
 		const interp = fake(() => slice({ done: true }));
 		const { runner, handle, job } = await setup(interp, {
 			'core/modules/media/images/icons/a.png': 'x',
-			'core/modules/media/images/icons/b.svg': 'x',
+			'core/modules/media/images/icons/b.jpg': 'x',
 			'index.php': '<?php'
 		});
 		await runner.run(job(), handle, signal());
@@ -428,9 +433,10 @@ describe('mount and carried files', () => {
 		);
 		const afterFirst = JSON.parse(cut.cursor!).carried;
 		expect(Object.keys(afterFirst)).toEqual(['sites/default/files/a.dat']);
-		expect(await readBytes(host.blobs, afterFirst['sites/default/files/a.dat'])).toEqual(
+		expect(await readBytes(host.blobs, afterFirst['sites/default/files/a.dat'].digest)).toEqual(
 			enc.encode('v1')
 		);
+		expect(afterFirst['sites/default/files/a.dat'].size).toBe(2);
 		const done = await runner.run(job({ resume: cut.cursor }), handle, signal());
 		expect(done.done).toBe(true);
 		const resumed = interp.boots[1]!;
@@ -585,6 +591,212 @@ describe('prelude', () => {
 			expect(prelude).toContain(`if (!defined('${name}'))`);
 		}
 		expect(prelude).toContain('"/.buildsmith/input.json"');
+	});
+});
+
+describe('keepWrites', () => {
+	// a fake whose session visits `changes[boot]` at the end of each call, as a wasm session does
+	function visiting(
+		script: (n: number) => SliceResult | Promise<SliceResult>,
+		changes: SliceChange[][]
+	): Fake {
+		const interp = fake(script);
+		const boot = interp.boot;
+		let index = 0;
+		interp.boot = async (plan, prelude) => {
+			const session = await boot(plan, prelude);
+			const mine = changes[index++] ?? [];
+			return {
+				...session,
+				visitChanges: async (visit) => {
+					for (const change of mine) await visit(change);
+				}
+			};
+		};
+		return interp;
+	}
+	const tree = { 'src/a.dat': 'one', 'src/b.dat': 'two', 'src/c.dat': 'three' };
+
+	it('writes what differs from the tree: changed, new, removed; not a file back at its tree bytes', async () => {
+		const interp = visiting(
+			() => slice({ done: true }),
+			[
+				[
+					{ path: 'src/a.dat', bytes: enc.encode('one-changed') },
+					{ path: 'src/b.dat', bytes: null },
+					{ path: 'src/c.dat', bytes: enc.encode('three') },
+					{ path: 'new.txt', bytes: enc.encode('fresh') }
+				]
+			]
+		);
+		const { runner, handle, job } = await setup(interp, tree);
+		const result = await runner.run(job({ keepWrites: true }), handle, signal());
+		expect(interp.boots[0]!.keepWrites).toBe(true);
+		expect(result.writes).toEqual({
+			'src/a.dat': digestOf('sha256', enc.encode('one-changed')),
+			'src/b.dat': null,
+			'new.txt': digestOf('sha256', enc.encode('fresh'))
+		});
+	});
+
+	it('mounts every tree file for a job that asks, archives and images included', async () => {
+		const files = {
+			'index.php': '<?php',
+			'pkg/child.zip': 'zip',
+			'media/a.png': 'png',
+			'tests/unit.php': '<?php'
+		};
+		const mounted = async (over: Partial<ExecutionJob>) => {
+			const interp = fake(() => slice({ done: true }));
+			const { runner, handle, job } = await setup(interp, files);
+			await runner.run(job(over), handle, signal());
+			return interp.boots[0]!.mount.files.map((entry) => entry.path).sort();
+		};
+		expect(await mounted({})).toEqual(['index.php']);
+		expect(await mounted({ mount: 'assets' })).toEqual([
+			'index.php',
+			'media/a.png',
+			'pkg/child.zip'
+		]);
+		expect(await mounted({ mount: 'all' })).toEqual(Object.keys(files).sort());
+	});
+
+	it('reports no writes for a job that does not keep them, and does not visit its session', async () => {
+		const interp = visiting(
+			() => slice({ done: true }),
+			[[{ path: 'new.txt', bytes: enc.encode('fresh') }]]
+		);
+		const { runner, handle, job } = await setup(interp, tree);
+		const result = await runner.run(job(), handle, signal());
+		expect(result.writes).toBeUndefined();
+		expect(interp.boots[0]!.keepWrites).toBeFalsy();
+	});
+
+	it('folds a cut call into the cursor, and a resumed call carries and removes the same files', async () => {
+		let now = 0;
+		const interp = visiting(
+			(n) => {
+				now += 100;
+				return n === 1 ? slice({ cursor: 'c1' }) : slice({ done: true });
+			},
+			[
+				[
+					{ path: 'new.txt', bytes: enc.encode('fresh') },
+					{ path: 'src/b.dat', bytes: null }
+				],
+				[]
+			]
+		);
+		const { runner, handle, job } = await setup(interp, tree, { clock: () => now });
+		const first = await runner.run(
+			job({ keepWrites: true, limits: { memoryBytes: 1 << 28, deadlineMs: 50 } }),
+			handle,
+			signal()
+		);
+		expect(first.done).toBe(false);
+		expect(first.writes).toBeUndefined();
+		const second = await runner.run(
+			job({ keepWrites: true, resume: first.cursor }),
+			handle,
+			signal()
+		);
+		const carried = interp.boots[1]!.carried;
+		expect(carried.map((f) => f.path)).toEqual(['new.txt']);
+		expect(dec.decode(await interp.boots[1]!.read(carried[0]!))).toBe('fresh');
+		expect(interp.boots[1]!.removed).toEqual(['src/b.dat']);
+		expect(second.writes).toEqual({
+			'new.txt': digestOf('sha256', enc.encode('fresh')),
+			'src/b.dat': null
+		});
+	});
+
+	it('reads no carried blob before the first PHP run of a resumed call, and reads each one when the boot asks', async () => {
+		const names = ['a.dat', 'b.dat', 'c.dat'];
+		let now = 0;
+		const interp = visiting(
+			(n) => {
+				now += 100;
+				return n === 1 ? slice({ cursor: 'c1' }) : slice({ done: true });
+			},
+			[[...names.map((name) => ({ path: `src/${name}`, bytes: enc.encode(name) }))], []]
+		);
+		const { host, runner, handle, job } = await setup(interp, tree, { clock: () => now });
+		const cut = await runner.run(
+			job({ keepWrites: true, limits: { memoryBytes: 1 << 28, deadlineMs: 50 } }),
+			handle,
+			signal()
+		);
+		expect(cut.done).toBe(false);
+		const digests: string[] = names.map((name) => digestOf('sha256', enc.encode(name)));
+		const gets: string[] = [];
+		const get = host.blobs.get.bind(host.blobs);
+		host.blobs.get = (key, range) => {
+			gets.push(key);
+			return get(key, range);
+		};
+		let readsAtBoot: number | undefined;
+		const boot = interp.boot;
+		interp.boot = async (plan, prelude) => {
+			readsAtBoot = gets.filter((key) => digests.includes(key)).length;
+			return boot(plan, prelude);
+		};
+		await runner.run(job({ keepWrites: true, resume: cut.cursor }), handle, signal());
+		expect(readsAtBoot).toBe(0);
+		const plan = interp.boots[1]!;
+		expect(plan.carried.map((f) => f.path).sort()).toEqual(names.map((n) => `src/${n}`).sort());
+		for (const entry of plan.carried) await plan.read(entry);
+		expect(gets.filter((key) => digests.includes(key))).toHaveLength(3);
+	});
+
+	it('mounts a carried file the skip rule would drop, at its carried bytes', async () => {
+		const interp = fake((n) =>
+			n === 1
+				? slice({
+						cursor: 'c1',
+						changed: [
+							{ path: 'sites/default/files/notes.txt', bytes: enc.encode('v2') }
+						]
+					})
+				: slice({ done: true })
+		);
+		const { runner, handle, job } = await setup(interp, {
+			'index.php': '<?php',
+			'sites/default/files/notes.txt': 'v1'
+		});
+		const cut = await runner.run(
+			job({ limits: { memoryBytes: 1 << 28, deadlineMs: 1 } }),
+			handle,
+			signal()
+		);
+		await runner.run(job({ resume: cut.cursor }), handle, signal());
+		const plan = interp.boots[1]!;
+		expect(plan.mount.files.map((f) => f.path)).not.toContain('sites/default/files/notes.txt');
+		const [carried] = plan.carried;
+		expect(carried).toMatchObject({ path: 'sites/default/files/notes.txt', size: 2 });
+		expect(dec.decode(await plan.read(carried!))).toBe('v2');
+	});
+
+	it('leaves out what an abandoned slice wrote, since its position was never committed', async () => {
+		const interp = visiting(
+			(n) => (n === 1 ? slice({ cursor: 'one' }) : new Promise<SliceResult>(() => undefined)),
+			[[{ path: 'x.txt', bytes: enc.encode('discarded') }]]
+		);
+		const { runner, handle, job } = await setup(interp, tree, { clock: () => Date.now() });
+		const result = await runner.run(
+			job({ keepWrites: true, limits: { memoryBytes: 1 << 28, deadlineMs: 150 } }),
+			handle,
+			signal()
+		);
+		expect(result.done).toBe(false);
+		expect(JSON.parse(result.cursor!).carried).toEqual({});
+	});
+
+	it('refuses a keepWrites job on an interpreter that cannot visit the files it wrote', async () => {
+		const interp = fake(() => slice({ done: true }));
+		const { runner, handle, job } = await setup(interp, tree);
+		const error = await runner.run(job({ keepWrites: true }), handle, signal()).catch((e) => e);
+		expect(isBuildsmithError(error)).toBe(true);
+		expect(error.code).toBe('UnsupportedFeature');
 	});
 });
 
