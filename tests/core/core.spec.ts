@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { sha1 } from '@noble/hashes/legacy.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { describe, expect, it, vi } from 'vitest';
 import { BudgetMeter, defaultBudget } from '../../src/core/budget';
 import { canonicalJson, sealPlan, verifyPlan } from '../../src/core/canonical';
 import { BuildsmithError, ERROR_CODES, toBuildsmithError } from '../../src/core/errors';
@@ -7,6 +9,7 @@ import {
 	digestOf,
 	fromHex,
 	gitObjectId,
+	hashBytes,
 	hashingStream,
 	parseDigest,
 	sha256Hex,
@@ -78,6 +81,72 @@ describe('hash', () => {
 		expect(out.byteLength).toBe(data.length);
 		expect(hs.bytes()).toBe(data.length);
 		expect(hs.digest()).toBe(digestOf('sha256', data));
+	});
+
+	describe('backends', () => {
+		const ABC = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+		const big = Uint8Array.from({ length: 1 << 20 }, (_, i) => (i * 31 + (i >>> 8)) & 0xff);
+		const runtime = globalThis as unknown as {
+			process: { getBuiltinModule(id: string): unknown };
+		};
+		const realBuiltin = runtime.process.getBuiltinModule;
+
+		/** The hash module as a runtime with this `getBuiltinModule` would load it. */
+		async function loadHash(getBuiltinModule: (id: string) => unknown) {
+			runtime.process.getBuiltinModule = getBuiltinModule;
+			try {
+				vi.resetModules();
+				return await import('../../src/core/hash');
+			} finally {
+				runtime.process.getBuiltinModule = realBuiltin;
+			}
+		}
+
+		it('matches @noble/hashes on empty, large, chunked and view inputs', () => {
+			const inputs = [
+				new Uint8Array(0),
+				new TextEncoder().encode('abc'),
+				big,
+				big.subarray(7, 4099)
+			];
+			for (const bytes of inputs) {
+				expect(toHex(hashBytes('sha256', bytes))).toBe(toHex(sha256(bytes)));
+				expect(toHex(hashBytes('sha1', bytes))).toBe(toHex(sha1(bytes)));
+				expect(sha256Hex(bytes)).toBe(toHex(sha256(bytes)));
+				const chunked = createHasher('sha1');
+				for (let at = 0; at < bytes.byteLength; at += 1000) {
+					chunked.update(bytes.subarray(at, at + 1000));
+				}
+				expect(toHex(chunked.digest())).toBe(toHex(sha1(bytes)));
+				const digest = createHasher('sha256').update(bytes).digest();
+				expect(digest.byteLength).toBe(digest.buffer.byteLength);
+			}
+			const header = new TextEncoder().encode(`blob ${big.byteLength}\0`);
+			const framed = new Uint8Array(header.byteLength + big.byteLength);
+			framed.set(header);
+			framed.set(big, header.byteLength);
+			expect(gitObjectId('blob', big)).toBe(toHex(sha1(framed)));
+		});
+
+		it('takes node:crypto from the runtime when it offers one', async () => {
+			const requested: string[] = [];
+			const hash = await loadHash((id) => {
+				requested.push(id);
+				return realBuiltin.call(runtime.process, id);
+			});
+			expect(requested).toContain('node:crypto');
+			expect(hash.sha256Hex('abc')).toBe(ABC);
+			expect(toHex(hash.hashBytes('sha256', big))).toBe(toHex(sha256(big)));
+		});
+
+		it('falls back to @noble/hashes when the runtime has no node:crypto', async () => {
+			const hash = await loadHash(() => undefined);
+			expect(hash.sha256Hex('abc')).toBe(ABC);
+			expect(toHex(hash.hashBytes('sha1', big))).toBe(toHex(sha1(big)));
+			expect(hash.gitObjectId('blob', new TextEncoder().encode('hello\n'))).toBe(
+				'ce013625030ba8dba906f756967f9e9ca394464a'
+			);
+		});
 	});
 });
 

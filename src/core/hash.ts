@@ -30,9 +30,36 @@ export function fromHex(hex: string): Uint8Array {
 	return out;
 }
 
+interface NativeHash {
+	update(chunk: Uint8Array): unknown;
+	digest(): Uint8Array;
+}
+
+// node:crypto is native; runtimes without getBuiltinModule (workerd, browsers) take noble.
+const nodeCrypto = (
+	globalThis as { process?: { getBuiltinModule?(id: string): unknown } }
+).process?.getBuiltinModule?.('node:crypto') as
+	{ createHash(algorithm: HashAlgorithm): NativeHash } | undefined;
+
+function startHash(algorithm: HashAlgorithm): {
+	update(chunk: Uint8Array): void;
+	digest(): Uint8Array;
+} {
+	if (nodeCrypto) {
+		const native = nodeCrypto.createHash(algorithm);
+		// a copy, so a digest that views Node's shared pool is never stored or transferred
+		return {
+			update: (chunk) => void native.update(chunk),
+			digest: () => new Uint8Array(native.digest())
+		};
+	}
+	const inner = algorithm === 'sha1' ? sha1.create() : sha256.create();
+	return { update: (chunk) => void inner.update(chunk), digest: () => inner.digest() };
+}
+
 /** Starts an incremental hash. No input is copied, so a chunk may be a view into a larger buffer. */
 export function createHasher(algorithm: HashAlgorithm): Hasher {
-	const inner = algorithm === 'sha1' ? sha1.create() : sha256.create();
+	const inner = startHash(algorithm);
 	const hasher: Hasher = {
 		update(chunk) {
 			inner.update(chunk);
@@ -45,12 +72,15 @@ export function createHasher(algorithm: HashAlgorithm): Hasher {
 
 /** One-shot digest of bytes as raw bytes. */
 export function hashBytes(algorithm: HashAlgorithm, bytes: Uint8Array): Uint8Array {
-	return algorithm === 'sha1' ? sha1(bytes) : sha256(bytes);
+	const inner = startHash(algorithm);
+	inner.update(bytes);
+	return inner.digest();
 }
 
 /** One-shot SHA-256 as lowercase hex. */
 export function sha256Hex(input: string | Uint8Array): string {
-	return toHex(sha256(typeof input === 'string' ? new TextEncoder().encode(input) : input));
+	const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+	return toHex(hashBytes('sha256', bytes));
 }
 
 /** The {@link Digest} of bytes. */
@@ -71,13 +101,10 @@ export function parseDigest(digest: string): { algorithm: HashAlgorithm; hex: st
  * data is never copied.
  */
 export function gitObjectId(type: 'blob' | 'tree' | 'commit' | 'tag', data: Uint8Array): string {
-	return toHex(
-		sha1
-			.create()
-			.update(new TextEncoder().encode(`${type} ${data.byteLength}\0`))
-			.update(data)
-			.digest()
-	);
+	const inner = startHash('sha1');
+	inner.update(new TextEncoder().encode(`${type} ${data.byteLength}\0`));
+	inner.update(data);
+	return toHex(inner.digest());
 }
 
 /** Wraps a stream so a hash of everything that passes through is available at the end. */
