@@ -1,33 +1,46 @@
-// A Worker that runs a stock Drupal provision inside one Durable Object: plan and run through
-// Buildsmith, blobs and trees in DO SQLite, the install on php-wasm with the rom driver writing to
-// ctx.storage.sql. Local `wrangler dev` only; run.ts writes its config.
+// A Worker that runs a stock Drupal provision: plan and run through Buildsmith in one Durable
+// Object, blobs and trees in its SQLite, packages unpacked on eight lane objects, the install on
+// php-wasm with the rom driver writing to ctx.storage.sql. run.ts writes its config.
 
+import { LanePool, serveLane, type LaneHold } from '@gmitch215/folio/workers';
 import {
-	SiteDurableObject,
 	disabled,
 	factory,
 	opcacheIni,
 	romFiles,
 	shims,
+	SiteDurableObject,
 	wasm
 } from 'buildsmith-proof-interp';
-import { drupalCarryRoots } from '../../src/cms/drupal/install';
+import { DurableObject } from 'cloudflare:workers';
+import { defaultLimits } from '../../src/archive/limits';
+import { drupalCarryRoots, ROM_DATABASE } from '../../src/cms/drupal/install';
 import { stockProject } from '../../src/cms/drupal/project/build';
-import { defaultBudget } from '../../src/core/budget';
 import type { Digest } from '../../src/core/hash';
 import type { Policy, ProvisionRequest, TreeEntry } from '../../src/core/types';
 import { plan } from '../../src/engine/plan';
 import { run } from '../../src/engine/run';
+import { workerBudget } from '../../src/hosts/cloudflare/budget';
 import { createDoBlobStore, createDoTreeStore } from '../../src/hosts/cloudflare/do';
 import { workerFetch } from '../../src/hosts/cloudflare/fetch';
+import {
+	createUnpackStore,
+	laneUnpacker,
+	unpackTasks,
+	type LaneUnpacker,
+	type UnpackBatch
+} from '../../src/hosts/cloudflare/unpack';
 import { createWasmRunner, type PhpInterpreter } from '../../src/php/runner';
 import { phpWasmInterpreter } from '../../src/php/wasm';
 import { createTreeOverBlobs } from '../../src/storage/blob-helpers';
 import { putBytes, readBytes } from '../../src/storage/cas';
 import { openDbExporter } from '../../src/storage/sqlite-dump';
 
+const LANES = 8;
+
 interface Env {
-	PROOF: DurableObjectNamespace;
+	PROOF: DurableObjectNamespace<ProofObject>;
+	UNPACK: DurableObjectNamespace<UnpackLane>;
 	/** Set on a deployed run, so a stranger cannot start a build. */
 	TOKEN?: string;
 }
@@ -35,9 +48,6 @@ interface Env {
 type Line = (record: Record<string, unknown>) => void | Promise<void>;
 
 const ROM_DIR = 'web/modules/contrib/cfw_do_sqlite';
-const DRIVER = 'Drupal\\cfw_do_sqlite\\Driver\\Database\\cfw_do_sqlite';
-const SETTINGS = String.raw`$class_loader->addPsr4('Drupal\\sqlite\\Driver\\Database\\sqlite\\', $app_root . '/core/modules/sqlite/src/Driver/Database/sqlite/');
-require_once $app_root . '/modules/contrib/cfw_do_sqlite/src/pdo-shim.php';`;
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
@@ -51,13 +61,59 @@ export default {
 	}
 };
 
-export class ProofObject {
-	constructor(
-		private readonly ctx: DurableObjectState,
-		private readonly env: Env
-	) {}
+/** One lane: it downloads and unpacks packages and sends their files back in batches. */
+export class UnpackLane extends DurableObject<Env> {
+	work(coordinator: string) {
+		const stub = this.env.PROOF.get(this.env.PROOF.idFromName(coordinator));
+		const tasks = unpackTasks({
+			send: (batch) => stub.unpackBatch(batch),
+			report: (name, downloaded) => stub.unpackReport(name, downloaded),
+			limits: defaultLimits(workerBudget),
+			fetch: ((input: RequestInfo | URL, init?: RequestInit) =>
+				workerFetch(input, init)) as typeof fetch
+		});
+		return serveLane(tasks).work(stub as never);
+	}
+}
 
-	async fetch(request: Request): Promise<Response> {
+export class ProofObject extends DurableObject<Env> {
+	private pool: LanePool | null = null;
+	private receive: ((batch: UnpackBatch) => Promise<number>) | null = null;
+	private unpacker: LaneUnpacker | null = null;
+	private say: Line | null = null;
+
+	claim() {
+		return this.pool!.claim();
+	}
+
+	complete(id: string, attempt: number, result: string | Uint8Array) {
+		if (typeof result === 'string') {
+			const row = JSON.parse(result);
+			this.say?.({ stage: 'unpacked', ...row });
+			this.unpacker?.note({ name: row.name, done: true });
+		}
+		return this.pool!.complete(id, attempt, result);
+	}
+
+	fail(id: string, attempt: number, error: string) {
+		this.say?.({ stage: 'lane-failed', id, attempt, error: error.slice(0, 300) });
+		return this.pool!.fail(id, attempt, error);
+	}
+
+	renew(holds: LaneHold[]) {
+		return this.pool!.renew(holds);
+	}
+
+	unpackBatch(batch: UnpackBatch) {
+		this.unpacker?.note({ name: batch.archive, files: batch.files.length });
+		return this.receive!(batch);
+	}
+
+	unpackReport(name: string, downloaded: number) {
+		this.unpacker?.note({ name, downloaded });
+	}
+
+	override async fetch(request: Request): Promise<Response> {
 		if (new URL(request.url).pathname === '/do-store') {
 			return Response.json(await this.doStore().catch((error) => ({ error: String(error) })));
 		}
@@ -76,8 +132,11 @@ export class ProofObject {
 			console.log(text);
 			return writer.write(encoder.encode(`${text}\n`));
 		};
+		this.say = line;
+		const name = new URL(request.url).searchParams.get('id') ?? 'proof';
+		const lanes = new URL(request.url).searchParams.get('lanes') !== '0';
 		this.ctx.waitUntil(
-			this.provision(line)
+			this.provision(line, name, lanes)
 				.catch((error) => line({ crashed: String(error?.stack ?? error) }))
 				.finally(() => writer.close())
 		);
@@ -116,7 +175,7 @@ export class ProofObject {
 		};
 	}
 
-	private async provision(line: Line): Promise<void> {
+	private async provision(line: Line, name: string, lanes: boolean): Promise<void> {
 		// flushes what is still unconfirmed, so no storage commit waits out a blocking call; the
 		// clock also moves on it, which gives the times
 		const settle = async (stage: string) => {
@@ -186,12 +245,21 @@ export class ProofObject {
 		let mountedBytes = 0;
 		let mountedFiles = 0;
 		let output = '';
+		// counted since the last slice, and reported with it
+		let readCalls = 0;
+		let readBytes = 0;
+		let sqlAtSlice = 0;
 		const inner = phpWasmInterpreter({
 			factory,
 			wasm,
 			shims,
 			slicePolls: 4_000_000,
-			readSync: (entry) => blobs.getSync(entry.digest!)!,
+			readSync: (entry) => {
+				const bytes = blobs.getSync(entry.digest!)!;
+				readCalls++;
+				readBytes += bytes.byteLength;
+				return bytes;
+			},
 			ini: [
 				...opcacheIni(),
 				`disable_functions=${disabled.join(',')}`,
@@ -229,8 +297,16 @@ export class ProofObject {
 						line({
 							stage: 'php-finished',
 							exit: result.exit,
-							linearBytes: memory?.buffer.byteLength ?? null
+							linearBytes: memory?.buffer.byteLength ?? null,
+							slice: {
+								readCalls,
+								readBytes,
+								sql: counts.sql.statements - sqlAtSlice
+							}
 						});
+						readCalls = 0;
+						readBytes = 0;
+						sqlAtSlice = counts.sql.statements;
 						await settle('after-php');
 						return result;
 					}
@@ -243,8 +319,24 @@ export class ProofObject {
 			objective: 'latency',
 			compression: { mode: 'none' },
 			trustScope: 'workerd-proof',
-			budget: defaultBudget('latency')
+			budget: workerBudget
 		};
+		const unpackStore = createUnpackStore(real, blobs);
+		this.receive = (batch) => unpackStore.receive(batch);
+		this.pool = new LanePool(real, {
+			width: LANES,
+			// a lane unpacking drupal core holds its claim longer than the default 15 s
+			leaseMs: 60_000,
+			// buildsmith_ prefix: openDbExporter leaves these tables out of the exported site
+			table: 'buildsmith_lane_tasks',
+			flush: () => this.ctx.storage.sync(),
+			transport: {
+				work: (lane) =>
+					this.env.UNPACK.get(this.env.UNPACK.idFromName(`lane-${lane}`)).work(name)
+			}
+		});
+		const unpacker = laneUnpacker({ pool: this.pool, store: unpackStore, scope: name });
+		this.unpacker = unpacker;
 		const runner = createWasmRunner({
 			interpreter,
 			host: { blobs, trees },
@@ -264,11 +356,9 @@ export class ProofObject {
 			credentials: { lease: async () => null },
 			clock: Date.now,
 			runner,
-			drupalDatabase: {
-				driver: DRIVER,
-				form: { database: 'durable-object' },
-				settingsPhp: SETTINGS
-			}
+			// lanes=0 leaves the lanes out, so the install downloads and extracts in this object
+			unpacker: lanes ? unpacker : undefined,
+			drupalDatabase: ROM_DATABASE
 		};
 
 		// a stock project takes no source and so no extra module; this tree is the same
@@ -312,6 +402,7 @@ export class ProofObject {
 					task: event.task,
 					progress: event.progress,
 					step: event.step,
+					sub: event.sub,
 					severity: event.severity,
 					fetches: counts.fetch.requests
 				});

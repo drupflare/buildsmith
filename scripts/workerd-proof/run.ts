@@ -7,9 +7,10 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, createWriteStream, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { decodeBundle } from '../../src/cms/drupal/bundle';
+import { writeEngineInterpreter } from '../../src/hosts/node/interp-bundle';
 
 function flag(name: string, fallback?: string): string {
 	const at = process.argv.indexOf(`--${name}`);
@@ -27,54 +28,7 @@ const name = `buildsmith-smoke-${randomBytes(4).toString('hex')}`;
 const token = randomBytes(24).toString('hex');
 let base = `http://127.0.0.1:${port}`;
 
-const romFiles = Object.fromEntries(
-	[
-		'cfw_do_sqlite.info.yml',
-		...readdirSync(join(rom, 'src'), { recursive: true, withFileTypes: true })
-			.filter((item) => item.isFile())
-			.map((item) => join(item.parentPath, item.name).slice(rom.length + 1))
-	].map((path) => [path, readFileSync(join(rom, path), 'utf8')])
-);
-
-// the worker's stand-ins in the order its boot runs them, each as a whole php file
-const shimModules: [string, string][] = [
-	['extensions-fix.ts', 'EXTENSIONS_FIX'],
-	['mb-fix.ts', 'MB_FIX'],
-	['iconv-fix.ts', 'ICONV_FIX'],
-	['zlib-fix.ts', 'ZLIB_FIX'],
-	['brotli-fix.ts', 'BROTLI_FIX'],
-	['zstd-fix.ts', 'ZSTD_FIX'],
-	['curl-fix.ts', 'CURL_FIX'],
-	['openssl-fix.ts', 'OPENSSL_FIX'],
-	['argon2-fix.ts', 'ARGON2_FIX'],
-	['sodium/fix.ts', 'SODIUM_FIX'],
-	['xmlwriter-fix.ts', 'XMLWRITER_FIX'],
-	['standin-fix.ts', 'STANDIN_FIX'],
-	['mysqli-fix.ts', 'MYSQLI_FIX']
-];
-const from = (path: string) => JSON.stringify(join(worker, path));
-const names = shimModules.map(([, name]) => name);
-names.splice(1, 0, 'PHP_CODEC');
-
-mkdirSync(state, { recursive: true });
-writeFileSync(
-	join(state, 'interp.ts'),
-	[
-		`import factory from ${from('.interp/php8.5-worker.unified.mjs')};`,
-		`import wasm from ${from('.interp/php8.5.unified.wasm')};`,
-		`import { PHP_CODEC } from ${from('node_modules/@drupflare/durabledb/src/codec.ts')};`,
-		...shimModules.map(
-			([file, name]) => `import { ${name} } from ${from(`src/site/shims/${file}`)};`
-		),
-		`export { DISABLED as disabled } from ${from('src/site/shims/standin-fix.ts')};`,
-		`export { SiteDurableObject } from ${from('node_modules/@drupflare/durabledb/src/do-sqlite.ts')};`,
-		`export { opcacheIni } from ${from('src/runtime/opcache.ts')};`,
-		`export { factory, wasm };`,
-		`export const shims = [${names.join(', ')}].filter((s) => s !== '').map((s) => '<?php\\n' + s);`,
-		`export const romFiles: Record<string, string> = ${JSON.stringify(romFiles)};`,
-		''
-	].join('\n')
-);
+await writeEngineInterpreter(state, { worker, rom });
 writeFileSync(
 	join(state, 'wrangler.json'),
 	JSON.stringify(
@@ -86,8 +40,13 @@ writeFileSync(
 			compatibility_flags: ['nodejs_compat'],
 			alias: { 'buildsmith-proof-interp': join(state, 'interp.ts') },
 			rules: [{ type: 'CompiledWasm', globs: ['**/*.wasm'], fallthrough: true }],
-			durable_objects: { bindings: [{ name: 'PROOF', class_name: 'ProofObject' }] },
-			migrations: [{ tag: 'v1', new_sqlite_classes: ['ProofObject'] }],
+			durable_objects: {
+				bindings: [
+					{ name: 'PROOF', class_name: 'ProofObject' },
+					{ name: 'UNPACK', class_name: 'UnpackLane' }
+				]
+			},
+			migrations: [{ tag: 'v1', new_sqlite_classes: ['ProofObject', 'UnpackLane'] }],
 			limits: { cpu_ms: 300_000 }
 		},
 		null,
@@ -220,7 +179,7 @@ async function ready(): Promise<void> {
 	throw new Error(`wrangler dev did not start, read ${join(state, 'wrangler.log')}`);
 }
 
-async function provision(label: string) {
+async function provision(label: string, lanes: boolean) {
 	logged = new Map();
 	const idle = usage();
 	const samples: { at: number; rssBytes: number; cpuSeconds: number }[] = [];
@@ -233,8 +192,11 @@ async function provision(label: string) {
 			cpuSeconds: used.cpuSeconds - idle.cpuSeconds
 		});
 	}, 500);
-	const response = await fetch(`${base}/run?id=${label}-${started}&token=${token}`, {
+	const laneParam = lanes ? '' : '&lanes=0';
+	const response = await fetch(`${base}/run?id=${label}-${started}${laneParam}&token=${token}`, {
 		headers: { 'accept-encoding': 'identity' },
+		// a hung build ends here, with what it sent already on disk
+		signal: AbortSignal.timeout(300_000),
 		timeout: false
 	} as RequestInit);
 	const received: (Record<string, unknown> & { n: number; received: number })[] = [];
@@ -246,27 +208,43 @@ async function provision(label: string) {
 			const at = since();
 			const lines = (buffered + chunk).split('\n');
 			buffered = lines.pop()!;
-			for (const text of lines) received.push({ ...JSON.parse(text), received: at });
+			for (const text of lines) {
+				appendFileSync(
+					join(state, `received-${label}.ndjson`),
+					`${at.toFixed(1)} ${text}\n`
+				);
+				received.push({ ...JSON.parse(text), received: at });
+			}
 		}
 	} catch (error) {
 		cut = `${cut ?? ''} ${String(error)}`.trim();
 	}
 	const totalSeconds = since();
 	clearInterval(sampler);
+	// the longest stretch the event stream was silent, from the request to the first line and between lines
+	const arrivals = [0, ...received.map((record) => record.received)];
+	const longestSilenceSeconds = Math.max(
+		0,
+		...arrivals.slice(1).map((at, i) => at - arrivals[i]!)
+	);
 	const used = usage();
 	const row = received.find((record) => record.row !== undefined)?.row as
 		{ outcome?: string } | undefined;
 	const lines = received
 		.filter((record) => record.row === undefined)
 		.map((record) => ({ ...record, logged: logged.get(record.n) ?? null }));
-	const restored = await restore(`${label}-${started}`);
+	const restored = await restore(`${label}-${started}`).catch((error) => ({
+		error: String(error)
+	}));
 	const result = {
 		label,
 		row: row ?? null,
 		restored,
 		observed: {
 			cut,
+			lanes,
 			totalSeconds,
+			longestSilenceSeconds,
 			cpuSeconds: used.cpuSeconds - idle.cpuSeconds,
 			idleRssBytes: idle.rssBytes,
 			peakRssBytes: Math.max(used.rssBytes, ...samples.map((sample) => sample.rssBytes))
@@ -293,7 +271,9 @@ async function provision(label: string) {
 
 /** Fetches the object's bundle and loads its sql into a new database, to count what arrived. */
 async function restore(id: string) {
-	const response = await fetch(`${base}/bundle?id=${id}&token=${token}`);
+	const response = await fetch(`${base}/bundle?id=${id}&token=${token}`, {
+		signal: AbortSignal.timeout(60_000)
+	});
 	if (!response.ok) return { error: `HTTP ${response.status}` };
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	const { header, sections } = decodeBundle(bytes);
@@ -324,7 +304,8 @@ try {
 	const doStore = await (await fetch(`${base}/do-store?token=${token}`)).json();
 	console.log('do-store', JSON.stringify(doStore));
 	const runs = [];
-	runs.push(await provision('cold'));
+	runs.push(await provision('lanes-on', true));
+	runs.push(await provision('lanes-off', false));
 	writeFileSync(join(state, 'row.json'), `${JSON.stringify({ doStore, runs }, null, 2)}\n`);
 	if (deploy) await Bun.sleep(30_000);
 } finally {
