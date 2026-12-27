@@ -42,7 +42,9 @@ export interface ArchiveLimits {
 }
 
 const RATIO = 100;
-const RATIO_FLOOR_BYTES = 64 * 1024;
+// a real png of 469 KB expands 104 to 1; one small file cannot fill memory, and the archive ratio
+// still bounds a pile of them
+const RATIO_FLOOR_BYTES = 1024 * 1024;
 
 /**
  * Caps derived from a job budget. `read()` holds one whole entry in memory, so an entry may not

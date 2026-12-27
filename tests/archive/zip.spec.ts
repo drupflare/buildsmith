@@ -11,8 +11,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { crc32 as zlibCrc32 } from 'node:zlib';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { inflateRawSync, crc32 as zlibCrc32 } from 'node:zlib';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ArchiveRefused, defaultLimits, type ArchiveLimits } from '../../src/archive/limits';
 import {
 	readZip,
@@ -257,6 +257,46 @@ describe('defaultLimits', () => {
 			expect(limits.entryBytes).toBeLessThanOrEqual(limits.expandedBytes);
 		}
 	});
+
+	it('reads a real file that expands over 100 to 1 under the default limits', async () => {
+		const period = 1700;
+		const block = new Uint8Array(period);
+		let seed = 12345;
+		for (let i = 0; i < period; i++) {
+			seed = (seed * 1103515245 + 12345) >>> 0;
+			block[i] = (seed >>> 16) & 0xff;
+		}
+		const body = Uint8Array.from({ length: 469018 }, (_, i) => block[i % period]!);
+		expect(body.byteLength / deflateSync(body).byteLength).toBeGreaterThan(100);
+		// a plugin zip holds other files, which keep the archive's own ratio ordinary
+		const code = Uint8Array.from({ length: 64 << 10 }, (_, i) => (i * 7919) >>> 3);
+		const archive = craft([file('pkg/code.php', code), file('pkg/sample.png', body, true)]);
+		const entries = await list(archive, defaultLimits(defaultBudget('latency')));
+		const png = entries.find((entry) => entry.path === 'pkg/sample.png')!;
+		expect(new Uint8Array(await png.read())).toEqual(body);
+	});
+
+	it('refuses a large bomb hidden among bytes that keep the archive ratio low', async () => {
+		let state = 1;
+		const noise = Uint8Array.from({ length: 1 << 20 }, () => {
+			state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+			return state >>> 24;
+		});
+		const archive = craft([
+			file('pkg/noise.bin', noise),
+			file('pkg/bomb.bin', bytes(4 << 20, 0), true)
+		]);
+		expect(await ruleOf(() => list(archive, defaultLimits(defaultBudget('latency'))))).toBe(
+			'ratio'
+		);
+	});
+
+	it('refuses a deflate bomb that expands far past any real file under the default limits', async () => {
+		const archive = craft([file('pkg/bomb.bin', bytes(1 << 20, 0), true)]);
+		expect(await ruleOf(() => list(archive, defaultLimits(defaultBudget('latency'))))).toBe(
+			'ratio'
+		);
+	});
 });
 
 describe('readZip', () => {
@@ -467,12 +507,28 @@ describe('readZip refusals', () => {
 			{},
 			'size-mismatch'
 		],
+		[
+			'size-mismatch: deflated data that does not inflate',
+			craft([{ ...file('pkg/a.txt', 'hello world', true), data: enc('not deflate data') }]),
+			{},
+			'size-mismatch'
+		],
 		['crc-mismatch', craft([file('pkg/a.txt', 'hi', false, { crc: 0 })]), {}, 'crc-mismatch']
 	];
 
 	it.each(rows)('refuses %s', async (_name, archive, override, rule) => {
 		const limits = { ...LIMITS, ...override };
 		expect(await ruleOf(() => readEvery(archive, limits))).toBe(rule);
+	});
+
+	it('reads small entries without a platform stream, which stalls workerd by the thousand', async () => {
+		vi.stubGlobal('DecompressionStream', undefined);
+		try {
+			const [entry] = await list(zipSync({ 'a.txt': enc('a'.repeat(4096)) }));
+			expect((await entry!.read()).byteLength).toBe(4096);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it('names the entry a refusal is about', async () => {
@@ -483,6 +539,98 @@ describe('readZip refusals', () => {
 			rule: 'duplicate-name',
 			entry: 'pkg/a.txt'
 		});
+	});
+});
+
+describe('inflate backends', () => {
+	const runtime = globalThis as unknown as { process: { getBuiltinModule(id: string): unknown } };
+	const realBuiltin = runtime.process.getBuiltinModule;
+
+	/** The zip module as a runtime with this `getBuiltinModule` would load it. */
+	async function loadZip(getBuiltinModule: (id: string) => unknown) {
+		runtime.process.getBuiltinModule = getBuiltinModule;
+		try {
+			vi.resetModules();
+			return await import('../../src/archive/zip');
+		} finally {
+			runtime.process.getBuiltinModule = realBuiltin;
+		}
+	}
+
+	/** The refusal rule, or 'ok', for reading the one entry of an archive. */
+	async function ruleOf1(archive: Uint8Array, zip: typeof import('../../src/archive/zip')) {
+		try {
+			const out: ZipEntry[] = [];
+			for await (const entry of zip.readZip(archive, LIMITS)) out.push(entry);
+			await out[0]!.read();
+			return 'ok';
+		} catch (error) {
+			return (error as { detail?: { rule?: string } }).detail?.rule ?? String(error);
+		}
+	}
+
+	it('inflates through node:zlib when the runtime offers it', async () => {
+		const requested: string[] = [];
+		const zip = await loadZip((id) => {
+			requested.push(id);
+			return realBuiltin.call(runtime.process, id);
+		});
+		const content = enc('a'.repeat(4096));
+		const archive = craft([
+			{
+				name: 'pkg/a.txt',
+				data: deflateSync(content),
+				method: 8,
+				expanded: content.byteLength,
+				crc: crcOf(content)
+			}
+		]);
+		const out: ZipEntry[] = [];
+		for await (const entry of zip.readZip(archive, LIMITS)) out.push(entry);
+		const bytes = await out[0]!.read();
+		expect(requested).toContain('node:zlib');
+		expect(bytes).toEqual(content);
+		expect(bytes.byteLength).toBe(bytes.buffer.byteLength);
+	});
+
+	it('refuses damaged deflate data with the same rule under either inflater', async () => {
+		const native = await loadZip((id) => realBuiltin.call(runtime.process, id));
+		const fallback = await loadZip(() => undefined);
+		const rules = { native: [] as string[], fallback: [] as string[] };
+		const contents = [
+			enc('pack my box with five dozen liquor jugs. '.repeat(40)),
+			bytes(5000, 0x61),
+			new Uint8Array(0)
+		];
+		for (const content of contents) {
+			const raw = deflateSync(content);
+			const damaged: Uint8Array[] = [cat(raw, Uint8Array.of(1, 2, 3))];
+			for (let k = 1; k <= Math.min(8, raw.length); k++) {
+				damaged.push(raw.subarray(0, raw.length - k));
+			}
+			for (let i = 0; i < raw.length; i++) {
+				for (const mask of [0x01, 0x5a, 0x80, 0xff]) {
+					damaged.push(
+						Uint8Array.from(raw, (byte, at) => (at === i ? byte ^ mask : byte))
+					);
+				}
+			}
+			for (const data of damaged) {
+				const archive = craft([
+					{
+						name: 'pkg/a.txt',
+						data,
+						method: 8,
+						expanded: content.byteLength,
+						crc: crcOf(content)
+					}
+				]);
+				rules.native.push(await ruleOf1(archive, native));
+				rules.fallback.push(await ruleOf1(archive, fallback));
+			}
+		}
+		expect(rules.native).toEqual(rules.fallback);
+		expect(rules.native).toContain('size-mismatch');
 	});
 });
 
@@ -529,6 +677,38 @@ describe('readZipTree and stripTopDirectory', () => {
 		const modes: number[] = [];
 		for await (const f of readZipTree(archive, LIMITS, { strip: 'auto' })) modes.push(f.mode);
 		expect(modes).toEqual([0o755]);
+	});
+
+	it('hands back the raw deflate member of a deflated file when asked, and nothing else', async () => {
+		const body = enc('<?php echo 1;\n'.repeat(400));
+		const archive = zipSync({
+			'pkg/a.php': [body, { level: 9 }],
+			'pkg/b.txt': [enc('b'), { level: 0 }]
+		});
+		const found = new Map<string, { bytes: Uint8Array; deflated?: Uint8Array }>();
+		for await (const f of readZipTree(archive, LIMITS, { strip: 'auto', deflated: true })) {
+			found.set(f.path, f);
+		}
+		const a = found.get('a.php')!;
+		expect(a.bytes).toEqual(body);
+		expect(new Uint8Array(inflateRawSync(a.deflated!))).toEqual(body);
+		expect(a.deflated!.byteLength).toBeLessThan(body.byteLength / 10);
+		expect(found.get('b.txt')!.deflated).toBeUndefined();
+
+		const plain: unknown[] = [];
+		for await (const f of readZipTree(archive, LIMITS, { strip: 'auto' }))
+			plain.push(f.deflated);
+		expect(plain).toEqual([undefined, undefined]);
+	});
+
+	it('still refuses a bad checksum when the member is asked for', async () => {
+		const archive = craft([file('pkg/a.txt', 'hi', true, { crc: 0 })]);
+		const failure = await ruleOf(async () => {
+			for await (const f of readZipTree(archive, LIMITS, { strip: 'auto', deflated: true })) {
+				void f;
+			}
+		});
+		expect(failure).toBe('crc-mismatch');
 	});
 });
 

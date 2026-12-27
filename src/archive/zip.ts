@@ -14,6 +14,8 @@ export interface ZipEntry {
 	isSymlink: boolean;
 	read(): Promise<Uint8Array>;
 	stream(): ReadableStream<Uint8Array>;
+	/** The raw deflate member as the archive holds it; set for a deflated file only. */
+	deflated?(): Promise<Uint8Array>;
 }
 
 export interface ZipOptions {
@@ -30,6 +32,8 @@ export interface ZipTreeFile {
 	mode: number;
 	/** Set for a symlink, which `links: 'keep'` admits. */
 	target?: string;
+	/** The raw deflate member, set for a deflated file when `deflated` is asked for. */
+	deflated?: Uint8Array;
 }
 
 /** A zip read by range: the bytes from `start` up to, not including, `end`. */
@@ -70,6 +74,7 @@ const S_IFLNK = 0o120000;
 const DEVICE_TYPES = new Set([0o020000, 0o060000, 0o010000, 0o140000]);
 
 const CHUNK_BYTES = 64 * 1024;
+// a stream per small entry stalls workerd for good partway through drupal core
 const SYNC_INFLATE_BYTES = 1024 * 1024;
 
 const CRC_TABLE = new Int32Array(256).map((_, n) => {
@@ -116,7 +121,14 @@ export function stripTopDirectory(
 export async function* readZipTree(
 	archive: Uint8Array | Blob,
 	limits: ArchiveLimits,
-	options: { strip?: number | 'auto'; links?: 'refuse' | 'keep' } = {}
+	options: {
+		strip?: number | 'auto';
+		links?: 'refuse' | 'keep';
+		/** Reads only the files it accepts, by position; the rest are never inflated. */
+		select?: (index: number) => boolean;
+		/** Also yields the raw member of each deflated file, after the usual checks. */
+		deflated?: boolean;
+	} = {}
 ): AsyncGenerator<ZipTreeFile> {
 	const entries: ZipEntry[] = [];
 	const { links = 'refuse' } = options;
@@ -137,13 +149,16 @@ export async function* readZipTree(
 			);
 		}
 	}
-	for (const entry of files) {
+	for (const [index, entry] of files.entries()) {
+		if (options.select && !options.select(index)) continue;
 		const bytes = await entry.read();
+		const member = options.deflated ? await entry.deflated?.() : undefined;
 		yield {
 			path: entry.path.split('/').slice(strip).join('/'),
 			bytes,
 			mode: entry.mode,
-			...(entry.isSymlink ? { target: new TextDecoder().decode(bytes) } : {})
+			...(entry.isSymlink ? { target: new TextDecoder().decode(bytes) } : {}),
+			...(member ? { deflated: member } : {})
 		};
 	}
 }
@@ -485,8 +500,17 @@ function toEntry(source: ZipSource, entry: Entry): ZipEntry {
 		isDir: entry.directory,
 		isSymlink: entry.isSymlink,
 		read: () => readAll(source, entry),
-		stream: () => dataStream(source, entry)
+		stream: () => dataStream(source, entry),
+		...(entry.method === 8 && !entry.directory && !entry.isSymlink
+			? { deflated: () => compressedBytes(source, entry) }
+			: {})
 	};
+}
+
+/** The member's bytes as the archive holds them, before any inflate. */
+async function compressedBytes(source: ZipSource, entry: Entry): Promise<Uint8Array> {
+	const at = await dataStart(source, entry);
+	return source.read(at, at + entry.compressed);
 }
 
 /** Where an entry's data starts, read from its local header, which must sit inside the archive. */
@@ -568,8 +592,7 @@ function verify(entry: Entry): TransformStream<Uint8Array, Uint8Array> {
 async function readAll(source: ZipSource, entry: Entry): Promise<Uint8Array> {
 	if (entry.directory) return new Uint8Array(0);
 	if (entry.method === 0 || entry.expanded <= SYNC_INFLATE_BYTES) {
-		const at = await dataStart(source, entry);
-		const raw = await source.read(at, at + entry.compressed);
+		const raw = await compressedBytes(source, entry);
 		const bytes = entry.method === 0 ? raw : inflate(raw, entry);
 		if (checksum(crc32(-1, bytes)) !== entry.crc) {
 			throw new ArchiveRefused(
@@ -584,7 +607,13 @@ async function readAll(source: ZipSource, entry: Entry): Promise<Uint8Array> {
 	const chunks: Uint8Array[] = [];
 	let total = 0;
 	for (;;) {
-		const { done, value } = await reader.read();
+		const { done, value } = await reader.read().catch((error: unknown) => {
+			// the platform reports bad deflate data as a TypeError
+			if (error instanceof TypeError) {
+				throw new ArchiveRefused('size-mismatch', 'the data does not inflate', entry.path);
+			}
+			throw error;
+		});
 		if (done) break;
 		chunks.push(value);
 		total += value.byteLength;
@@ -598,8 +627,31 @@ async function readAll(source: ZipSource, entry: Entry): Promise<Uint8Array> {
 	return out;
 }
 
+// node:zlib is native; runtimes without getBuiltinModule (workerd, browsers) take fflate.
+const nodeZlib = (
+	globalThis as { process?: { getBuiltinModule?(id: string): unknown } }
+).process?.getBuiltinModule?.('node:zlib') as
+	| { inflateRawSync(raw: Uint8Array, options: { maxOutputLength: number }): Uint8Array }
+	| undefined;
+
+// a zlib refusal goes to fflate, so the refusal code is the same on every runtime
+function inflateNative(raw: Uint8Array, entry: Entry): Uint8Array | undefined {
+	if (!nodeZlib) return undefined;
+	let native: Uint8Array;
+	try {
+		native = nodeZlib.inflateRawSync(raw, { maxOutputLength: entry.expanded + 1 });
+	} catch {
+		return undefined;
+	}
+	if (native.byteLength !== entry.expanded) return undefined;
+	// a copy when the Buffer views Node's shared pool, so the pool is never kept
+	return native.byteLength === native.buffer.byteLength ? native : new Uint8Array(native);
+}
+
 /** Inflates into a buffer one byte over the declared size, so a longer output shows as a mismatch. */
 function inflate(raw: Uint8Array, entry: Entry): Uint8Array {
+	const native = inflateNative(raw, entry);
+	if (native) return native;
 	let bytes: Uint8Array;
 	try {
 		bytes = inflateSync(raw, { out: new Uint8Array(entry.expanded + 1) });
