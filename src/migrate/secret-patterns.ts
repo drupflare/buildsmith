@@ -73,3 +73,27 @@ export const CREDENTIAL_PATTERNS: readonly CredentialPattern[] = [
 		risk: 'exports the whole site database and resets the administrator password; recovering the token rotates a leaked one'
 	}
 ];
+
+// service-account*.json, *-service-account.json, gcp keys and firebase adminsdk keys
+const CLOUD_KEY_NAME =
+	/(^|[-_.])service[-_]account[^/]*\.json$|(^|[-_.])gcp[-_]?(key|credentials?)[^/]*\.json$|adminsdk[^/]*\.json$/i;
+
+/** Whether a base file name says it is a cloud service account or admin key. */
+export function isCloudKeyName(name: string): boolean {
+	return CLOUD_KEY_NAME.test(name);
+}
+
+/**
+ * Whether a JSON file's content is a service account key: `"type": "service_account"` beside a
+ * `private_key`. The caller checks the file is JSON before it reads the content.
+ */
+export function isCloudKeyContent(text: string): boolean {
+	let json: unknown;
+	try {
+		json = JSON.parse(text);
+	} catch {
+		return false;
+	}
+	const key = json as { type?: unknown; private_key?: unknown } | null;
+	return key?.type === 'service_account' && typeof key.private_key === 'string';
+}
