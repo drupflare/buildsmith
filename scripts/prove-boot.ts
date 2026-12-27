@@ -1,19 +1,19 @@
 // Boots one legacy Drupal distribution on a Drupal 11 core tree. The distribution's make plan is
 // materialized under web/, anachron's rewrites run over those legacy extensions only, the tree is
-// installed on SQLite through the native runner, the profile's legacy modules are enabled one at a
-// time, and the front page is requested. Writes one JSON row.
+// installed on the worker's php-wasm build through its Durable Object driver, the profile's legacy
+// modules are enabled one at a time, and the front page is requested. Writes one JSON row.
 //
-//   bun scripts/prove-boot.ts --id panopoly --base <d11 tree> \
-//     --source <checkout> --make <make path> --profile panopoly --sha <commit> --out <row.json>
+//   bun scripts/prove-boot.ts --id panopoly [--base <d11 tree>] \
+//     --worker <worker checkout> --source <checkout> --make <make path> --profile panopoly \
+//     --sha <commit> --out <row.json>
 //
 // The base tree holds Drupal 11 core, vendor/ and web/ with anachron registered in its autoloader.
+// Without --base the engine builds it under the work directory from the stock core release.
 // The profile directory of the checkout (site/profiles/<profile> unless --overlay names another)
 // is copied under web/profiles.
 
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
-	appendFileSync,
-	chmodSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
@@ -22,24 +22,47 @@ import {
 	readlinkSync,
 	writeFileSync
 } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { parse as parseYaml } from 'yaml';
+import { coalesceTree } from '../src/cms/drupal/coalesce';
 import { provisionDrupal } from '../src/cms/drupal/install';
-import { applyLegacyRewrites } from '../src/cms/drupal/legacy';
+import { STOCK_VERSION } from '../src/cms/drupal/project/stock';
 import { guardedFetch } from '../src/composer/http';
 import { BudgetMeter, defaultBudget } from '../src/core/budget';
 import { isBuildsmithError } from '../src/core/errors';
-import type { ExecutionJob, Host, Runner, TreeEntry, TreeHandle } from '../src/core/types';
+import type {
+	ExecutionJob,
+	Host,
+	Policy,
+	ProvisionRequest,
+	Runner,
+	TreeEntry,
+	TreeHandle
+} from '../src/core/types';
+import { plan, run } from '../src/engine';
+import type { EngineHost } from '../src/engine/context';
 import { publicHttpsRemote } from '../src/git/transport/http';
 import { createMemoryHost } from '../src/hosts/memory';
-import { createNativeRunner } from '../src/hosts/node/runner';
 import { materialize } from '../src/make/materialize';
 import { makePlan, type MakePlan, type PlanEntry } from '../src/make/plan';
 import { resolveMake } from '../src/make/resolve';
+import { overlayOutputs, type PhpRun } from '../src/php/job';
 import { putBytes, readBytes } from '../src/storage/cas';
+import {
+	pageScript,
+	probeTarget,
+	servedTree,
+	visit,
+	wasmInterpreter,
+	wasmRunner,
+	WORKER_DATABASE
+} from './wasm-drupal';
 
 const RUN_MS = 15 * 60_000;
 const MEMORY = 1024 * 1024 * 1024;
+/** The anachron release the built base requires. Its autoloader files load with the base. */
+const BASE_ANACHRON = '^0.3.0';
 
 /**
  * Base-tree paths the distribution replaces: its profile and site state. Contrib modules stay, since
@@ -52,11 +75,13 @@ interface Row {
 	id: string;
 	sha: string | null;
 	profile: string;
+	/** Versions of the base tree when it was built here rather than read from --base. */
+	base?: { core?: string; anachron?: string };
 	/** Profile dependencies that no directory in the tree provides. */
 	missingModules?: string[];
 	legacy: {
 		applied: boolean;
-		relaxations: number;
+		changed: number;
 		refused: number;
 		notes: string[];
 		renamed: string[];
@@ -141,31 +166,6 @@ function recorder(native: Runner, failures: string[]): Runner {
 	};
 }
 
-/** Starts php's built-in server on the web root and asks for `/` once it answers. */
-async function frontPage(
-	webroot: string
-): Promise<{ status: number | null; location: string | null }> {
-	const port = 20_000 + Math.floor(Math.random() * 20_000);
-	const server = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', webroot], {
-		cwd: webroot,
-		stdio: 'ignore'
-	});
-	try {
-		for (let i = 0; i < 100; i++) {
-			try {
-				const response = await fetch(`http://127.0.0.1:${port}/`, { redirect: 'manual' });
-				await response.body?.cancel();
-				return { status: response.status, location: response.headers.get('location') };
-			} catch {
-				await new Promise((r) => setTimeout(r, 200));
-			}
-		}
-		return { status: null, location: null };
-	} finally {
-		server.kill('SIGKILL');
-	}
-}
-
 /** The plan with every entry placed under web/; core is left to the base tree. */
 function underWeb(plan: MakePlan): MakePlan {
 	const place = (entry: PlanEntry): PlanEntry => ({
@@ -199,7 +199,68 @@ echo 'BUILDSMITH_LEGACY ' . json_encode(['enabled' => $enabled, 'failed' => $fai
 `;
 }
 
-async function boot(id: string, work: string, base: string): Promise<Row> {
+/**
+ * Builds the base tree through the engine: the stock Drupal core release, with vendor/ generated
+ * by Buildsmith's composer code and the anachron package in its autoloader. The site the install
+ * leaves is dropped later by BASE_SKIP. Job trees stay under `work`.
+ */
+async function buildBase(
+	host: EngineHost,
+	work: string,
+	id: string,
+	worker: string
+): Promise<{ entries: TreeEntry[]; core?: string; anachron?: string }> {
+	const db = new DatabaseSync(join(work, id, 'base.sqlite'));
+	const interpreter = await wasmInterpreter(worker, db);
+	const target = await probeTarget(interpreter);
+	host.runner = wasmRunner(interpreter, host);
+	host.drupalDatabase = WORKER_DATABASE;
+	const request: ProvisionRequest = {
+		kind: 'provision',
+		cms: { name: 'drupal', version: STOCK_VERSION },
+		target: {
+			os: 'linux',
+			arch: 'x64',
+			runtime: { name: 'php', version: target.phpVersion, extensions: target.extensions }
+		},
+		input: {
+			site: { name: `prove ${id} base` },
+			project: {
+				kind: 'stock',
+				profile: 'minimal',
+				require: { 'drupflare/anachron': BASE_ANACHRON, 'drupflare/rom': '0.*' }
+			}
+		}
+	};
+	const policy: Policy = {
+		lock: 'prefer',
+		objective: 'latency',
+		compression: { mode: 'none' },
+		trustScope: 'prove-boot',
+		budget: defaultBudget('latency')
+	};
+	const receipt = await run(await plan(request, { host, policy }), host);
+	if (receipt.outcome !== 'complete' || receipt.tree === undefined) {
+		throw new Error(
+			`the base build ${receipt.outcome}: ${receipt.error?.message ?? 'no tree'}`
+		);
+	}
+	const manifest = await host.trees.get(receipt.tree);
+	if (manifest === null) throw new Error('the base tree is not in the store');
+	const version = (name: string) => receipt.selected.find((s) => s.name === name)?.version;
+	return {
+		entries: manifest.entries,
+		core: version('drupal/core'),
+		anachron: version('drupflare/anachron')
+	};
+}
+
+async function boot(
+	id: string,
+	work: string,
+	base: string | undefined,
+	worker: string
+): Promise<Row> {
 	const started = Date.now();
 	const profile = flag('profile') ?? '';
 	const source = flag('source') ?? '';
@@ -209,7 +270,7 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 		profile,
 		legacy: {
 			applied: false,
-			relaxations: 0,
+			changed: 0,
 			refused: 0,
 			notes: [],
 			renamed: []
@@ -229,18 +290,22 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 		seconds: 0
 	};
 	const failures: string[] = [];
-	const host = createMemoryHost();
-	let treeDir = '';
-	const native = createNativeRunner({
-		php: 'php',
-		tmpRoot: join(work, id),
-		host,
-		keep: true,
-		onTree: (dir) => (treeDir = dir)
-	});
-	const runner = recorder(native, failures);
+	const host = createMemoryHost() as EngineHost;
+	const db = new DatabaseSync(join(work, id, 'site.sqlite'));
+	const interpreter = await wasmInterpreter(worker, db);
+	host.drupalDatabase = WORKER_DATABASE;
+	const runner = recorder(wasmRunner(interpreter, host), failures);
+	const env: PhpRun = { runner, host, meter: new BudgetMeter(defaultBudget()) };
 
 	try {
+		let baseEntries: TreeEntry[];
+		if (base === undefined) {
+			const built = await buildBase(host, work, id, worker);
+			baseEntries = built.entries;
+			row.base = { core: built.core, anachron: built.anachron };
+		} else {
+			baseEntries = await storeDir(host, base, '');
+		}
 		const resolved = await resolveMake(flag('make') ?? '', {
 			read: async (path) =>
 				path.startsWith('https://')
@@ -268,19 +333,18 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 		const overlayDir = flag('overlay') ?? `site/profiles/${profile}`;
 		const overlay = await storeDir(host, join(source, overlayDir), `web/profiles/${profile}/`);
 		const extension = await host.trees.put([...made.manifest.entries, ...overlay]);
-		const rewritten = await applyLegacyRewrites({
+		const rewritten = await coalesceTree({
 			tree: { digest: extension.digest },
 			host,
 			meter: new BudgetMeter(defaultBudget())
 		});
+		const report = rewritten.report;
 		row.legacy = {
-			applied: rewritten.applied,
-			relaxations: rewritten.relaxations.length,
-			refused: rewritten.report?.syntax.refused.length ?? 0,
-			notes: rewritten.notes.slice(0, 10),
-			renamed: (rewritten.report?.info.coreCollisions ?? []).map(
-				(m) => `${m.from}>${m.module}`
-			)
+			applied: report.legacyFiles > 0,
+			changed: report.changed.length,
+			refused: report.refused.length,
+			notes: report.refused.slice(0, 10).map((r) => `${r.file}: ${r.reason}`),
+			renamed: report.moved.map((m) => `${m.from}>${m.module}`)
 		};
 		const rewrittenManifest = await host.trees.get(rewritten.tree.digest);
 		if (rewrittenManifest === null) throw new Error('the rewritten tree is not in the store');
@@ -293,17 +357,13 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 		);
 		const owned = (rel: string) =>
 			shipped.has(/^web\/(?:modules|themes)\/(?:contrib\/)?[^/]+\//.exec(rel)?.[0] ?? '');
-		const baseEntries = await storeDir(
-			host,
-			base,
-			'',
-			(rel) => !BASE_SKIP.test(rel) && !owned(rel)
-		);
 		const merged = new Map<string, TreeEntry>();
-		for (const entry of baseEntries) merged.set(entry.path, entry);
+		for (const entry of baseEntries) {
+			if (!BASE_SKIP.test(entry.path) && !owned(entry.path)) merged.set(entry.path, entry);
+		}
 		for (const entry of rewrittenManifest.entries) merged.set(entry.path, entry);
 		// modules the distribution depends on that drupal 11 core no longer ships
-		for (const [name, version] of Object.entries(rewritten.requires)) {
+		for (const [name, version] of Object.entries(report.requires)) {
 			const project = name.slice('drupal/'.length);
 			const into = join(work, id, 'contrib');
 			mkdirSync(into, { recursive: true });
@@ -318,13 +378,25 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 			for (const entry of await storeDir(host, join(into, project), prefix))
 				merged.set(entry.path, entry);
 		}
-		if (rewritten.renameCoreCollisions) {
-			// the switch must be set before anything loads the autoloader
+		// converted info files name no core requirement; the install reads them before settings load
+		const switches = [
+			...(report.legacyFiles > 0
+				? ["$GLOBALS['conf']['anachron_ignore_core_requirement'] = true;"]
+				: []),
+			...(report.renameCoreCollisions
+				? ["$GLOBALS['conf']['anachron_rename_core_collisions'] = true;"]
+				: [])
+		];
+		if (switches.length > 0) {
+			// the switches must be set before anything loads the autoloader
 			const autoload = merged.get('web/autoload.php');
-			const original = readFileSync(join(base, 'web/autoload.php'), 'utf8');
+			const originalEntry = baseEntries.find((e) => e.path === 'web/autoload.php');
+			const original = originalEntry?.digest
+				? new TextDecoder().decode(await readBytes(host.blobs, originalEntry.digest))
+				: '';
 			if (autoload === undefined || !original.startsWith('<?php'))
 				throw new Error('web/autoload.php does not start with <?php');
-			const text = `<?php\n$GLOBALS['conf']['anachron_rename_core_collisions'] = true;${original.slice(5)}`;
+			const text = `<?php\n${switches.join('\n')}${original.slice(5)}`;
 			const bytes = new TextEncoder().encode(text);
 			merged.set('web/autoload.php', {
 				...autoload,
@@ -348,8 +420,10 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 		);
 		const names = [...new Set(declared.map((name) => name.split(':').pop()!.split(' ')[0]!))];
 		row.missingModules = names.filter((name) => !present.has(name));
+		const coreModule = (name: string) => `web/core/modules/${name}/`;
 		const legacy = names.filter(
-			(name) => present.has(name) && !existsSync(join(base, 'web/core/modules', name))
+			(name) =>
+				present.has(name) && !baseEntries.some((e) => e.path.startsWith(coreModule(name)))
 		);
 		row.legacyModules.total = legacy.length;
 
@@ -358,6 +432,7 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 			// a distribution profile hides its own modules unless it is the installed profile
 			profile,
 			site: { name: `prove ${id}` },
+			database: WORKER_DATABASE,
 			postInstall: enablePhp(legacy),
 			runner,
 			host,
@@ -382,13 +457,21 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 		}
 
 		// a converted info file names no core requirement, which a web request would refuse
-		const settings = join(treeDir, outcome.webroot, 'sites/default/settings.php');
-		chmodSync(settings, 0o664);
-		appendFileSync(settings, "\n$settings['anachron_ignore_core_requirement'] = TRUE;\n");
-
-		const page = await frontPage(join(treeDir, outcome.webroot));
-		row.frontPageStatus = page.status;
-		row.frontPageLocation = page.location;
+		const manifest = await host.trees.get(tree.digest);
+		if (manifest === null) throw new Error('the merged tree is not in the store');
+		const installed = await host.trees.put(
+			(await overlayOutputs(host, manifest, outcome.result.outputs)).entries
+		);
+		const served = await servedTree(
+			installed,
+			outcome.webroot,
+			"$settings['anachron_legacy_field_access'] = true;\n$settings['anachron_ignore_core_requirement'] = TRUE;\n",
+			host
+		);
+		const page = await visit(env, served, pageScript(outcome.webroot, '/', undefined, false));
+		row.frontPageStatus = (page.status as number | undefined) ?? null;
+		row.frontPageLocation = (page.location as string | null | undefined) ?? null;
+		db.close();
 	} catch (error) {
 		row.firstError = isBuildsmithError(error)
 			? `${error.code}: ${error.message}`
@@ -402,13 +485,14 @@ async function boot(id: string, work: string, base: string): Promise<Row> {
 const id = flag('id');
 const out = flag('out');
 const base = flag('base');
-if (!id || !out || !base) {
+if (!id || !out) {
 	throw new Error(
-		'usage: --id <fixture> --out <row.json> --base <d11 tree> --source <checkout> --make <path> --profile <name>'
+		'usage: --id <fixture> --out <row.json> --worker <checkout> [--base <d11 tree>] --source <checkout> --make <path> --profile <name>'
 	);
 }
 const work = flag('work') ?? join(process.cwd(), 'work');
 mkdirSync(join(work, id), { recursive: true });
-const row = await boot(id, work, base);
+const worker = resolve(flag('worker') ?? '');
+const row = await boot(id, work, base, worker);
 writeFileSync(out, `${JSON.stringify(row, null, 2)}\n`);
 console.log(JSON.stringify(row));
