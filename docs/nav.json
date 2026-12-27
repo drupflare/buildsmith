@@ -25,6 +25,11 @@
 				},
 				{ "title": "Memory Host", "path": "docs/adapters/memory-host.md" },
 				{
+					"title": "Site Access",
+					"path": "docs/adapters/site-access.md",
+					"description": "Rotate or recover a site's owner token and set a new admin password."
+				},
+				{
 					"title": "Persistent Hosts",
 					"path": "docs/adapters/hosts.md",
 					"description": "Keep blobs and trees on disk, in R2 or in a Durable Object."
@@ -68,6 +73,11 @@
 					"description": "Install a Composer project into a tree and check it for advisories."
 				},
 				{
+					"title": "Add Packages",
+					"path": "docs/adapters/add-packages.md",
+					"description": "Add packages to a Drupal site with its lock kept, and deliver only the new and changed ones."
+				},
+				{
 					"title": "PHP Runner",
 					"path": "docs/adapters/php.md",
 					"description": "Run install scripts through a PHP interpreter in resumable slices."
@@ -93,6 +103,11 @@
 					"description": "Install a package-lock.json or bun.lock into a tree, and resolve a package.json from the npm registry."
 				},
 				{
+					"title": "Build Script",
+					"path": "docs/adapters/build-script.md",
+					"description": "Run a package's build script without a shell: vite build and file commands as Buildsmith tasks."
+				},
+				{
 					"title": "Drupal Projects",
 					"path": "docs/adapters/projects.md",
 					"description": "Build a stock profile, a profile repository or a project repository."
@@ -103,9 +118,34 @@
 					"description": "Name the CMS and layout of a tree, and read an uploaded site archive."
 				},
 				{
+					"title": "Bake",
+					"path": "docs/adapters/bake.md",
+					"description": "Build the site database, the packed code and the database chunks a worker loads, and fetch and write a payload."
+				},
+				{
+					"title": "Repair",
+					"path": "docs/repair.md",
+					"description": "Find what a tree needs before it is built, installed or delivered, and apply the fixes that need no judgment."
+				},
+				{
+					"title": "Migrate",
+					"path": "docs/migrate.md",
+					"description": "Plan the archive of a source site's code and files, and the read-only commands that reach its host."
+				},
+				{
 					"title": "Working Copies",
 					"path": "docs/adapters/worktree.md",
 					"description": "Write trees to disk, and clone, fetch and update a git checkout without native git."
+				},
+				{
+					"title": "Vite Themes",
+					"path": "docs/adapters/vite.md",
+					"description": "Build a theme from its Vite config without running the project's own code."
+				},
+				{
+					"title": "Isolate Runner",
+					"path": "docs/adapters/isolate.md",
+					"description": "Run a project's JavaScript in a Worker Loader isolate or a local Node child, with no outbound network."
 				},
 				{
 					"title": "Reuse",

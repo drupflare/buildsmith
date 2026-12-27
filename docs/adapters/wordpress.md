@@ -1,30 +1,28 @@
 # WordPress
 
-The WordPress adapter builds a site tree from a pinned core release, a pinned SQLite database drop-in,
-and any number of plugins and themes. It writes `wp-config.php` with fresh salts and installs the site
-through the runner, then activates the packages through WordPress's own plugin API. The result is a
-tree the runner can serve, with the database in `wp-content/database`.
+The WordPress adapter builds a site tree from a pinned core release, the driver's bridge, and any
+number of plugins and themes. It writes `wp-config.php` with fresh salts and installs the site
+through the runner, then activates the packages through WordPress's own plugin API. The bridge sends
+WordPress's queries to the consumer's MySQL or MariaDB translator, so the database lives there and
+not in the tree.
 
 Import the adapter from `@drupflare/buildsmith/cms/wordpress`.
 
 ## Prepare the tree
 
-`prepareWordPress` fetches the core archive and the database drop-in, resolves each package, and returns
+`prepareWordPress` fetches the core archive, resolves each package, lays in the driver map, and returns
 the tree entries. It does not run PHP.
 
 ```ts
-import {
-	prepareWordPress,
-	SQLITE_DROPIN,
-	WORDPRESS_CORE
-} from '@drupflare/buildsmith/cms/wordpress';
+import { prepareWordPress, WORDPRESS_CORE } from '@drupflare/buildsmith/cms/wordpress';
 
 declare const host: Parameters<typeof prepareWordPress>[0]['host'];
+declare const driver: Parameters<typeof prepareWordPress>[0]['driver'];
 
 const prepared = await prepareWordPress({
 	origin: 'https://site.example.test',
 	core: WORDPRESS_CORE,
-	sqlite: SQLITE_DROPIN,
+	driver,
 	packages: [
 		{ from: 'wporg', type: 'plugin', slug: 'hello-dolly', version: '1.7.2' },
 		{
@@ -39,8 +37,9 @@ const prepared = await prepareWordPress({
 });
 ```
 
-`WORDPRESS_CORE` pins WordPress 7.1.4 by commit and archive digest. `SQLITE_DROPIN` pins the
-SQLite Database Integration plugin, which is copied unchanged to `wp-content/db.php`.
+`WORDPRESS_CORE` pins WordPress 7.1.4 by commit and archive digest. `driver` is the map that
+`bakeDriver(sources, { cms: 'wordpress' })` returns, keyed by tree path. It must include
+`wp-content/db.php`, or `prepareWordPress` refuses.
 
 ### Package sources
 
@@ -67,16 +66,35 @@ Activation order follows the dependency order: a plugin's dependencies come befo
 | `/`                          | WordPress core                                     |
 | `wp-content/plugins/<slug>/` | Plugins                                            |
 | `wp-content/themes/<slug>/`  | Themes                                             |
-| `wp-content/db.php`          | The SQLite drop-in                                 |
+| `wp-content/db.php`          | The bridge, from the driver map                    |
 | `wp-config.php`              | Database settings, eight salts, and site constants |
 
 Each salt is 32 random bytes in hex, generated for each call to `prepareWordPress`.
+
+### Projects with their own layout
+
+A request with a `source` is a project. Buildsmith installs its `composer.json` and `composer.lock`
+without running scripts or plugins, then reads the layout from the file. Core goes where
+`extra.wordpress-install-dir` says (`web/wp` in Bedrock), and content goes where the plugin
+installer path puts it (`web/app` in Bedrock). A config the project ships is kept as it is. When the
+tree has no `wp-config.php` beside core or one level above it, Buildsmith writes one that reads the
+database values and salts from the environment. The driver lands in the content directory.
+
+The project's config reads its settings from the environment. The site origin, the bridge database
+values and eight fresh salts go to both jobs as secrets, by name, and never into the tree. A
+project takes its core and plugins from `composer.json`, so `input.packages`, `input.catalog` and
+`input.core` are refused with a project source.
+
+A stock request keeps the layout above.
 
 ## Install and activate
 
 `installWordPress` runs two jobs on the prepared tree. The first runs `wp_install` and writes the
 administrator's user ID to the report. The second activates the packages in order and, when `theme`
-is given, switches to it. The second job starts from the database the first job wrote.
+is given, switches to it. When the config declares multisite, the first job runs `install_network` and `populate_network`
+and writes the main site's row, so the install is a network with one site. The second job starts
+from the tree the first job left. Both jobs reach the
+same translator database.
 
 ```ts
 import { installWordPress, type prepareWordPress } from '@drupflare/buildsmith/cms/wordpress';

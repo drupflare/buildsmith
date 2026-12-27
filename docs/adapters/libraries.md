@@ -111,6 +111,40 @@ A source without a publisher digest is never reported as `publisher-digest`.
 A file already in the tree is never replaced, and a library directory is filled only where a file
 is missing.
 
+## Required and optional
+
+`prepareLibraries` places only required libraries, plus any named in `declared` or `include`. A
+library is required when a module the tree enables wants it. When the tree shows no enablement,
+every wanting module counts as enabled, and the listing reports `enabled: 'unknown'`. Enablement comes
+from a non-core `core.extension.yml` and from profile `install:` lists. Core files and test fixtures
+are ignored. A library wanted only through a CDN URL, a `composer suggest` key or a PHP path check
+without `hook_requirements` is optional.
+
+## Listing
+
+`listLibraries({ entries, read, host? })` returns plain JSON: one item per library the tree wants or
+could want, each with a stable `id` (its name), `level`, `wantedBy`, `source`, `status` and `reason`.
+`status` is `present` when the tree holds the files, `missing` when a source can supply them, and
+`unavailable` when none can. A source is taken from, in order: the caller's `declared`, a composer
+`dist.url`, a jsDelivr npm URL in a libraries file, an exact version in a module `package.json`, and a
+GitHub `remote` with a `version`. Without `host` or with `offline`, nothing is fetched and sources
+are not checked against a digest.
+
+The listing works on a partial tree. With only `*.libraries.yml` and `composer.libraries.json`, it
+reports every wanting module as enabled-unknown.
+
+## Installing chosen libraries
+
+`installLibraries({ host, items })` takes chosen items and needs no tree. Each item carries a `source`
+from the listing, an `npm` string such as `name@1.2.3`, or an `upload` with its SRI. It returns
+`packages` shaped as `ListedPackage` and one `results` entry per item. One failing item does not stop
+the rest.
+
+Only npm sources and uploads are fetched. A URL, a GitHub archive, a gist or a jsDelivr gh file is
+refused, since it has no digest to verify. An npm source must have a digest, either stored in the
+listing or published by the registry. A file over 8 MiB, or a file list over 2 MiB of JSON, makes
+the item `unavailable`. `limits` overrides both limits for tests.
+
 ## Options
 
 | Option        | Default             | Use                                                       |

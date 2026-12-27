@@ -40,7 +40,7 @@ by case, which a case-insensitive filesystem would merge. It is off by default.
 - The entry count may not exceed `maxFiles`.
 - One entry may not expand past `maxMemoryBytes`, since a whole entry is held in memory.
 - The expanded size of all entries may not exceed `maxExpandedBytes`.
-- Expansion may not exceed 100 times the compressed size, overall and for any file over 64 KiB.
+- Expansion may not exceed 100 times the compressed size, overall and for any file over 1 MiB.
 
 A count or size cap raises a refusal with a rule such as `archive-too-large`, `too-many-entries`,
 `entry-too-large` or `expanded-too-large`. The ratio cap raises one with the `ratio` rule.

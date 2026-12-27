@@ -96,9 +96,16 @@ by one, and delivers it to a callback.
 | `task`     | The `id` of the task in `plan.tasks`                                                      |
 | `stage`    | The step within it, such as `fetch`, `extract` or `execute`                               |
 | `severity` | `debug`, `info`, `warn` or `error`                                                        |
-| `message`  | Text for a developer                                                                      |
+| `message`  | One log line, such as `- Downloading vendor/name (1.0.0)`                                 |
 | `progress` | The fraction of the whole job, 0 to 1. It never goes down                                 |
 | `step`     | `{ done, total }`, on events that count something, such as packages in a Composer install |
+| `sub`      | `{ key, label, done, total, unit }`, the progress of one thing inside the task            |
+
+A `sub` event has severity `debug`, so keep debug events if you draw it. Draw one bar for each
+`key`: a later event with the same key replaces the earlier one. `download` counts bytes and `unpack`
+counts files. Their `total` is unknown until the last event of the key, where `done` equals it, so
+show a count until then. A PHP install also sends one event each time the interpreter pauses, so a
+long installer step is not silent.
 
 For a progress bar, draw one row for each entry of `plan.tasks` and fill the bar from `progress`.
 The engine weights each task by its usual share of a build's wall time, so the fraction is an
@@ -163,9 +170,10 @@ receipt with an outcome and an error, never a thrown exception.
 | `checkpointed` | The run was aborted and the finished tasks were saved.                               |
 | `cancelled`    | The run was aborted and no checkpoint store was given.                               |
 
-`run` takes the host and optional `RunOptions`. `onEvent` receives an event at each task start and
-finish, one for each package a Composer install extracts, one for each installer task of a sliced
-Drupal install, and one for each warning or failure.
+`run` takes the host and optional `RunOptions`. `onEvent` receives a line of log text for each task
+start and finish, each download, extraction and patch a Composer install makes, each installer task
+and module of a sliced Drupal install, and each warning or failure. Lines are `info` events and none
+is dropped. Only `debug` events coalesce.
 
 `onEvent` may return a promise, such as a database write or a stream write. `run` awaits it before
 each task starts, because a task that runs PHP in a Worker blocks the thread until it finishes. A
