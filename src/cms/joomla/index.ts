@@ -1,6 +1,12 @@
 export * from './distribution';
+export * from './driver-modules';
 export * from './extension';
+export * from './extension-copy';
 export * from './install';
 export * from './manifest';
+export * from './pack-rules';
 export * from './releases';
+export * from './runtime';
 export { JOOMLA_INSTALL_SCRIPT } from './script';
+export * from './source';
+export * from './sql-rules';

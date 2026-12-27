@@ -3,10 +3,13 @@ import { gunzip, sniffCompression } from '../../archive/gzip';
 import { defaultLimits, readZipTree, type ArchiveLimits } from '../../archive/index';
 import { stripTopDirectory } from '../../archive/zip';
 import { drain, guardedFetch } from '../../composer/http';
+import { installLock } from '../../composer/install';
+import { readJsonLoose } from '../../composer/json';
+import { parseLock } from '../../composer/lock';
 import { defaultBudget, type BudgetMeter } from '../../core/budget';
 import { BuildsmithError } from '../../core/errors';
 import { digestOf } from '../../core/hash';
-import type { Host } from '../../core/types';
+import type { Host, Policy } from '../../core/types';
 import { fetchTree } from '../../git/fetch';
 import { publicHttpsRemote } from '../../git/transport/http';
 import { readBytes } from '../../storage/cas';
@@ -14,6 +17,13 @@ import { assertSafePath } from '../../storage/manifest';
 import { parseJoomlaManifest, parseUpdateFeed, pickUpdate, type JoomlaManifest } from './manifest';
 
 const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+const LOCK_POLICY: Policy = {
+	lock: 'frozen',
+	objective: 'latency',
+	compression: { mode: 'auto' },
+	trustScope: 'buildsmith-extension',
+	budget: defaultBudget('latency')
+};
 
 /** Where an extension package comes from. */
 export type ExtensionSource =
@@ -121,8 +131,58 @@ export async function resolveExtension(
 		}
 	}
 	for (const file of files) assertSafePath(file.path);
+	files = await withVendor(files, options);
 	const { manifest, notes: manifestNotes } = findManifest(files);
 	return { source: source.kind, manifest, files, notes: [...notes, ...manifestNotes] };
+}
+
+/**
+ * Fills `vendor/` for each composer.lock in the package whose folder has no vendor/ beside it, as
+ * a Composer install would. Components ship their own lock in a subfolder, so every lock counts.
+ * No scripts or plugins run; symlinks in the install (bin links) are dropped.
+ *
+ * @throws {BuildsmithError} the composer install's errors, for a package that cannot be fetched
+ *   or whose digest does not match.
+ */
+async function withVendor(
+	files: PackageFile[],
+	options: ResolveExtensionOptions
+): Promise<PackageFile[]> {
+	let out = files;
+	for (const lock of files) {
+		if (!lock.path.endsWith('composer.lock') || lock.path.includes('vendor/')) continue;
+		const dir = lock.path.slice(0, lock.path.length - 'composer.lock'.length);
+		const json = files.find((f) => f.path === `${dir}composer.json`);
+		if (!json || out.some((f) => f.path.startsWith(`${dir}vendor/`))) continue;
+		const composerJson = readJsonLoose(new TextDecoder().decode(json.bytes), 'composer.json');
+		const { manifest } = await installLock({
+			lock: parseLock(new TextDecoder().decode(lock.bytes)),
+			composerJson: composerJson.value as Record<string, unknown>,
+			host: options.host,
+			meter: options.meter,
+			policy: LOCK_POLICY,
+			allowRemote: options.allowRemote,
+			signal: options.signal
+		});
+		const vendor: PackageFile[] = [];
+		for (const entry of manifest.entries) {
+			if (entry.mode === '120000' || entry.mode === '160000' || entry.digest === undefined) {
+				continue;
+			}
+			const bytes = await readBytes(options.host.blobs, entry.digest);
+			if (bytes === null) {
+				throw new BuildsmithError(
+					'IntegrityMismatch',
+					`${entry.path} is not in the store`,
+					{ stage: 'fetch' }
+				);
+			}
+			const executable = entry.mode === '100755';
+			vendor.push({ path: `${dir}${entry.path}`, bytes, executable });
+		}
+		out = [...out, ...vendor];
+	}
+	return out;
 }
 
 /**

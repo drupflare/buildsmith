@@ -178,7 +178,7 @@ export function parseJoomlaManifest(xml: string): JoomlaManifest {
 	}
 	const name = childText(root, 'name');
 	if (name === '') notes.push('no name element');
-	const element = childText(root, 'element') || name;
+	const element = elementOf(root, type, name);
 	const servers = child(root, 'updateservers');
 	const group = type === 'plugin' ? (root.attrs.group ?? '') : undefined;
 	const client = root.attrs.client === 'administrator' ? 'administrator' : 'site';
@@ -190,7 +190,7 @@ export function parseJoomlaManifest(xml: string): JoomlaManifest {
 		version: childText(root, 'version'),
 		group,
 		client,
-		roots: installRootsOf(root, type, element, group, client),
+		roots: declaredRoots(root) || installRootsOf(root, type, element, group, client),
 		scriptfile: childText(root, 'scriptfile') || undefined,
 		updateServers: (servers?.children ?? [])
 			.filter((c) => c.name === 'server')
@@ -208,6 +208,33 @@ export function parseJoomlaManifest(xml: string): JoomlaManifest {
  * component gets a site root only when it declares site files, and an admin root only when it
  * declares an administration block. A package has none of its own: its children have theirs.
  */
+/**
+ * The element Joomla installs under: the element element, else the name a plugin or module file
+ * declares, else the name.
+ */
+function elementOf(root: XmlElement, type: string, name: string): string {
+	const declared = childText(root, 'element');
+	if (declared) return declared;
+	const attr = type === 'plugin' ? 'plugin' : type === 'module' ? 'module' : '';
+	const file = attr ? child(root, 'files')?.children.find((f) => f.attrs[attr]) : undefined;
+	return file?.attrs[attr] || name;
+}
+
+/**
+ * The roots of a wrapper manifest, which installs the templates and plugins it declares through
+ * its installer script; its own element is a temporary. Undefined for any other manifest.
+ */
+function declaredRoots(root: XmlElement): string[] | undefined {
+	const templates = root.children
+		.filter((c) => c.name === 'template' && c.attrs.name)
+		.map((c) => `templates/${c.attrs.name}`);
+	const plugins = (child(root, 'plugins')?.children ?? [])
+		.filter((c) => c.name === 'plugin' && c.attrs.plugin)
+		.map((c) => `plugins/${c.attrs.group ?? ''}/${c.attrs.plugin}`);
+	const roots = [...templates, ...plugins];
+	return roots.length > 0 ? roots : undefined;
+}
+
 function installRootsOf(
 	root: XmlElement,
 	type: string,

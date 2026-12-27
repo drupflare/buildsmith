@@ -45,15 +45,24 @@ export const JOOMLA_RELEASES: Readonly<Record<JoomlaMajor, JoomlaRelease>> = {
 	)
 };
 
+/** The file name GitHub gives a Joomla full package. */
+export function joomlaPackageName(version: string, format: 'zip' | 'tar.gz'): string {
+	return `Joomla_${version}-Stable-Full_Package.${format}`;
+}
+
+/** The download URL of a Joomla full package on its GitHub release. */
+export function joomlaPackageUrl(version: string, format: 'zip' | 'tar.gz'): string {
+	const name = joomlaPackageName(version, format);
+	return `https://github.com/joomla/joomla-cms/releases/download/${version}/${name}`;
+}
+
 function release(
 	major: JoomlaMajor,
 	version: string,
 	format: 'zip' | 'tar.gz',
 	sha256: string
 ): JoomlaRelease {
-	const ext = format === 'zip' ? 'zip' : 'tar.gz';
-	const url = `https://github.com/joomla/joomla-cms/releases/download/${version}/Joomla_${version}-Stable-Full_Package.${ext}`;
-	return { major, version, format, url, sha256 };
+	return { major, version, format, url: joomlaPackageUrl(version, format), sha256 };
 }
 
 /**
