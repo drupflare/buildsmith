@@ -360,8 +360,10 @@ function openSource(remote: string, options: RemoteOptions, meter: BudgetMeter):
 }
 
 function httpsSource(remote: string, options: RemoteOptions, meter: BudgetMeter): Source {
+	const nodeFetch = (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> =>
+		globalThis.fetch(input, init);
 	const transport = createHttpGitTransport({
-		fetch: options.fetch ?? ((input, init) => globalThis.fetch(input, init)),
+		fetch: options.fetch ?? (nodeFetch as typeof fetch),
 		credentials: options.credentials ?? { lease: async () => null },
 		allowRemote: options.allowRemote ?? publicHttpsRemote,
 		maxBytes: Math.max(1, meter.budget.maxTransferBytes - meter.used.transfer),

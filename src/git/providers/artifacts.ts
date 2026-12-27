@@ -456,8 +456,9 @@ function refuseOverCeilings(changes: readonly FileChange[], limits: ProviderLimi
 }
 
 function guarded(ctx: ProviderContext): typeof fetch {
-	return (input, init) =>
+	const wrapped = (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> =>
 		send(ctx, String(input instanceof Request ? input.url : input), init ?? {});
+	return wrapped as typeof fetch;
 }
 
 function edit(path: string, op: 'put' | 'remove', id?: string, mode?: string): Edit {
