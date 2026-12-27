@@ -1,6 +1,6 @@
 {
 	"name": "@drupflare/buildsmith",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"type": "module",
 	"description": "Dependency resolution and Artifact management for Cloudflare Workers.",
 	"license": "AGPL-3.0-only",
@@ -11,14 +11,23 @@
 		"./core": "./src/core/index.ts",
 		"./storage": "./src/storage/index.ts",
 		"./archive": "./src/archive/index.ts",
+		"./bake": "./src/bake/index.ts",
 		"./db": "./src/db/index.ts",
 		"./migrate": "./src/migrate/index.ts",
 		"./hosts/memory": "./src/hosts/memory/index.ts",
 		"./hosts/node": "./src/hosts/node/index.ts",
+		"./hosts/node/bake-runtime": "./src/hosts/node/bake-runtime.ts",
 		"./hosts/cloudflare": "./src/hosts/cloudflare/index.ts",
+		"./hosts/cloudflare/bake-tasks": "./src/hosts/cloudflare/bake-tasks.ts",
+		"./hosts/cloudflare/lanes": "./src/hosts/cloudflare/lanes.ts",
 		"./engine": "./src/engine/index.ts",
 		"./project": "./src/project/index.ts",
+		"./repair": "./src/repair/index.ts",
+		"./site": "./src/site/index.ts",
 		"./libraries": "./src/libraries/index.ts",
+		"./vite": "./src/vite/index.ts",
+		"./hosts/isolate": "./src/hosts/isolate/runner.ts",
+		"./hosts/node/local-loader": "./src/hosts/node/local-loader.ts",
 		"./php": "./src/php/index.ts",
 		"./composer": "./src/composer/index.ts",
 		"./make": "./src/make/index.ts",
@@ -62,20 +71,44 @@
 		"prettier:check": "prettier --check .",
 		"prepare": "husky"
 	},
+	"peerDependencies": {
+		"@rolldown/workerd": "^0.1.0",
+		"lightningcss-wasm": "^1.33.0",
+		"rolldown": "^1.6.0",
+		"tailwindcss": "^4.3.5"
+	},
+	"peerDependenciesMeta": {
+		"@rolldown/workerd": {
+			"optional": true
+		},
+		"lightningcss-wasm": {
+			"optional": true
+		},
+		"rolldown": {
+			"optional": true
+		},
+		"tailwindcss": {
+			"optional": true
+		}
+	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20260811.1",
+		"@rolldown/workerd": "0.1.0",
 		"@types/node": "^26.6.12",
 		"@types/semver": "^7.8.0",
 		"@vitest/coverage-v8": "^4.1.0",
 		"husky": "^9.1.7",
 		"isomorphic-git": "^1.45.12",
+		"lightningcss-wasm": "1.33.0",
 		"lint-staged": "^17.3.0",
 		"marked": "^18.4.2",
 		"marked-gfm-heading-id": "^4.1.5",
 		"prettier": "^3.9.6",
 		"prettier-plugin-organize-imports": "^4.3.0",
 		"prettier-plugin-sh": "^0.20.2",
+		"rolldown": "~1.6.0",
 		"shiki": "^4.6.1",
+		"tailwindcss": "^4.3.5",
 		"typedoc": "^0.28.20",
 		"typescript": "^5.9.3",
 		"vitest": "^4.1.0"
@@ -115,10 +148,12 @@
 		"*.{ts,js,mjs,css,md,json,jsonc}": "prettier --write"
 	},
 	"dependencies": {
-		"@drupflare/anachron": "^0.2.0",
+		"@drupflare/anachron": "^0.3.1",
 		"@drupflare/untarl": "^0.2.0",
 		"@drupflare/workforce": "^0.3.2",
+		"@gmitch215/folio": "^1.3.2",
 		"@noble/hashes": "^2.5.0",
+		"binaryen": "132.0.0",
 		"edgeport": "^1.1.0",
 		"fflate": "^0.8.4",
 		"semver": "^7.8.6",
