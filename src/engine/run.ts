@@ -49,6 +49,32 @@ const WEIGHT: Record<string, number> = {
 	'drupal-install': 13
 };
 
+// the line a task logs as it starts and as it finishes; a kind not listed logs its raw name
+const TASK_LOG: Record<string, [start: string, done: string]> = {
+	'git-fetch': ['Fetching source from git', 'Fetched source from git'],
+	'archive-fetch': ['Downloading source archive', 'Downloaded source archive'],
+	'archive-extract': ['Unpacking source archive', 'Unpacked source archive'],
+	'tree-load': ['Loading source tree', 'Loaded source tree'],
+	'project-inputs': ['Reading project files', 'Read project files'],
+	'composer-prepare': ['Preparing Composer project', 'Prepared Composer project'],
+	'composer-install': ['Installing Composer packages', 'Installed Composer packages'],
+	'npm-install': ['Installing npm packages', 'Installed npm packages'],
+	'bun-install': ['Installing Bun packages', 'Installed Bun packages'],
+	'wordpress-prepare': ['Preparing WordPress', 'Prepared WordPress'],
+	'wordpress-install': ['Installing WordPress', 'Installed WordPress'],
+	'joomla-prepare': ['Preparing Joomla', 'Prepared Joomla'],
+	'joomla-install': ['Installing Joomla', 'Installed Joomla'],
+	'drupal-install': ['Installing Drupal', 'Installed Drupal'],
+	'dftb1-bundle': ['Bundling the database', 'Bundled the database'],
+	'git-commit': ['Committing edits', 'Committed edits']
+};
+
+function taskLog(kind: string, edge: 0 | 1): string {
+	const label = TASK_LOG[kind];
+	if (label) return label[edge];
+	return `${edge === 0 ? 'Running' : 'Finished'} ${kind}`;
+}
+
 /**
  * Runs a sealed plan and returns its receipt. A job failure is a receipt with an outcome, never a
  * throw. Tasks already in the host's checkpoint for this plan are skipped. A missing runner gives a
@@ -114,10 +140,26 @@ export async function run(
 			acc,
 			emit: (task, message) =>
 				sink.emit({ task: task.id, stage: task.stage, severity: 'warn', message }),
-			step: ({ stage, message, step }) => {
-				if (!current || !step) return;
-				const progress = (behind + (weigh(current) * step.done) / step.total) / whole;
-				sink.emit({ task: current.id, stage, severity: 'info', message, step, progress });
+			step: ({ stage, message, severity, step, sub }) => {
+				if (!current) return;
+				const fraction = step
+					? step.done / step.total
+					: sub?.total
+						? sub.done / sub.total
+						: undefined;
+				const progress =
+					fraction === undefined
+						? undefined
+						: (behind + weigh(current) * fraction) / whole;
+				sink.emit({
+					task: current.id,
+					stage,
+					severity,
+					message,
+					...(step ? { step } : {}),
+					...(sub ? { sub } : {}),
+					...(progress === undefined ? {} : { progress })
+				});
 				return sent;
 			}
 		};
@@ -139,7 +181,7 @@ export async function run(
 			current = t;
 			options.signal?.throwIfAborted();
 			const taskStart = clock();
-			report(`start ${t.kind}`);
+			report(taskLog(t.kind, 0));
 			// out before a task that may block for its whole length
 			if (options.onEvent) {
 				await sent;
@@ -153,7 +195,7 @@ export async function run(
 			behind += weigh(t);
 			// the last count goes out before the task is marked done, and neither waits
 			sink.flush();
-			report(`done ${t.kind}`);
+			report(taskLog(t.kind, 1));
 			sink.flush();
 			if (host.checkpoint) {
 				await host.checkpoint.save(plan.digest, {
@@ -401,12 +443,27 @@ async function npmPackage(ctx: Ctx): Promise<Record<string, Digest>> {
 	}
 	const text = await textOf(ctx.host, request.lock.digest, `the ${request.ecosystem} lock bytes`);
 	const lock = request.ecosystem === 'bun' ? parseBunLock(text) : parsePackageLock(text);
+	const base = request.tree ? await ctx.host.trees.get(request.tree) : null;
+	if (request.tree && !base) {
+		throw new BuildsmithError(
+			'Unsatisfiable',
+			`the tree ${request.tree} is not in the tree store`,
+			{
+				stage: 'layout',
+				remedy: 'put the project tree into the store before the plan runs'
+			}
+		);
+	}
+	const slash = request.manifest.path.lastIndexOf('/');
 	const result = await installNpmLock({
 		lock,
 		host: ctx.host,
 		meter: ctx.meter,
 		policy: ctx.plan.policy,
 		target: request.target,
+		directory: slash < 0 ? '' : request.manifest.path.slice(0, slash),
+		dev: request.dev === true,
+		...(base ? { base } : {}),
 		...(ctx.signal ? { signal: ctx.signal } : {})
 	});
 	await ctx.host.trees.put(result.manifest.entries);

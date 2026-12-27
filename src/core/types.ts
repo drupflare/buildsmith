@@ -77,6 +77,13 @@ export interface BlobStore {
 	): Promise<Digest>;
 	/** Removes a blob. A store that cannot delete leaves it out; callers then keep what they wrote. */
 	delete?(key: Digest): Promise<void>;
+	/** Stores bytes already in memory, for a store that can do it without a stream. */
+	putSync?(bytes: Uint8Array, algorithm?: 'sha256' | 'sha1'): Digest;
+	/**
+	 * Stores a file that arrives as raw deflate without keeping it expanded. `expected` and `size`
+	 * describe the expanded bytes; reads of the digest return those.
+	 */
+	putDeflated?(expected: Digest, size: number, deflated: Uint8Array): Promise<void>;
 }
 
 /** One file or link in a tree. */
@@ -165,6 +172,14 @@ export interface ExecutionJob {
 	 */
 	limits: { memoryBytes: number; cpuMs?: number; deadlineMs: number };
 	outputs: readonly string[];
+	/** Report every file the job writes or removes under its tree, not only `outputs`. */
+	keepWrites?: boolean;
+	/**
+	 * What a runner mounts. `assets` mounts everything except the test, docs and example directories
+	 * the default rule names, so images and archives come along. `all` mounts every tree file. Unset,
+	 * the default rule leaves out what a site does not execute.
+	 */
+	mount?: 'assets' | 'all';
 	expectedExit?: number;
 	/** Cursor from the previous `ExecutionResult` of this job, to continue after a checkpoint. */
 	resume?: string;
@@ -183,6 +198,8 @@ export interface ExecutionResult {
 	/** Opaque position for `ExecutionJob.resume`. Present only when `done` is false. */
 	cursor?: string;
 	outputs: Record<string, Digest>;
+	/** With `keepWrites`: each path that differs from the tree, and null for a removed one. */
+	writes?: Record<string, Digest | null>;
 	stdout?: string;
 	stderr?: string;
 	wallMs: number;
@@ -209,6 +226,46 @@ export interface Host {
 	runner?: Runner;
 	codecs?: CodecRegistry;
 	clock?: () => number;
+	/** Unpacks zip archives somewhere else, such as Durable Object lanes. Absent, installs fetch and extract. */
+	unpacker?: Unpacker;
+}
+
+/** A zip archive to unpack. `name` is the package name; `dir` is where its files go in the tree. */
+export interface UnpackJob {
+	name: string;
+	url: string;
+	dir: string;
+	/** The lock's sha1 of the archive, when it has one. */
+	shasum?: string;
+}
+
+/** An archive an {@link Unpacker} has written to the blob store, as entries under its `dir`. */
+export interface UnpackedArchive {
+	/** The digest of the archive as downloaded. */
+	digest: Digest;
+	entries: TreeEntry[];
+	/** Expanded bytes of the regular files. */
+	bytes: number;
+}
+
+/**
+ * What an {@link Unpacker} reports while it works, for one archive. `downloaded` is the running
+ * byte count of that archive, `files` is the count stored since the last report, and `done` is set
+ * once every part of the archive is stored.
+ */
+export interface UnpackUpdate {
+	name: string;
+	downloaded?: number;
+	files?: number;
+	done?: boolean;
+}
+
+/** Unpacks zip archives for `installLock`. Each job's result is keyed by its `name`. */
+export interface Unpacker {
+	unpack(
+		jobs: readonly UnpackJob[],
+		onProgress?: (update: UnpackUpdate) => unknown
+	): Promise<Map<string, UnpackedArchive>>;
 }
 
 /** Optional compression codecs a host supplies beyond gzip and deflate. */
@@ -238,6 +295,10 @@ export interface PackageRequest {
 	manifest: { path: string; digest: Digest };
 	/** Lock bytes when one exists. */
 	lock?: { path: string; digest: Digest };
+	/** Tree in the store the packages are installed into. npm and bun only. Default an empty tree. */
+	tree?: Digest;
+	/** Installs dev dependencies as well. npm and bun only. Default false. */
+	dev?: boolean;
 	target: Target;
 }
 
@@ -377,6 +438,20 @@ export interface BuildEvent {
 	step?: { done: number; total: number };
 	bytes?: number;
 	files?: number;
+	/** Progress inside one long stretch of a task. Events of one `key` replace each other on a consumer. */
+	sub?: BuildSub;
+}
+
+/**
+ * One bar inside a task: downloads, unpacking, PHP modules, or one library. `total` is set once it
+ * is known.
+ */
+export interface BuildSub {
+	key: 'download' | 'unpack' | 'modules' | 'outputs' | `library:${string}`;
+	label: string;
+	done: number;
+	total?: number;
+	unit: 'bytes' | 'files' | 'modules';
 }
 
 export interface PlanOptions {

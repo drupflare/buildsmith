@@ -102,6 +102,7 @@ export function putBytes(
 	bytes: Uint8Array,
 	algorithm?: HashAlgorithm
 ): Promise<Digest> {
+	if (store.putSync) return new Promise((resolve) => resolve(store.putSync!(bytes, algorithm)));
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
 			controller.enqueue(bytes);

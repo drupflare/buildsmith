@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PROVISION_OPERATION } from '../../src/cms/drupal/install';
 import { contentHash } from '../../src/composer/content-hash';
+import type { PatchOutcome } from '../../src/composer/install';
 import { defaultBudget } from '../../src/core/budget';
 import type { Digest } from '../../src/core/hash';
 import type {
@@ -19,6 +20,7 @@ import type {
 } from '../../src/core/types';
 import { plan, run, type EngineHost } from '../../src/engine';
 import { addRecipes, layoutPath } from '../../src/engine/cms/drupal';
+import { unappliedPatches, unreadPatchFiles } from '../../src/engine/composer';
 import { createMemoryHost } from '../../src/hosts/memory';
 import { putBytes, readBytes } from '../../src/storage/cas';
 import { buildManifest } from '../../src/storage/manifest';
@@ -185,6 +187,75 @@ describe('engine: plan and run', () => {
 		expect(receipt.selected.map((s) => s.name)).toEqual(['left-pad']);
 	});
 
+	it('installs a lock beside the tree it is given, in the directory its manifest is in', async () => {
+		const fake = fakeHost();
+		const prod = await tgz({ 'index.js': { text: 'module.exports = 1;' } });
+		const dev = await tgz({ 'index.js': { text: 'module.exports = 2;' } });
+		const prodUrl = 'https://registry.example.test/left-pad/-/left-pad-1.0.0.tgz';
+		const devUrl = 'https://registry.example.test/only-dev/-/only-dev-1.0.0.tgz';
+		fake.served.set(prodUrl, prod);
+		fake.served.set(devUrl, dev);
+		const lock = JSON.stringify({
+			name: 'sage',
+			lockfileVersion: 3,
+			requires: true,
+			packages: {
+				'': {
+					name: 'sage',
+					dependencies: { 'left-pad': '1.0.0' },
+					devDependencies: { 'only-dev': '1.0.0' }
+				},
+				'node_modules/left-pad': {
+					version: '1.0.0',
+					resolved: prodUrl,
+					integrity: sri512(prod)
+				},
+				'node_modules/only-dev': {
+					version: '1.0.0',
+					resolved: devUrl,
+					integrity: sri512(dev),
+					dev: true
+				}
+			}
+		});
+		const host = hostWith({ fetch: fake.fetch });
+		const base = await host.trees.put([
+			{
+				path: 'web/app/themes/sage/functions.php',
+				mode: '100644',
+				size: 2,
+				digest: await putBytes(host.blobs, enc('<?'))
+			}
+		]);
+		const manifest = await putBytes(host.blobs, enc('{"name":"sage"}'));
+		const lockDigest = await putBytes(host.blobs, enc(lock));
+		const request = {
+			kind: 'package',
+			ecosystem: 'npm',
+			manifest: { path: 'web/app/themes/sage/package.json', digest: manifest },
+			lock: { path: 'web/app/themes/sage/package-lock.json', digest: lockDigest },
+			target,
+			tree: base.digest
+		} as const;
+
+		const prodOnly = await run(await plan(request, { host, policy }), host);
+		expect(prodOnly.outcome).toBe('complete');
+		const prodPaths = await paths(host, prodOnly.tree!);
+		expect(prodPaths).toContain('web/app/themes/sage/functions.php');
+		expect(prodPaths).toContain('web/app/themes/sage/node_modules/left-pad/index.js');
+		expect(prodPaths.some((p) => p.includes('only-dev'))).toBe(false);
+
+		const devPlan = await plan({ ...request, dev: true }, { host, policy });
+		const withDev = await run(devPlan, host);
+		expect(withDev.outcome).toBe('complete');
+		expect(await paths(host, withDev.tree!)).toContain(
+			'web/app/themes/sage/node_modules/only-dev/index.js'
+		);
+		// a cached install must not be reused for another tree or dev setting
+		const keyOf = (p: Plan) => p.tasks.find((t) => t.kind === 'npm-install')!.idempotencyKey;
+		expect(keyOf(devPlan)).not.toBe(keyOf(await plan(request, { host, policy })));
+	});
+
 	it('solves a composer project that has no lock, and refuses a frozen policy without one', async () => {
 		const host = hostWith();
 		const manifest = await putBytes(host.blobs, enc('{"require":{}}'));
@@ -342,7 +413,7 @@ describe('engine: plan and run', () => {
 		const receipt = await run(built, host, {
 			onEvent: async (event) => {
 				await new Promise((resolve) => setTimeout(resolve, 5));
-				if (event.message === 'start archive-fetch') order.push('sent');
+				if (event.message === 'Downloading source archive') order.push('sent');
 				throw new Error('the progress store is down');
 			}
 		});
@@ -404,7 +475,10 @@ describe('engine: plan and run', () => {
 			{ done: 2, total: 3 },
 			{ done: 3, total: 3 }
 		]);
-		expect(events.at(-1)?.message).toBe('done composer-install');
+		expect(events.at(-1)?.message).toBe('Installed Composer packages');
+		const lines = events.map((e) => e.message).filter((m) => m.startsWith('- '));
+		expect(lines.filter((m) => m.startsWith('- Downloading acme/'))).toHaveLength(3);
+		expect(lines.filter((m) => m.endsWith(': Extracting archive'))).toHaveLength(3);
 	});
 
 	it('blocks an ecosystem with no installer', async () => {
@@ -618,12 +692,23 @@ describe('engine: each CMS plans its own steps', () => {
 		input: { site }
 	});
 
+	it('refuses a WordPress install whose host has no driver map', async () => {
+		const request = provision('wordpress', '7.1', {
+			name: 'Site',
+			origin: 'https://site.example.test'
+		});
+		await expect(plan(request, { host: hostWith(), policy })).rejects.toThrow(
+			/no WordPress driver/
+		);
+	});
+
 	it('plans a WordPress install with no Drupal or composer step', async () => {
 		const request = provision('wordpress', '7.1', {
 			name: 'Site',
 			origin: 'https://site.example.test'
 		});
-		const built = await plan(request, { host: hostWith(), policy });
+		const host = hostWith({ wordpressDriver: { 'wp-content/db.php': '<?php // bridge' } });
+		const built = await plan(request, { host, policy });
 		expect(built.tasks.map((t) => t.kind)).toEqual(['wordpress-prepare', 'wordpress-install']);
 		expect(built.requires).toEqual([
 			{ language: 'php', operations: ['install-wordpress', 'activate-wordpress'] }
@@ -646,14 +731,174 @@ describe('engine: each CMS plans its own steps', () => {
 		expect(JSON.stringify(built)).not.toContain('plan-must-not-hold-this');
 	});
 
-	it('refuses a source on a CMS that takes its repositories as packages', async () => {
+	it('plans a WordPress project from its source, composer install first', async () => {
 		const request = {
 			...provision('wordpress', '7.1', { name: 'S', origin: 'https://s.example.test' }),
 			source: { kind: 'tree', digest: 'sha1:00' as Digest }
 		} as Request;
-		await expect(plan(request, { host: hostWith(), policy })).rejects.toThrow(
-			/takes no source/
-		);
+		const host = hostWith({ wordpressDriver: { 'wp-content/db.php': '<?php // bridge' } });
+		const built = await plan(request, { host, policy });
+		expect(built.tasks.map((t) => t.kind)).toEqual([
+			'tree-load',
+			'wordpress-prepare',
+			'wordpress-install'
+		]);
+		expect(built.tasks[1]!.needs).toEqual(['source.tree']);
+	});
+
+	it('leaves a project checking only the PHP version, since the runtime stands in for extensions', async () => {
+		const seen: string[] = [];
+		let blobs: EngineHost['blobs'] | undefined;
+		let trees: EngineHost['trees'] | undefined;
+		const host = hostWith({
+			wordpressDriver: { 'wp-content/db.php': '<?php // bridge' },
+			runner: {
+				capabilities: [
+					{ language: 'php', operations: ['install-wordpress', 'activate-wordpress'] }
+				],
+				async run(_job, handle) {
+					const entries = (await trees!.get(handle.digest))!.entries;
+					const check = entries.find((e) =>
+						e.path.endsWith('composer/platform_check.php')
+					);
+					const bytes = check?.digest ? await readBytes(blobs!, check.digest) : null;
+					seen.push(bytes ? new TextDecoder().decode(bytes) : '');
+					throw new Error('stop after the tree is read');
+				}
+			}
+		});
+		blobs = host.blobs;
+		trees = host.trees;
+		const composer = JSON.stringify({ require: { php: '>=8.1', 'ext-iconv': '*' } });
+		const lock = JSON.stringify({ 'content-hash': contentHash(composer), packages: [] });
+		const files = [];
+		for (const [path, text] of [
+			['composer.json', composer],
+			['composer.lock', lock]
+		] as const) {
+			const bytes = new TextEncoder().encode(text);
+			const digest = await putBytes(host.blobs, bytes);
+			files.push({ path, mode: '100644' as const, size: bytes.byteLength, digest });
+		}
+		const source = await host.trees.put(files);
+		const request = {
+			...provision('wordpress', '7.1', { name: 'S', origin: 'https://s.example.test' }),
+			source: { kind: 'tree', digest: source.digest }
+		} as Request;
+		await run(await plan(request, { host, policy }), host);
+		expect(seen).toHaveLength(1);
+		expect(seen[0]).toContain('PHP_VERSION_ID');
+		expect(seen[0]).not.toContain('iconv');
+	});
+
+	it('checks only the PHP version on a Drupal tree too', async () => {
+		const seen: string[] = [];
+		let blobs: EngineHost['blobs'] | undefined;
+		let trees: EngineHost['trees'] | undefined;
+		const host = hostWith({
+			runner: {
+				capabilities: [{ language: 'php', operations: [PROVISION_OPERATION] }],
+				async run(_job, handle) {
+					const entries = (await trees!.get(handle.digest))!.entries;
+					const check = entries.find((e) =>
+						e.path.endsWith('composer/platform_check.php')
+					);
+					const bytes = check?.digest ? await readBytes(blobs!, check.digest) : null;
+					seen.push(bytes ? new TextDecoder().decode(bytes) : '');
+					throw new Error('stop after the tree is read');
+				}
+			}
+		});
+		blobs = host.blobs;
+		trees = host.trees;
+		const composer = JSON.stringify({ require: { php: '>=8.1', 'ext-iconv': '*' } });
+		const lock = JSON.stringify({ 'content-hash': contentHash(composer), packages: [] });
+		const files = [];
+		for (const [path, text] of [
+			['autoload.php', '<?php'],
+			['composer.json', composer],
+			['composer.lock', lock],
+			['core/includes/install.core.inc', '<?php']
+		] as const) {
+			const bytes = new TextEncoder().encode(text);
+			const digest = await putBytes(host.blobs, bytes);
+			files.push({ path, mode: '100644' as const, size: bytes.byteLength, digest });
+		}
+		const source = await host.trees.put(files);
+		const request: Request = {
+			kind: 'provision',
+			source: { kind: 'tree', digest: source.digest },
+			cms: { name: 'drupal', version: '11.0.0' },
+			target,
+			input: { site: { name: 'Test site' } }
+		};
+		await run(await plan(request, { host, policy }), host);
+		expect(seen).toHaveLength(1);
+		expect(seen[0]).toContain('PHP_VERSION_ID');
+		expect(seen[0]).not.toContain('iconv');
+	});
+
+	it('installs on a copy whose Fibers use the stand-in and hands back the files unchanged', async () => {
+		let ran: Record<string, string> = {};
+		let blobs: EngineHost['blobs'] | undefined;
+		let trees: EngineHost['trees'] | undefined;
+		const read = async (digest: Digest) => {
+			const out: Record<string, string> = {};
+			for (const entry of (await trees!.get(digest))!.entries) {
+				const bytes = await readBytes(blobs!, entry.digest!);
+				out[entry.path] = new TextDecoder().decode(bytes!);
+			}
+			return out;
+		};
+		const host = hostWith({
+			runner: {
+				capabilities: [{ language: 'php', operations: [PROVISION_OPERATION] }],
+				async run(_job, handle) {
+					ran = await read(handle.digest);
+					throw new Error('stop after the tree is read');
+				}
+			}
+		});
+		blobs = host.blobs;
+		trees = host.trees;
+		const renderer = 'core/lib/Drupal/Core/Render/Renderer.php';
+		const files = [];
+		for (const [path, text] of [
+			['autoload.php', '<?php'],
+			['composer.json', '{"require":{}}'],
+			['core/includes/install.core.inc', '<?php'],
+			[renderer, '<?php new \\Fiber($run);'],
+			['modules/contrib/x/x.module', '<?php \\Fiber::suspend();']
+		] as const) {
+			const bytes = new TextEncoder().encode(text);
+			const digest = await putBytes(host.blobs, bytes);
+			files.push({ path, mode: '100644' as const, size: bytes.byteLength, digest });
+		}
+		const source = await host.trees.put(files);
+		const request: Request = {
+			kind: 'provision',
+			source: { kind: 'tree', digest: source.digest },
+			cms: { name: 'drupal', version: '11.0.0' },
+			target,
+			input: { site: { name: 'Test site' } }
+		};
+		const receipt = await run(await plan(request, { host, policy }), host);
+		expect(ran[renderer]).toBe('<?php new \\PhpWasmSyncFiber($run);');
+		expect(ran['modules/contrib/x/x.module']).toBe('<?php \\PhpWasmSyncFiber::suspend();');
+		expect((await read(receipt.tree!))[renderer]).toBe('<?php new \\Fiber($run);');
+	});
+
+	it('refuses a WordPress project that also names packages in input', async () => {
+		const request = {
+			...provision('wordpress', '7.1', { name: 'S', origin: 'https://s.example.test' }),
+			input: {
+				site: { name: 'S', origin: 'https://s.example.test' },
+				packages: [{ from: 'wporg', type: 'plugin', slug: 'x', version: '1.0.0' }]
+			},
+			source: { kind: 'tree', digest: 'sha1:00' as Digest }
+		} as Request;
+		const host = hostWith({ wordpressDriver: { 'wp-content/db.php': '<?php // bridge' } });
+		await expect(plan(request, { host, policy })).rejects.toThrow(/composer\.json/);
 	});
 });
 
@@ -676,5 +921,38 @@ describe('engine: a profile lays out its recipes and starter theme', () => {
 		expect(addRecipes('recipes:\n  - a\nname: x\n', ['b'])).toBe(
 			'recipes:\n  - b\n  - a\nname: x\n'
 		);
+	});
+});
+
+describe('unappliedPatches', () => {
+	const patch = (status: PatchOutcome['status'], reason?: string): PatchOutcome => ({
+		package: 'drupal/gin',
+		description: 'fix gin',
+		url: 'https://patches.test/gin.patch',
+		status,
+		...(reason ? { reason } : {})
+	});
+
+	it('lists every patch that did not apply, with its status and reason, and no applied one', () => {
+		expect(
+			unappliedPatches([
+				patch('applied'),
+				patch('failed', 'does not match'),
+				patch('skipped', 'package is not in the lock')
+			])
+		).toEqual([
+			'patch fix gin for drupal/gin failed: does not match',
+			'patch fix gin for drupal/gin skipped: package is not in the lock'
+		]);
+	});
+
+	it('names a root patches-file, scoped or top level, that this path does not read', () => {
+		expect(unreadPatchFiles({ extra: { 'patches-file': 'p.json' } })).toEqual([
+			'patches-file p.json was not read, so its patches did not apply'
+		]);
+		expect(
+			unreadPatchFiles({ extra: { 'composer-patches': { 'patches-file': 'q.json' } } })
+		).toEqual(['patches-file q.json was not read, so its patches did not apply']);
+		expect(unreadPatchFiles({ extra: { patches: {} } })).toEqual([]);
 	});
 });

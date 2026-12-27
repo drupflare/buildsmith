@@ -82,6 +82,15 @@ export class Vfs {
 	}
 
 	/**
+	 * Records an entry whose bytes are already in the store, so nothing is read or written. Throws
+	 * `PolicyDenied` for an unsafe path.
+	 */
+	adopt(entry: TreeEntry): void {
+		assertSafePath(entry.path);
+		this.#changes.set(entry.path, { kind: 'stored', entry });
+	}
+
+	/**
 	 * Sets a symbolic link at `path`. The target is recorded as given; whether it stays inside the
 	 * tree is checked where trees are built (`assertLinksStayInside`). Throws `PolicyDenied` for an
 	 * unsafe path or an empty target.
