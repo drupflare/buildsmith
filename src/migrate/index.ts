@@ -1,3 +1,4 @@
+export * from './collect';
 export * from './copy';
 export * from './credentials';
 export * from './delta';

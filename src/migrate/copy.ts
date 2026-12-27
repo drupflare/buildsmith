@@ -68,6 +68,24 @@ const PATH = /^\/[A-Za-z0-9._\-/]*$/;
 // a name starting with `-` would be read by tar as a flag
 const NAME = /^[A-Za-z0-9._][A-Za-z0-9._-]*$/;
 const isName = (name: string): boolean => NAME.test(name) && name !== '..';
+// an absolute path that reached here as one word, spaces and all
+const isAbsolute = (path: string): boolean => path.startsWith('/');
+const isRelative = (path: string): boolean =>
+	!/^[-/]/.test(path) && !path.split('/').includes('..');
+
+/** `tar -chf - -C <dir> --exclude=<path> ... -- <relative path> ...`, to stdout only */
+function isFollowingTar(args: string[]): boolean {
+	const [mode, file, dash, base, ...rest] = args;
+	if ((mode !== '-chf' && mode !== '-czhf') || file !== '-' || dash !== '-C') return false;
+	const end = rest.indexOf('--');
+	return (
+		isAbsolute(base ?? '') &&
+		end !== -1 &&
+		rest.slice(0, end).every((a) => a.startsWith('--exclude=')) &&
+		rest.length > end + 1 &&
+		rest.slice(end + 1).every(isRelative)
+	);
+}
 const DRUSH_READS = new Set(['--version', 'status', 'pm:list', 'sql:query', 'sql:dump']);
 const DRUSH_BIN = /^\/[A-Za-z0-9._\-/]*\/vendor\/bin\/drush$/;
 const SERVER_CONFIG_DIRS = [
@@ -143,26 +161,26 @@ function refuseSegment(argv: string[], first: boolean): string | null {
 		case 'wc':
 			return args.length === 1 && args[0] === '-l' ? null : 'wc form';
 		case 'find':
-			return (args.length === 3 &&
-				PATH.test(args[0]!) &&
-				args[1] === '-type' &&
-				args[2] === 'f') ||
-				(args.length === 5 &&
-					PATH.test(args[0]!) &&
-					args[1] === '-maxdepth' &&
-					args[2] === '1' &&
-					args[3] === '-type' &&
-					args[4] === 'f')
+			return isAbsolute(args[0] ?? '') &&
+				[
+					'-type f',
+					'-type f -print0',
+					'-type l -print0',
+					'-maxdepth 1 -type f',
+					'-maxdepth 0',
+					'-maxdepth 0 -type d'
+				].includes(args.slice(1).join(' '))
 				? null
 				: 'find form';
 		case 'tar':
 			// `-f -` is the only archive target: anything else names a file on the host
-			return args.length >= 5 &&
-				args[0] === '-cf' &&
-				args[1] === '-' &&
-				args[2] === '-C' &&
-				PATH.test(args[3]!) &&
-				args.slice(args[4] === '--' ? 5 : 4).every(isName)
+			return isFollowingTar(args) ||
+				(args.length >= 5 &&
+					args[0] === '-cf' &&
+					args[1] === '-' &&
+					args[2] === '-C' &&
+					PATH.test(args[3]!) &&
+					args.slice(args[4] === '--' ? 5 : 4).every(isName))
 				? null
 				: 'tar must create to stdout';
 		case 'cat':
@@ -185,7 +203,7 @@ function refuseSegment(argv: string[], first: boolean): string | null {
 		case 'id':
 			return args.length === 1 && args[0] === '-u' ? null : 'id only reads the user id';
 		case 'readlink':
-			return args.length === 2 && args[0] === '-f' && PATH.test(args[1]!)
+			return args.length === 2 && args[0] === '-f' && isAbsolute(args[1]!)
 				? null
 				: 'readlink only resolves an absolute path with -f';
 		default:
