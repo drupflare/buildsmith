@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+	deliveryFile,
 	deliveryPackages,
 	eachDeliveryPackage,
-	preparedFromTree
+	listDeliveryPackages,
+	modifyNameOf,
+	packedRuntimePackages,
+	preparedFromTree,
+	runtimePackages
 } from '../../../src/cms/drupal/delivery';
+import { drupalFullSet } from '../../../src/cms/drupal/pack-rules';
 import { parseLock } from '../../../src/composer/lock';
 import { hashBytes, toHex } from '../../../src/core/hash';
 import type { TreeEntry } from '../../../src/core/types';
 import { createTreeOverBlobs } from '../../../src/storage/blob-helpers';
 import { createMemoryBlobStore, putBytes } from '../../../src/storage/cas';
+import { lazyPack } from '../../../src/storage/lazy-pack';
 import { buildManifest } from '../../../src/storage/manifest';
 
 const enc = (text: string) => new TextEncoder().encode(text);
@@ -175,6 +182,81 @@ describe('delivery packages', () => {
 		});
 	});
 
+	it('keeps the lock and delivers only custom code when allowUninstalled is set', async () => {
+		const locked = await store({
+			'web/core/lib/Drupal.php': '<?php',
+			'web/modules/custom/mine/mine.info.yml': 'name: Mine',
+			'composer.lock': JSON.stringify({
+				'content-hash': 'x',
+				packages: [{ name: 'drupal/token', version: '1.15.0' }],
+				'packages-dev': []
+			})
+		});
+
+		const project = await preparedFromTree(locked.tree, locked, { allowUninstalled: true });
+
+		expect(project.lock.packages.map((p) => p.name)).toEqual(['drupal/token']);
+		const delivery = await deliveryPackages(project, locked.blobs);
+		expect(delivery.packages.map((p) => p.mount)).toEqual(['modules/custom/mine']);
+	});
+
+	it('lists the same packages it delivers without reading a file', async () => {
+		const { blobs, project } = await prepared();
+		let reads = 0;
+		const counting = {
+			...blobs,
+			get: (...args: Parameters<typeof blobs.get>) => {
+				reads++;
+				return blobs.get(...args);
+			}
+		};
+
+		const listed = await listDeliveryPackages(project, counting);
+
+		expect(reads).toBe(0);
+		const delivered = await deliveryPackages(project, blobs);
+		expect(listed.core).toBe(delivered.core);
+		expect(listed.packages.map((p) => [p.name, p.modifyName, p.entries.length])).toEqual(
+			delivered.packages.map((p) => [p.name, p.modifyName, p.files.length])
+		);
+		const entry = listed.packages[0]!.entries[0]!;
+		expect(await deliveryFile(blobs, entry)).toEqual(delivered.packages[0]!.files[0]);
+	});
+
+	it('names a package the way the modify route takes it', () => {
+		expect(modifyNameOf('drupal/token', 'modules/contrib/token')).toBe('token');
+		expect(modifyNameOf('acme/lib', 'vendor/acme/lib')).toBe('acme__lib');
+		expect(modifyNameOf('mine', 'sites/default/modules/custom/mine')).toBe('mine');
+		expect(modifyNameOf('libraries/popper', 'libraries/popper')).toBe('libraries__popper');
+	});
+
+	it('reports the packages a runtime lock already carries, with their versions', () => {
+		const lock = parseLock({
+			'content-hash': 'x',
+			packages: [{ name: 'acme/lib', version: '2.0.0' }],
+			'packages-dev': [{ name: 'acme/dev', version: '1.0.0' }]
+		});
+
+		expect([...runtimePackages(lock)]).toEqual([['acme/lib', '2.0.0']]);
+		expect(runtimePackages().has('drupal/core')).toBe(true);
+	});
+
+	it('reads the carried packages from a code pack built from a full tree', async () => {
+		const lock = JSON.stringify({
+			'content-hash': 'x',
+			packages: [{ name: 'acme/lib', version: '2.0.0' }],
+			'packages-dev': []
+		});
+		const one = await store({ 'composer.lock': lock, 'vendor/acme/lib/A.php': '<?php' });
+		const manifest = (await one.trees.get(one.tree))!;
+		const shipped = new Set(drupalFullSet(manifest.entries.map((e) => e.path)));
+		const pack = await lazyPack(manifest, one.blobs, { include: (path) => shipped.has(path) });
+
+		const carried = await packedRuntimePackages(pack.index, pack.blob);
+
+		expect([...carried]).toEqual([['acme/lib', '2.0.0']]);
+	});
+
 	it('delivers a module or theme uploaded on its own, submodules and all', async () => {
 		const one = await store({
 			'shop.info.yml': 'name: Shop\ntype: module',
@@ -257,6 +339,118 @@ describe('delivery packages', () => {
 		const flagged = delivery.packages.flatMap((p) => p.files).filter((f) => f.oversize);
 		expect(flagged.map((f) => f.path)).toContain('modules/custom/mine/mine.info.yml');
 		expect(flagged.map((f) => f.path)).not.toContain('libraries/popper/popper.js');
+	});
+
+	it('leaves a cloud key out of an extension by name and by content, and records it', async () => {
+		const one = await store({
+			'web/core/lib/Drupal.php': '<?php',
+			'web/modules/custom/mine/mine.info.yml': 'name: Mine',
+			'web/modules/custom/mine/data/service-account.json': '{"type":"x"}',
+			'web/modules/custom/mine/data/billing.json': JSON.stringify({
+				type: 'service_account',
+				private_key: 'x'
+			}),
+			'web/modules/custom/mine/data/notes.json': '{"type":"service_account"}',
+			'web/modules/custom/mine/docs/service-accounts.md': 'how to make one'
+		});
+		const project = await preparedFromTree(one.tree, one);
+		const delivery = await deliveryPackages(project, one.blobs);
+		const [mine] = delivery.packages;
+		expect(mine?.files.map((f) => f.path)).toEqual([
+			'modules/custom/mine/data/notes.json',
+			'modules/custom/mine/docs/service-accounts.md',
+			'modules/custom/mine/mine.info.yml'
+		]);
+		expect(mine?.omitted.map((o) => [o.path, o.reason])).toEqual([
+			['modules/custom/mine/data/billing.json', 'credential'],
+			['modules/custom/mine/data/service-account.json', 'credential']
+		]);
+		// a caller that plans from the list and reads one file at a time never sees the keys
+		const listed = await listDeliveryPackages(project, one.blobs);
+		expect(listed.packages[0]?.entries.map((e) => e.path)).not.toContain(
+			'modules/custom/mine/data/billing.json'
+		);
+	});
+
+	describe('an extension own vendor directory', () => {
+		const COMPOSER = { autoload: { 'psr-4': { 'Mine\\': 'src/' } } };
+		const withVendor = (files: Record<string, string>, composer: object = COMPOSER) =>
+			store({
+				'web/core/lib/Drupal.php': '<?php',
+				'web/modules/custom/mine/mine.info.yml': 'name: Mine',
+				'web/modules/custom/mine/composer.json': JSON.stringify(composer),
+				'web/modules/custom/mine/vendor/drupal/core/lib/Drupal.php': '<?php',
+				...files
+			});
+		const deliveredFrom = async (one: Awaited<ReturnType<typeof store>>) => {
+			const delivery = await deliveryPackages(
+				await preparedFromTree(one.tree, one),
+				one.blobs
+			);
+			return delivery.packages[0]!;
+		};
+
+		it('is left out when nothing of the extension needs it, and recorded', async () => {
+			const mine = await deliveredFrom(await withVendor({}));
+			expect(mine.files.some((f) => f.path.includes('/vendor/'))).toBe(false);
+			expect(mine.omitted).toEqual([
+				{ path: 'modules/custom/mine/vendor', files: 1, bytes: 5, reason: 'unused-vendor' }
+			]);
+		});
+
+		it('stays when a PHP file outside tests names it', async () => {
+			const mine = await deliveredFrom(
+				await withVendor({
+					'web/modules/custom/mine/mine.module':
+						"<?php\nrequire __DIR__ . '/vendor/autoload.php';\n"
+				})
+			);
+			expect(mine.files.some((f) => f.path.includes('/vendor/'))).toBe(true);
+			expect(mine.omitted.some((o) => o.reason === 'unused-vendor')).toBe(false);
+		});
+
+		it('is left out when only a test names it', async () => {
+			const mine = await deliveredFrom(
+				await withVendor({
+					'web/modules/custom/mine/tests/src/Boot.php':
+						"<?php\nrequire '../vendor/autoload.php';"
+				})
+			);
+			expect(mine.files.some((f) => f.path.includes('/vendor/'))).toBe(false);
+		});
+
+		it('stays when the non-dev autoload points into it', async () => {
+			const mine = await deliveredFrom(
+				await withVendor({}, { autoload: { 'psr-4': { 'Mine\\': 'vendor/acme/src/' } } })
+			);
+			expect(mine.files.some((f) => f.path.includes('/vendor/'))).toBe(true);
+		});
+
+		it('stays when a file cannot be read as text', async () => {
+			const mine = await deliveredFrom(
+				await withVendor({
+					'web/modules/custom/mine/mine.module': '<?php\n\u0000'
+				})
+			);
+			expect(mine.files.some((f) => f.path.includes('/vendor/'))).toBe(true);
+		});
+
+		it('is left out of a loose upload too', async () => {
+			const loose = await store({
+				'shop.info.yml': 'name: Shop\ntype: module',
+				'shop.module': '<?php',
+				'composer.json': '{"type":"drupal-module"}',
+				'vendor/acme/lib/A.php': '<?php'
+			});
+			const shop = await deliveredFrom(loose);
+			expect(shop.mount).toBe('modules/custom/shop');
+			expect(shop.files.map((f) => f.path)).not.toContain(
+				'modules/custom/shop/vendor/acme/lib/A.php'
+			);
+			expect(shop.omitted.map((o) => [o.path, o.reason])).toEqual([
+				['modules/custom/shop/vendor', 'unused-vendor']
+			]);
+		});
 	});
 
 	it('hashes the bytes and marks the files that are not text', async () => {

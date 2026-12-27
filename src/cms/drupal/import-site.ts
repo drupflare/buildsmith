@@ -2,10 +2,11 @@ import { BuildsmithError, type ErrorCode } from '../../core/errors';
 import type { Digest } from '../../core/hash';
 import type { ExecutionResult, Host, TreeEntry, TreeHandle } from '../../core/types';
 import { convertDumpBytes, ConvertError, type Dialect } from '../../db';
+import { isCloudKeyName } from '../../migrate/secret-patterns';
 import { overlayOutputs, type PhpRun, readReport, runPhp, storedTree } from '../../php/job';
 import { putBytes } from '../../storage/cas';
 import { buildManifest } from '../../storage/manifest';
-import { deliveryPackages, preparedFromTree } from './delivery';
+import { deliveryPackages, type Omitted, preparedFromTree } from './delivery';
 import { requireUpdateTree, SETTINGS_PHP, siteDirOf } from './update';
 
 /** The operation name a runner must list in its capabilities to import a Drupal site. */
@@ -55,6 +56,8 @@ export interface ImportReport {
 	converter: ConverterReport;
 	/** Extension directories copied from the source tree, relative to the source root. */
 	packages: string[];
+	/** What was not copied: credential files and extensions' unused vendor directories. */
+	omitted: Omitted[];
 	/** Set for a dump: rows converted, statements skipped and conversions that do not round-trip. */
 	dump?: { rows: number; skipped: number; lossy: string[] };
 }
@@ -213,9 +216,19 @@ export async function importSite(options: ImportSiteOptions): Promise<ImportOutc
 		}
 	}
 
+	const omitted: Omitted[] = packages.packages.flatMap((pkg) => pkg.omitted);
 	if (filesTree !== undefined) {
 		for (const entry of (await storedTree(host, filesTree)).entries) {
 			if (entry.mode === '120000' || DATABASE_FILES.test(entry.path)) continue;
+			if (isCloudKeyName(entry.path.slice(entry.path.lastIndexOf('/') + 1))) {
+				omitted.push({
+					path: entry.path,
+					files: 1,
+					bytes: entry.size,
+					reason: 'credential'
+				});
+				continue;
+			}
 			place(`${sitePath}/files/${entry.path}`, entry);
 		}
 	}
@@ -265,6 +278,7 @@ export async function importSite(options: ImportSiteOptions): Promise<ImportOutc
 		phpVersion: run.phpVersion,
 		converter,
 		packages: packages.packages.map((pkg) => pkg.mount),
+		omitted,
 		...(dump !== undefined ? { dump } : {})
 	};
 	if (!ok) {

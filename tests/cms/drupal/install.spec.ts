@@ -8,6 +8,7 @@ import {
 	drupalCarryRoots,
 	PROVISION_OPERATION,
 	provisionDrupal,
+	REDACT_CONNECTIONS_PHP,
 	type ProvisionDrupalOptions
 } from '../../../src/cms/drupal/install';
 import { BudgetMeter, defaultBudget } from '../../../src/core/budget';
@@ -120,11 +121,24 @@ async function setup(files: Record<string, string> = DRUPAL, cuts = 0, exit = 0)
 	return { host, seen, options };
 }
 
+describe('the redacted database settings', () => {
+	it.runIf(hasPhp)('blanks a password that holds a quote and a backslash', () => {
+		const code = String.raw`${REDACT_CONNECTIONS_PHP}
+$c = bs_redact_connections(['default' => ['default' => ['driver' => 'x', 'password' => 'p"a\'\\s']]]);
+echo var_export($c, true);`;
+		const out = spawnSync('php', ['-r', code], { encoding: 'utf8' }).stdout;
+		expect(out).toContain("'password' => ''");
+		expect(out).toContain("'driver' => 'x'");
+		expect(out).not.toContain(String.raw`p"a'\s`);
+	});
+});
+
 describe('provisionDrupal', () => {
 	it('reports each installer task a sliced run prints, forward only', async () => {
 		const { options } = await setup();
 		const inner = options.runner;
-		const seen: [number, number][] = [];
+		const seen: [number, number, string | undefined][] = [];
+		const logs: string[] = [];
 		await provisionDrupal({
 			...options,
 			runner: {
@@ -132,22 +146,29 @@ describe('provisionDrupal', () => {
 				async run(job, tree, signal) {
 					for (const stderr of [
 						'',
-						'@buildsmith-task 2/9\n@buildsmith-task 3/9\n',
+						'@buildsmith-task 2/9 Choose language\n@buildsmith-task 3/9 Install site\n',
 						'a warning\n',
-						'@buildsmith-task 3/9\n',
-						'@buildsmith-task 7/9\n'
+						'@buildsmith-task 3/9 Install site\n@buildsmith-module views\n',
+						'@buildsmith-theme olivero\n@buildsmith-task 7/9\n'
 					]) {
 						await job.onSlice!({ stdout: '', stderr });
 					}
 					return inner.run(job, tree, signal);
 				}
 			},
-			onProgress: (done, total) => void seen.push([done, total])
+			onProgress: (done, total, task) => void seen.push([done, total, task]),
+			onLog: (message) => void logs.push(message)
 		});
 		expect(seen).toEqual([
-			[3, 9],
-			[7, 9]
+			[2, 9, 'Choose language'],
+			[3, 9, 'Install site'],
+			[7, 9, undefined]
 		]);
+		expect(logs.filter((line) => !line.startsWith('Drupal installer running'))).toEqual([
+			'Installing views module',
+			'Installing olivero theme'
+		]);
+		expect(logs.filter((line) => line.startsWith('Drupal installer running'))).toHaveLength(5);
 	});
 
 	it('builds one php job with the script by digest and structured input', async () => {
@@ -168,6 +189,8 @@ describe('provisionDrupal', () => {
 			modules: ['block']
 		});
 		expect(job!.outputs).toContain('web/sites/default/files/');
+		expect(job!.outputs).toContain('installed-settings.php');
+		expect(job!.outputs).not.toContain('web/sites/default/settings.php');
 		expect(outcome).toMatchObject({
 			webroot: 'web',
 			filesRoot: 'web/sites/default/files',
@@ -245,6 +268,34 @@ describe('provisionDrupal', () => {
 		expect(error.message).toContain('#11 frame');
 	});
 
+	it('names the exception that ended the job, not an earlier warning or a trace frame', async () => {
+		const { options } = await setup();
+		const trace = [
+			'Warning: SqlException: table missing, ignored',
+			'UnknownExtensionException: The module nope does not exist.',
+			'Stack trace:',
+			...Array.from({ length: 12 }, (_, index) => `#${index} Exception->frame()`)
+		].join('\n');
+		const runner: Runner = {
+			capabilities: [{ language: 'php', operations: [PROVISION_OPERATION] }],
+			async run(job) {
+				return {
+					exitCode: 1,
+					done: true,
+					stderr: trace,
+					outputs: {},
+					wallMs: 1,
+					limits: { memoryBytes: job.limits.memoryBytes }
+				} as ExecutionResult;
+			}
+		};
+		const error = (await provisionDrupal({ ...options, runner }).catch(
+			(e: unknown) => e
+		)) as Error;
+		expect(error.message).toContain('The module nope does not exist.');
+		expect(error.message).not.toContain('table missing');
+	});
+
 	it('refuses names that are not machine names and trees that are not Drupal', async () => {
 		const { options } = await setup();
 		for (const bad of [{ profile: 'Standard Profile' }, { modules: ['ok', 'a;b'] }]) {
@@ -279,6 +330,7 @@ describe('provisionDrupal', () => {
 		expect((await provisionDrupal(flat.options)).webroot).toBe('.');
 		expect((flat.seen.jobs[0]!.input as { webroot: string }).webroot).toBe('.');
 		expect(flat.seen.jobs[0]!.outputs).toContain('sites/default/files/');
+		expect(flat.seen.jobs[0]!.mount).toBe('assets');
 	});
 
 	it('places the post-install script in the entry and leaves nothing of the shipping pack in it', async () => {
@@ -382,6 +434,14 @@ describe('provisionDrupal', () => {
 		expect(lint.stdout).toContain('No syntax errors');
 	});
 
+	it('gives the CLI install request a host before the installer runs', async () => {
+		const { options, seen } = await setup();
+		await provisionDrupal(options);
+		expect(seen.script).toMatch(
+			/\$_SERVER\['HTTP_HOST'\] \?\?= 'localhost';[\s\S]*install_drupal\(/
+		);
+	});
+
 	it('uses a chosen admin password and keeps it out of the outcome', async () => {
 		const { options, seen } = await setup();
 		const outcome = await provisionDrupal({
@@ -404,6 +464,7 @@ describe('provisionDrupal', () => {
 		await provisionDrupal({ ...options, recipes: ['recipes/site-base'] });
 		expect(seen.jobs[0]!.input).toMatchObject({ recipes: ['recipes/site-base'] });
 		expect(seen.script).toContain('RecipeRunner::processRecipe');
+		expect(seen.script).not.toContain('class_alias(Fiber::class');
 		await expect(
 			provisionDrupal({ ...options, recipes: ['recipes/missing'] })
 		).rejects.toMatchObject({ code: 'Unsatisfiable' });
@@ -459,6 +520,17 @@ describe('provisionDrupal', () => {
 		expect(seen.script).toContain("$projectRoot . '/tmp/config-sync'");
 		expect(seen.script).toContain('bs_remove_tree($syncDir);');
 		expect(seen.script).toContain('config_sync_directory');
+	});
+
+	it('registers the drupflare and stream-http roots the module install loads', async () => {
+		const { options, seen } = await setup({ ...DRUPAL });
+		await provisionDrupal({ ...options, profile: 'standard' });
+		expect(seen.script).toContain(
+			"$classLoader->addPsr4('Drupal\\\\drupflare\\\\', $drupflareRoot);"
+		);
+		expect(seen.script).toContain(
+			"$classLoader->addPsr4('Drupflare\\\\StreamHttp\\\\', $library);"
+		);
 	});
 
 	it.skipIf(!hasPhp)(

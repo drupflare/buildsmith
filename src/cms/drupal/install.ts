@@ -10,8 +10,13 @@ export const PROVISION_OPERATION = 'provision-drupal';
 
 const MiB = 1024 * 1024;
 const RESULT_PATH = 'tmp/buildsmith-result.json';
+/** The site settings with the generated hash salt and database passwords blanked. */
+const REDACTED_SETTINGS_PATH = 'installed-settings.php';
 const MACHINE_NAME = /^[a-z][a-z0-9_]*$/;
 const DRIVER_CLASS = /^Drupal\\[a-z][a-z0-9_]*\\Driver\\Database\\[A-Za-z0-9_]+$/;
+/** Lines the install script writes to stderr: the task reached, or a module or theme installed. */
+const INSTALLER_MARKER = /^@buildsmith-(task|module|theme) (.*)$/gm;
+const TASK_MARKER = /^(\d+)\/(\d+)(?: (.*))?$/;
 
 /**
  * The trusted entry script. It runs Drupal's own installer with the sqlite driver against a fresh
@@ -20,9 +25,25 @@ const DRIVER_CLASS = /^Drupal\\[a-z][a-z0-9_]*\\Driver\\Database\\[A-Za-z0-9_]+$
  * configured. The shipping pack's configuration edits and uid 1 scrub are not here: a consumer
  * adds them through `postInstall`.
  */
+/** Blanks every database password in a connection map. Connections are read from the live install, not parsed from text. */
+export const REDACT_CONNECTIONS_PHP = String.raw`function bs_redact_connections(array $connections): array
+{
+	foreach ($connections as $key => $targets) {
+		foreach ($targets as $target => $info) {
+			if (array_key_exists('password', $info)) {
+				$connections[$key][$target]['password'] = '';
+			}
+		}
+	}
+	return $connections;
+}
+`;
+
 const PROVISION_SCRIPT =
 	String.raw`<?php
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Database\Database;
+${REDACT_CONNECTIONS_PHP}
 use Drupal\Core\DrupalKernel;
 use Drupal\Core\Recipe\Recipe;
 use Drupal\Core\Recipe\RecipeRunner;
@@ -59,7 +80,7 @@ if (!is_array($input) || !isset($input['secrets']['adminPassword'])) {
 }
 $secrets = $input['secrets'];
 $projectRoot = getcwd();
-$root = $projectRoot . '/' . $input['webroot'];
+$root = $input['webroot'] === '.' ? $projectRoot : $projectRoot . '/' . $input['webroot'];
 $sitePath = 'sites/' . $input['siteDir'];
 $absSite = $root . '/' . $sitePath;
 $database = $input['database'] ?? null;
@@ -85,6 +106,9 @@ if (!is_file($settingsFile)) {
 if (isset($database['settingsPhp'])) {
 	file_put_contents($settingsFile, "\n" . $database['settingsPhp'] . "\n", FILE_APPEND);
 }
+if (is_string($input['anachronPhp'] ?? null)) {
+	file_put_contents($settingsFile, "\n" . $input['anachronPhp'] . "\n", FILE_APPEND);
+}
 // profiles such as social need a private path to install; it is removed after the install
 $privateDir = $projectRoot . '/tmp/private';
 mkdir($privateDir, 0775, true);
@@ -96,6 +120,15 @@ $classLoader = require $root . '/autoload.php';
 if (!is_object($classLoader)) {
 	fwrite(STDERR, "autoload.php returned no ClassLoader\n");
 	exit(1);
+}
+// the worker's settings override registers both roots, so the install needs them too
+$drupflareRoot = $root . '/modules/custom/drupflare/src/';
+if (is_dir($drupflareRoot)) {
+	$classLoader->addPsr4('Drupal\\drupflare\\', $drupflareRoot);
+}
+$library = $root . '/libraries/drupflare-stream-http/src/';
+if (is_dir($library)) {
+	$classLoader->addPsr4('Drupflare\\StreamHttp\\', $library);
 }
 require_once $root . '/core/includes/install.core.inc';
 
@@ -116,6 +149,7 @@ if (isset($input['existingConfig'])) {
 	$parameters['existing_config'] = TRUE;
 }
 
+	$_SERVER['HTTP_HOST'] ??= 'localhost';
 $mark = hrtime(true);
 install_drupal($classLoader, [
 	'interactive' => false,
@@ -137,8 +171,10 @@ install_drupal($classLoader, [
 	]),
 ], function (array $state) use (&$tasksRun, &$taskSeconds, &$mark) {
 	// the position among all tasks, skipped ones included, so it only moves forward; one more step is the rebuild
-	$tasks = array_keys(install_tasks($state));
-	fwrite(STDERR, '@buildsmith-task ' . (array_search($state['active_task'], $tasks) + 1) . '/' . (count($tasks) + 1) . "\n");
+	$tasks = install_tasks($state);
+	$names = array_keys($tasks);
+	$label = trim(preg_replace('/\s+/', ' ', (string) ($tasks[$state['active_task']]['display_name'] ?? '')));
+	fwrite(STDERR, '@buildsmith-task ' . (array_search($state['active_task'], $names) + 1) . '/' . (count($names) + 1) . ($label === '' ? '' : ' ' . $label) . "\n");
 	$tasksRun++;
 	$now = hrtime(true);
 	$taskSeconds[$state['active_task']] = round(($now - $mark) / 1e9, 3);
@@ -164,11 +200,13 @@ $kernel->preHandle($request);
 $extraInstalled = [];
 foreach ($input['modules'] as $module) {
 	if (!Drupal::moduleHandler()->moduleExists($module)) {
+		fwrite(STDERR, '@buildsmith-module ' . $module . "\n");
 		Drupal::service('module_installer')->install([$module]);
 		$extraInstalled[] = $module;
 	}
 }
 foreach ($input['themes'] as $index => $theme) {
+	fwrite(STDERR, '@buildsmith-theme ' . $theme . "\n");
 	Drupal::service('theme_installer')->install([$theme]);
 	if ($index === 0) {
 		Drupal::configFactory()->getEditable('system.theme')->set('default', $theme)->save();
@@ -200,6 +238,20 @@ else {
 $kernel->terminate($request, new Response());
 
 @mkdir($projectRoot . '/tmp', 0775, true);
+$redacted = bs_redact_connections(Database::getAllConnectionInfo());
+if ($redacted === []) {
+	fwrite(STDERR, "refusing to write the redacted settings: no database connection\n");
+	exit(1);
+}
+foreach ($redacted as $targets) {
+	foreach ($targets as $info) {
+		if (($info['password'] ?? '') !== '') {
+			fwrite(STDERR, "refusing to write the redacted settings: a password survived\n");
+			exit(1);
+		}
+	}
+}
+file_put_contents($projectRoot . '/installed-settings.php', file_get_contents($root . '/sites/default/default.settings.php') . "\n" . ($database['settingsPhp'] ?? '') . "\n\$databases = " . var_export($redacted, true) . ";\n");
 file_put_contents($projectRoot . '/` +
 	RESULT_PATH +
 	String.raw`', json_encode([
@@ -236,6 +288,28 @@ export interface DrupalDatabase {
 	settingsPhp?: string;
 }
 
+/**
+ * The driver `drupflare/rom` ships, for an install into a Durable Object's SQLite. Its settings find
+ * the module wherever the project's installer paths put it.
+ *
+ * @example
+ * ```ts
+ * declare const host: { drupalDatabase?: DrupalDatabase };
+ * host.drupalDatabase = ROM_DATABASE;
+ * ```
+ */
+export const ROM_DATABASE: DrupalDatabase = {
+	driver: 'Drupal\\cfw_do_sqlite\\Driver\\Database\\cfw_do_sqlite',
+	form: { database: 'durable-object' },
+	settingsPhp: String.raw`$class_loader->addPsr4('Drupal\\sqlite\\Driver\\Database\\sqlite\\', $app_root . '/core/modules/sqlite/src/Driver/Database/sqlite/');
+foreach (['/modules/contrib', '/modules', '/modules/custom'] as $rom) {
+	if (is_file($app_root . $rom . '/cfw_do_sqlite/src/pdo-shim.php')) {
+		require_once $app_root . $rom . '/cfw_do_sqlite/src/pdo-shim.php';
+		break;
+	}
+}`
+};
+
 /** Options for {@link provisionDrupal}. */
 export interface ProvisionDrupalOptions {
 	tree: TreeHandle;
@@ -251,8 +325,15 @@ export interface ProvisionDrupalOptions {
 		/** Replaces the generated admin password. Still a secret: it never appears in the outcome. */
 		adminPassword?: string;
 	};
+	/**
+	 * Secrets to use instead of generating them. A bake passes its own so it can scan the output
+	 * for them. They are never written to an output.
+	 */
+	secrets?: ProvisionSecrets;
 	/** Installs through this driver instead of core's sqlite. Its module must be in the tree. */
 	database?: DrupalDatabase;
+	/** PHP appended to `settings.php` after the database's `settingsPhp`, loading the mounted anachron. */
+	anachronPhp?: string;
 	/** Machine names of modules to install after the profile. */
 	modules?: readonly string[];
 	/** Machine names of themes to install after the modules. The first becomes the default. */
@@ -281,16 +362,25 @@ export interface ProvisionDrupalOptions {
 	 */
 	postInstall?: string;
 	/**
-	 * Reports the installer task last finished, between slices of a runner that slices. It is
-	 * awaited before the next slice.
+	 * Reports each installer task PHP reaches, with its display name, between slices of a runner
+	 * that slices. It is awaited before the next slice.
 	 */
-	onProgress?: (done: number, total: number) => unknown;
+	onProgress?: (done: number, total: number, task?: string) => unknown;
+	/** Reports each module or theme PHP installs after the profile, between slices. */
+	onLog?: (message: string) => unknown;
 	/** Most runner calls before giving up. Default 100000. */
 	maxCalls?: number;
 	signal?: AbortSignal;
 }
 
 /** What {@link provisionDrupal} produced. Secret values are not part of it. */
+/** The generated secrets. They stay in memory: the job's outputs and the tree never hold them. */
+export interface ProvisionSecrets {
+	adminPassword: string;
+	hashSalt: string;
+	cronKey: string;
+}
+
 export interface ProvisionOutcome {
 	/** The last runner result. */
 	result: ExecutionResult;
@@ -410,9 +500,10 @@ export async function provisionDrupal(options: ProvisionDrupalOptions): Promise<
 	const filesRoot = `${webroot === '.' ? '' : `${webroot}/`}sites/${siteDir}/files`;
 	const secretNames = ['adminPassword', 'hashSalt', 'cronKey'] as const;
 	const secrets = {
-		adminPassword: options.site.adminPassword ?? randomSecret(24),
-		hashSalt: randomSecret(55),
-		cronKey: randomSecret(32)
+		adminPassword:
+			options.site.adminPassword ?? options.secrets?.adminPassword ?? randomSecret(24),
+		hashSalt: options.secrets?.hashSalt ?? randomSecret(55),
+		cronKey: options.secrets?.cronKey ?? randomSecret(32)
 	};
 	const label = 'the Drupal install';
 	const input = {
@@ -429,21 +520,29 @@ export async function provisionDrupal(options: ProvisionDrupalOptions): Promise<
 		forms,
 		existingConfig: existingConfig ?? null,
 		database: database ?? null,
+		anachronPhp: options.anachronPhp ?? null,
 		secrets
 	};
 	const script = PROVISION_SCRIPT.replace('/*POST_INSTALL*/', options.postInstall ?? '');
 	let reported = 0;
-	const { onProgress } = options;
+	let slices = 0;
+	const { onProgress, onLog } = options;
 	const outcome = await runPhp(options, {
-		...(onProgress
+		...(onProgress || onLog
 			? {
-					onSlice: ({ stderr }: { stderr: string }) => {
-						const last = [...stderr.matchAll(/^@buildsmith-task (\d+)\/(\d+)$/gm)].at(
-							-1
-						);
-						if (!last || Number(last[1]) <= reported) return;
-						reported = Number(last[1]);
-						return onProgress(reported, Number(last[2]));
+					onSlice: async ({ stderr }: { stderr: string }) => {
+						// a slice is a heartbeat, so a long installer step is never silent
+						await onLog?.(`Drupal installer running, slice ${++slices}`);
+						for (const [, kind, rest = ''] of stderr.matchAll(INSTALLER_MARKER)) {
+							if (kind === 'module' || kind === 'theme') {
+								await onLog?.(`Installing ${rest} ${kind}`);
+								continue;
+							}
+							const [, done, total, task] = TASK_MARKER.exec(rest) ?? [];
+							if (done === undefined || Number(done) <= reported) continue;
+							reported = Number(done);
+							await onProgress?.(reported, Number(total), task || undefined);
+						}
 					}
 				}
 			: {}),
@@ -452,7 +551,9 @@ export async function provisionDrupal(options: ProvisionDrupalOptions): Promise<
 		tree,
 		input,
 		secrets: secretNames,
-		outputs: [`${filesRoot}/`, RESULT_PATH],
+		outputs: [`${filesRoot}/`, REDACTED_SETTINGS_PATH, RESULT_PATH],
+		// core's media icons are .png files, which the default rule leaves out
+		mount: 'assets',
 		label,
 		remedy: 'read the stderr tail and the install log'
 	});

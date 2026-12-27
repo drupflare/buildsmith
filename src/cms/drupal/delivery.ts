@@ -3,13 +3,26 @@
  * out, since a site serves it from its own pack.
  * @module
  */
-import { parseLock } from '../../composer/lock';
+import { packMember } from '../../bake/pack';
+import { parseLock, type ParsedLock } from '../../composer/lock';
 import type { PreparedProject } from '../../composer/project';
 import { BuildsmithError } from '../../core/errors';
 import type { Digest } from '../../core/hash';
 import type { BlobStore, Host, TreeEntry } from '../../core/types';
+import { isCloudKeyContent, isCloudKeyName } from '../../migrate/secret-patterns';
 import { storedTree } from '../../php/job';
 import { readBytes } from '../../storage/cas';
+import type { LazyPackEntry } from '../../storage/lazy-pack';
+import { stockLock } from './project/stock';
+
+/** Something a delivery left out of a package, with what it held and why. */
+export interface Omitted {
+	path: string;
+	files: number;
+	bytes: number;
+	/** `credential`: a cloud key by name or content. `unused-vendor`: an extension's own vendor/. */
+	reason: 'credential' | 'unused-vendor';
+}
 
 export interface DeliveryFile {
 	/** Under the web root when the package is, else under the project root. */
@@ -23,8 +36,19 @@ export interface DeliveryFile {
 	oversize?: true;
 }
 
+/** A file of a package before its bytes are read. */
+export interface DeliveryEntry {
+	/** The path the delivered file takes, the same as {@link DeliveryFile.path}. */
+	path: string;
+	/** Key of the content in the {@link BlobStore}. */
+	digest: Digest;
+	size: number;
+}
+
 export interface DeliveryPackage {
 	name: string;
+	/** The name the site's `/modify` route takes for this package. */
+	modifyName: string;
 	/** Absent for a custom extension the project carries itself. */
 	version?: string;
 	/** The package directory, relative to the same root as its files. */
@@ -34,13 +58,55 @@ export interface DeliveryPackage {
 	/** The `sites/<dir>` a package under that folder belongs to. Absent for a shared package. */
 	site?: string;
 	autoload: Record<string, unknown>;
+	/** What was left out of the package, so the caller can report it. */
+	omitted: Omitted[];
 	files: DeliveryFile[];
 }
+
+/** A package as {@link listDeliveryPackages} reports it: its files named, none of them read. */
+export type ListedPackage = Omit<DeliveryPackage, 'files'> & { entries: DeliveryEntry[] };
 
 export interface Delivery {
 	/** The `drupal/core` version the packages were resolved for. */
 	core: string | undefined;
 	packages: DeliveryPackage[];
+}
+
+/**
+ * The name the site's `/modify` route takes: the short name for a module, theme or profile, else
+ * `vendor__name`. A package with no vendor keeps its name.
+ */
+export function modifyNameOf(name: string, mount: string): string {
+	const [vendor, short] = name.split('/') as [string, string | undefined];
+	if (short === undefined) return name;
+	return /^(modules|themes|profiles)\//.test(mount) ? short : `${vendor}__${short}`;
+}
+
+/**
+ * The packages a runtime built from `lock` already carries, with their versions, for a delivery to
+ * leave out. Pass the lock of the release the site runs; the default is the stock project's.
+ */
+export function runtimePackages(lock: ParsedLock = stockLock()): ReadonlyMap<string, string> {
+	return new Map(lock.packages.map((pkg) => [pkg.name, pkg.version]));
+}
+
+/**
+ * {@link runtimePackages} of a release, read from the `composer.lock` its code pack carries, so a
+ * consumer needs no copy of the worker's source. Takes the parsed `core.pf.json` and the bytes of
+ * `core.pf.bin`.
+ */
+export async function packedRuntimePackages(
+	index: readonly LazyPackEntry[],
+	blob: Uint8Array
+): Promise<ReadonlyMap<string, string>> {
+	const lock = await packMember(index, blob, 'composer.lock');
+	if (!lock) {
+		throw new BuildsmithError('Unsatisfiable', 'the code pack has no composer.lock', {
+			stage: 'resolve',
+			remedy: "pass the release's composer.lock to runtimePackages"
+		});
+	}
+	return runtimePackages(parseLock(new TextDecoder().decode(lock)));
 }
 
 export interface DeliveryOptions {
@@ -129,12 +195,13 @@ const isLoose = (entries: readonly TreeEntry[]) =>
  * its `composer.lock` and the install paths from Composer's `installed.json`. `root` is the folder
  * the project sits under, as an inspection reports it. A tree with no `composer.lock` has no
  * locked packages, and neither do modules and themes uploaded on their own. A project with a lock
- * and no `installed.json` throws `Unsatisfiable`.
+ * and no `installed.json` throws `Unsatisfiable`; with `allowUninstalled` it keeps the lock and
+ * selects nothing, so only custom and hand-unpacked extensions are delivered.
  */
 export async function preparedFromTree(
 	tree: Digest,
 	host: Pick<Host, 'blobs' | 'trees'>,
-	options: { root?: string } = {}
+	options: { root?: string; allowUninstalled?: boolean } = {}
 ): Promise<Deliverable> {
 	const stored = await storedTree(host, { digest: tree });
 	const under = options.root ? `${options.root}/` : '';
@@ -161,6 +228,9 @@ export async function preparedFromTree(
 		}
 		return new TextDecoder().decode(bytes);
 	};
+	if (!installed && options.allowUninstalled) {
+		return { manifest, lock: parseLock(await text('composer.lock')), selected: [] };
+	}
 	const { packages } = JSON.parse(
 		await text(installed?.path ?? 'vendor/composer/installed.json')
 	) as { packages: { name: string; version: string; 'install-path'?: string | null }[] };
@@ -190,6 +260,42 @@ export async function deliveryPackages(
 	return { core, packages };
 }
 
+/** Reads one listed file and reports what a site needs to know before it is sent. */
+export async function deliveryFile(
+	blobs: BlobStore,
+	entry: DeliveryEntry,
+	options: Pick<DeliveryOptions, 'maxRequestBytes'> = {}
+): Promise<DeliveryFile> {
+	const bytes = await entryBytes(blobs, entry);
+	return fileOf(entry, bytes, textOf(bytes), options);
+}
+
+async function entryBytes(blobs: BlobStore, entry: DeliveryEntry): Promise<Uint8Array> {
+	const bytes = await readBytes(blobs, entry.digest);
+	if (!bytes) {
+		throw new BuildsmithError('IntegrityMismatch', `${entry.path} is not in the store`, {
+			stage: 'publish'
+		});
+	}
+	return bytes;
+}
+
+function fileOf(
+	entry: DeliveryEntry,
+	bytes: Uint8Array,
+	text: string | undefined,
+	options: Pick<DeliveryOptions, 'maxRequestBytes'>
+): DeliveryFile {
+	const limit = (options.maxRequestBytes ?? 2 * 1024 * 1024) - ENVELOPE;
+	return {
+		path: entry.path,
+		hash: entry.digest.replace(/^sha256:/, ''),
+		bytes: bytes.byteLength,
+		text: text !== undefined,
+		...(encodedBytes(bytes, text) > limit ? { oversize: true as const } : {})
+	};
+}
+
 /**
  * The packages of {@link deliveryPackages} one at a time, in the order a site takes them. A
  * package's files are read only when it is asked for.
@@ -199,6 +305,34 @@ export async function* eachDeliveryPackage(
 	blobs: BlobStore,
 	options: DeliveryOptions = {}
 ): AsyncGenerator<DeliveryPackage> {
+	const { packages } = await listDeliveryPackages(prepared, blobs, options);
+	for (const { entries, ...pkg } of packages) {
+		const files: DeliveryFile[] = [];
+		for (const entry of entries) {
+			const bytes = await entryBytes(blobs, entry);
+			files.push(fileOf(entry, bytes, textOf(bytes), options));
+		}
+		yield { ...pkg, files };
+	}
+}
+
+// a cloud key is a few kilobytes, so a larger JSON file is not read just to look for one
+const KEY_FILE_BYTES = 64 * 1024;
+
+function omittedFile(entry: DeliveryEntry, reason: Omitted['reason']): Omitted {
+	return { path: entry.path, files: 1, bytes: entry.size, reason };
+}
+
+/**
+ * The packages of a delivery with each file named and none read, so a job can plan its steps and
+ * then read one file at a time with {@link deliveryFile}. Only an upload of loose extensions reads
+ * anything, their info files.
+ */
+export async function listDeliveryPackages(
+	prepared: Deliverable,
+	blobs: BlobStore,
+	options: DeliveryOptions = {}
+): Promise<{ core: string | undefined; packages: ListedPackage[] }> {
 	const root = options.webroot || (options.webroot === '' ? '.' : 'web');
 	const prefix = root === '.' ? '' : `${root}/`;
 	const skip = options.skip ?? ((name: string) => CORE.test(name));
@@ -206,41 +340,42 @@ export async function* eachDeliveryPackage(
 		[...prepared.lock.packages, ...prepared.lock.packagesDev].map((pkg) => [pkg.name, pkg])
 	);
 	const relative = (path: string) => (path.startsWith(prefix) ? path.slice(prefix.length) : path);
+	const core = prepared.selected.find((pkg) => pkg.name === 'drupal/core')?.version;
 
-	const fileOf = async (entry: TreeEntry, path = relative(entry.path)): Promise<DeliveryFile> => {
-		const bytes = entry.digest ? await readBytes(blobs, entry.digest) : null;
-		if (!bytes) {
+	const entryOf = (entry: TreeEntry, path = relative(entry.path)): DeliveryEntry => {
+		if (!entry.digest) {
 			throw new BuildsmithError('IntegrityMismatch', `${entry.path} is not in the store`, {
 				stage: 'publish'
 			});
 		}
-		const text = textOf(bytes);
-		const limit = (options.maxRequestBytes ?? 2 * 1024 * 1024) - ENVELOPE;
-		return {
-			path,
-			hash: (entry.digest as string).replace(/^sha256:/, ''),
-			bytes: bytes.byteLength,
-			text: text !== undefined,
-			...(encodedBytes(bytes, text) > limit ? { oversize: true as const } : {})
-		};
+		return { path, digest: entry.digest, size: entry.size };
 	};
 
 	const files = prepared.manifest.entries.filter((entry) => entry.mode !== '120000');
 	const under = (dir: string) => files.filter((entry) => entry.path.startsWith(`${dir}/`));
 
 	if (isLoose(files)) {
+		const listed: ListedPackage[] = [];
 		for (const { name, dir, mount } of await looseExtensions(files, blobs)) {
-			const read: DeliveryFile[] = [];
-			for (const entry of dir === '' ? files : under(dir)) {
+			const entries = (dir === '' ? files : under(dir)).map((entry) => {
 				const inside = dir === '' ? entry.path : entry.path.slice(dir.length + 1);
-				read.push(await fileOf(entry, `${mount}/${inside}`));
-			}
-			yield { name, mount, outsideWebroot: false, autoload: {}, files: read };
+				return entryOf(entry, `${mount}/${inside}`);
+			});
+			listed.push({
+				name,
+				modifyName: modifyNameOf(name, mount),
+				mount,
+				outsideWebroot: false,
+				autoload: {},
+				...(await settled(mount, entries, blobs, true))
+			});
 		}
-		return;
+		return { core, packages: listed };
 	}
 
-	type Planned = Omit<DeliveryPackage, 'files'> & { entries: TreeEntry[] };
+	type Planned = Omit<ListedPackage, 'entries' | 'modifyName' | 'omitted'> & {
+		entries: TreeEntry[];
+	};
 	const planned: Planned[] = [];
 	const taken: string[] = [];
 	for (const { name, version, installPath } of prepared.selected) {
@@ -285,12 +420,114 @@ export async function* eachDeliveryPackage(
 		});
 	}
 
+	const listed: ListedPackage[] = [];
 	for (const { entries, ...pkg } of ordered) {
-		const read: DeliveryFile[] = [];
-		for (const entry of entries) read.push(await fileOf(entry));
 		const site = SITE.exec(pkg.mount)?.[1];
-		yield { ...pkg, ...(site !== undefined && site !== 'all' ? { site } : {}), files: read };
+		listed.push({
+			...pkg,
+			modifyName: modifyNameOf(pkg.name, pkg.mount),
+			...(site !== undefined && site !== 'all' ? { site } : {}),
+			...(await settled(
+				pkg.mount,
+				entries.map((entry) => entryOf(entry)),
+				blobs,
+				!pkg.outsideWebroot
+			))
+		});
 	}
+	return { core, packages: listed };
+}
+
+/**
+ * The entries of one package a site takes. A cloud key by name is left out, and so is the package's
+ * own vendor/ when `mayPrune` and nothing of the package needs it.
+ */
+async function settled(
+	mount: string,
+	entries: DeliveryEntry[],
+	blobs: BlobStore,
+	mayPrune: boolean
+): Promise<Pick<ListedPackage, 'entries' | 'omitted'>> {
+	const omitted: Omitted[] = [];
+	// a caller may plan from this list and read one file at a time, so a key is caught here
+	const keys = await Promise.all(
+		entries.map(async (entry) => {
+			if (isCloudKeyName(entry.path.slice(entry.path.lastIndexOf('/') + 1))) return true;
+			if (!/\.json$/i.test(entry.path) || entry.size > KEY_FILE_BYTES) return false;
+			const text = textOf(await entryBytes(blobs, entry));
+			return text !== undefined && isCloudKeyContent(text);
+		})
+	);
+	let kept = entries.filter((entry, at) => {
+		if (!keys[at]) return true;
+		omitted.push(omittedFile(entry, 'credential'));
+		return false;
+	});
+	const vendor = mayPrune ? await unusedVendor(mount, kept, blobs) : [];
+	if (vendor.length > 0) {
+		omitted.push({
+			path: `${mount}/vendor`,
+			files: vendor.length,
+			bytes: vendor.reduce((sum, entry) => sum + entry.size, 0),
+			reason: 'unused-vendor'
+		});
+		const dropped = new Set(vendor.map((entry) => entry.path));
+		kept = kept.filter((entry) => !dropped.has(entry.path));
+	}
+	return { entries: kept, omitted };
+}
+
+const PHP_FILE = /\.(?:php|module|inc|install|theme|profile|engine)$/i;
+// a path to a vendor directory, as in '/vendor/autoload.php' or "vendor"
+const VENDOR_REF = /vendor(?=[\/'"])/;
+
+/**
+ * The entries under an extension's own vendor/ when nothing of the extension needs them. No PHP
+ * file outside vendor/ and tests/ names vendor, and the non-dev autoload of its composer.json does
+ * not point into it. Anything unreadable keeps the directory.
+ */
+async function unusedVendor(
+	mount: string,
+	entries: readonly DeliveryEntry[],
+	blobs: BlobStore
+): Promise<DeliveryEntry[]> {
+	const root = `${mount}/`;
+	const vendor = entries.filter((entry) => entry.path.startsWith(`${root}vendor/`));
+	if (vendor.length === 0) return [];
+	const composer = entries.find((entry) => entry.path === `${root}composer.json`);
+	if (composer) {
+		const raw = textOf(await entryBytes(blobs, composer));
+		if (raw === undefined) return [];
+		let autoload: unknown;
+		try {
+			autoload = (JSON.parse(raw) as { autoload?: unknown }).autoload;
+		} catch {
+			return [];
+		}
+		if (pointsInto(autoload, 'vendor')) return [];
+	}
+	for (const entry of entries) {
+		const rel = entry.path.slice(root.length);
+		if (!PHP_FILE.test(entry.path) || rel.startsWith('vendor/') || rel.startsWith('tests/')) {
+			continue;
+		}
+		const text = textOf(await entryBytes(blobs, entry));
+		if (text === undefined || VENDOR_REF.test(text)) return [];
+	}
+	return vendor;
+}
+
+/** Whether a path an autoload rule names is `dir` or under it. Keys are namespaces, not paths. */
+function pointsInto(rules: unknown, dir: string): boolean {
+	if (typeof rules === 'string') {
+		const path = rules.replace(/^\.?\//, '');
+		return path === dir || path.startsWith(`${dir}/`);
+	}
+	if (Array.isArray(rules)) return rules.some((rule) => pointsInto(rule, dir));
+	if (rules !== null && typeof rules === 'object') {
+		return Object.values(rules).some((rule) => pointsInto(rule, dir));
+	}
+	return false;
 }
 
 /**

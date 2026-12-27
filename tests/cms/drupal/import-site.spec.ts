@@ -130,7 +130,8 @@ describe('importSite', () => {
 			ok: true,
 			phpVersion: '8.5.7',
 			converter: { version: '11.2' },
-			packages: ['modules/contrib/views', 'themes/custom/t']
+			packages: ['modules/contrib/views', 'themes/custom/t'],
+			omitted: []
 		});
 		expect(await readBytes(host.blobs, outcome.database!)).toEqual(
 			enc.encode('converted bytes')
@@ -152,6 +153,20 @@ describe('importSite', () => {
 		expect(db?.digest).toBe(outcome.database);
 		expect(paths).toContain(SETTINGS);
 		expect(paths.some((path) => path.startsWith('tmp/'))).toBe(false);
+	});
+
+	it('leaves a cloud key out of the uploaded files and reports it', async () => {
+		const { host, options } = await setup();
+		const key = '{"type":"service_account","private_key":"x"}';
+		const files = await makeTree(host, { ...FILES, 'keys/service-account.json': key });
+		const outcome = await importSite({ ...options, filesTree: files.handle });
+
+		const paths = await pathsOf(host, outcome.tree!);
+		expect(paths).toContain('web/sites/default/files/css/a.css');
+		expect(paths).not.toContain('web/sites/default/files/keys/service-account.json');
+		expect(outcome.report.omitted).toEqual([
+			{ path: 'keys/service-account.json', files: 1, bytes: key.length, reason: 'credential' }
+		]);
 	});
 
 	it('returns the report and no database when the converter refuses', async () => {
