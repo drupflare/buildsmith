@@ -1,3 +1,4 @@
+export { createTreeOverBlobs } from './blob-helpers';
 export * from './cas';
 export * from './compare';
 export * from './compress';
