@@ -80,7 +80,7 @@ const TO_WORKER_STEPS = (survey: SiteSurvey): PlanStep[] => [
 		id: 'assets',
 		title: 'Build the Site Assets',
 		command: null,
-		detail: 'in `drupflare/worker`: the packs are generated there and `assets/drupal/site.sqlite` is hand-trimmed, so the converted rows are inserted into it surgically and `bun run assets:sql` is re-run'
+		detail: 'a Buildsmith bake writes the site database and its migration chunks from a fresh install; the converted rows go into that database before the chunks are cut'
 	},
 	{
 		n: 6,

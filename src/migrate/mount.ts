@@ -40,7 +40,8 @@ export const DROP = [
 	/(^|\/)node_modules\//,
 	/(^|\/)vendor\//,
 	/(^|\/)\.github\//,
-	/(^|\/)\./,
+	// a built library reads its vite manifest from `.vite/`
+	/(^|\/)\.(?!vite\/)/,
 	/(^|\/)coverage\//i
 ];
 
