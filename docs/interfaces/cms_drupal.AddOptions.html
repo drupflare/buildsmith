@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">AddOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#add">add</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#allowremote">allowRemote</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">url</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">URL</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#anachron">anachron</a><span class="tsd-signature-symbol">?:</span> <a href="cms_drupal.AnachronPackage.html" class="tsd-signature-type tsd-kind-interface">AnachronPackage</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#composerjson">composerJson</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#core">core</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">BakeInput</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#dev">dev</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#host">host</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;fetch&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;credentials&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;unpacker&quot;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#lock">lock</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#meter">meter</a><span class="tsd-signature-symbol">:</span> <a href="../classes/core.BudgetMeter.html" class="tsd-signature-type tsd-kind-class">BudgetMeter</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#onevent">onEvent</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span> <a href="core.BuildEvent.html" class="tsd-signature-type tsd-kind-interface">BuildEvent</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#platform">platform</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#signal">signal</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">AbortSignal</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#webroot">webroot</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L58">src/cms/drupal/add.ts:58</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L58">src/cms/drupal/add.ts:58</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -48,62 +48,62 @@
 <div class="tsd-comment tsd-typography"><p>Package name to constraint, written into the root <code>require</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L64">src/cms/drupal/add.ts:64</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L64">src/cms/drupal/add.ts:64</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="allowremote"><code class="tsd-tag">Optional</code><span>allow<wbr/>Remote</span><a href="#allowremote" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">allowRemote</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">url</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">URL</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L80">src/cms/drupal/add.ts:80</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L80">src/cms/drupal/add.ts:80</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="anachron"><code class="tsd-tag">Optional</code><span>anachron</span><a href="#anachron" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">anachron</span><span class="tsd-signature-symbol">?:</span> <a href="cms_drupal.AnachronPackage.html" class="tsd-signature-type tsd-kind-interface">AnachronPackage</a></div>
 <div class="tsd-comment tsd-typography"><p>The anachron package the site loads. Without it, calls to its functions are not read.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L79">src/cms/drupal/add.ts:79</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L79">src/cms/drupal/add.ts:79</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="composerjson"><span>composer<wbr/>Json</span><a href="#composerjson" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">composerJson</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">&gt;</span></div>
 <div class="tsd-comment tsd-typography"><p>The site's root composer.json, as text or parsed.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L60">src/cms/drupal/add.ts:60</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L60">src/cms/drupal/add.ts:60</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="core"><code class="tsd-tag">Optional</code><span>core</span><a href="#core" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">core</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">BakeInput</span></div>
 <div class="tsd-comment tsd-typography"><p>The site's core tree. Without it, a function core declares is not known to core.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L77">src/cms/drupal/add.ts:77</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L77">src/cms/drupal/add.ts:77</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="dev"><code class="tsd-tag">Optional</code><span>dev</span><a href="#dev" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">dev</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>Installs packages-dev as well. Default false, as <code>prepareProject</code> does.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L75">src/cms/drupal/add.ts:75</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L75">src/cms/drupal/add.ts:75</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="host"><span>host</span><a href="#host" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">host</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;fetch&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;credentials&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;unpacker&quot;</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L70">src/cms/drupal/add.ts:70</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L70">src/cms/drupal/add.ts:70</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="lock"><span>lock</span><a href="#lock" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">lock</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">&gt;</span></div>
 <div class="tsd-comment tsd-typography"><p>The site's composer.lock, as text or parsed.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L62">src/cms/drupal/add.ts:62</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L62">src/cms/drupal/add.ts:62</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="meter"><span>meter</span><a href="#meter" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">meter</span><span class="tsd-signature-symbol">:</span> <a href="../classes/core.BudgetMeter.html" class="tsd-signature-type tsd-kind-class">BudgetMeter</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L71">src/cms/drupal/add.ts:71</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L71">src/cms/drupal/add.ts:71</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="onevent"><code class="tsd-tag">Optional</code><span>on<wbr/>Event</span><a href="#onevent" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">onEvent</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span> <a href="core.BuildEvent.html" class="tsd-signature-type tsd-kind-interface">BuildEvent</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L81">src/cms/drupal/add.ts:81</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L81">src/cms/drupal/add.ts:81</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="platform"><span>platform</span><a href="#platform" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">platform</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></div>
@@ -111,19 +111,19 @@
 platform packages and the stock extensions default from it, and what is passed here wins.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L69">src/cms/drupal/add.ts:69</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L69">src/cms/drupal/add.ts:69</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="signal"><code class="tsd-tag">Optional</code><span>signal</span><a href="#signal" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">signal</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">AbortSignal</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L82">src/cms/drupal/add.ts:82</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L82">src/cms/drupal/add.ts:82</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="webroot"><code class="tsd-tag">Optional</code><span>webroot</span><a href="#webroot" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">webroot</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Web root relative to the project. Default <code>web</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/drupal/add.ts#L73">src/cms/drupal/add.ts:73</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/drupal/add.ts#L73">src/cms/drupal/add.ts:73</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

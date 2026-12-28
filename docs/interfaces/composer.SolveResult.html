@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">SolveResult</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#abandoned">abandoned</a><span class="tsd-signature-symbol">:</span> <a href="composer.AbandonedPackage.html" class="tsd-signature-type tsd-kind-interface">AbandonedPackage</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#aliases">aliases</a><span class="tsd-signature-symbol">:</span> <a href="composer.LockAlias.html" class="tsd-signature-type tsd-kind-interface">LockAlias</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#decisions">decisions</a><span class="tsd-signature-symbol">:</span> <a href="composer.Decision.html" class="tsd-signature-type tsd-kind-interface">Decision</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#derived">derived</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#minimumstability">minimumStability</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#missingextensions">missingExtensions</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#missingpackages">missingPackages</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#packages">packages</a><span class="tsd-signature-symbol">:</span> <a href="composer.Candidate.html" class="tsd-signature-type tsd-kind-interface">Candidate</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#packagesdev">packagesDev</a><span class="tsd-signature-symbol">:</span> <a href="composer.Candidate.html" class="tsd-signature-type tsd-kind-interface">Candidate</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#preferlowest">preferLowest</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#preferstable">preferStable</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#relaxations">relaxations</a><span class="tsd-signature-symbol">:</span> <a href="composer.Relaxation.html" class="tsd-signature-type tsd-kind-interface">Relaxation</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#reused">reused</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#stabilityflags">stabilityFlags</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#stats">stats</a><span class="tsd-signature-symbol">:</span> <a href="composer.SolveStats.html" class="tsd-signature-type tsd-kind-interface">SolveStats</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#warnings">warnings</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L128">src/composer/solver.ts:128</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L128">src/composer/solver.ts:128</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -49,92 +49,92 @@
 <h3 class="tsd-anchor-link" id="abandoned"><span>abandoned</span><a href="#abandoned" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">abandoned</span><span class="tsd-signature-symbol">:</span> <a href="composer.AbandonedPackage.html" class="tsd-signature-type tsd-kind-interface">AbandonedPackage</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L136">src/composer/solver.ts:136</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L136">src/composer/solver.ts:136</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="aliases"><span>aliases</span><a href="#aliases" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">aliases</span><span class="tsd-signature-symbol">:</span> <a href="composer.LockAlias.html" class="tsd-signature-type tsd-kind-interface">LockAlias</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L131">src/composer/solver.ts:131</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L131">src/composer/solver.ts:131</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="decisions"><span>decisions</span><a href="#decisions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">decisions</span><span class="tsd-signature-symbol">:</span> <a href="composer.Decision.html" class="tsd-signature-type tsd-kind-interface">Decision</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L132">src/composer/solver.ts:132</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L132">src/composer/solver.ts:132</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="derived"><span>derived</span><a href="#derived" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">derived</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>True when a relaxation was applied, so a declared constraint was widened or dropped.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L135">src/composer/solver.ts:135</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L135">src/composer/solver.ts:135</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="minimumstability"><span>minimum<wbr/>Stability</span><a href="#minimumstability" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">minimumStability</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L140">src/composer/solver.ts:140</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L140">src/composer/solver.ts:140</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="missingextensions"><span>missing<wbr/>Extensions</span><a href="#missingextensions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">missingExtensions</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Extensions the target lacks that some package requires, sorted. Each has a <code>relax:extension</code> entry.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L145">src/composer/solver.ts:145</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L145">src/composer/solver.ts:145</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="missingpackages"><span>missing<wbr/>Packages</span><a href="#missingpackages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">missingPackages</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Required names no repository offers that were dropped, sorted. Each has a <code>relax:missing-package</code> entry.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L147">src/composer/solver.ts:147</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L147">src/composer/solver.ts:147</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="packages"><span>packages</span><a href="#packages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">packages</span><span class="tsd-signature-symbol">:</span> <a href="composer.Candidate.html" class="tsd-signature-type tsd-kind-interface">Candidate</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L129">src/composer/solver.ts:129</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L129">src/composer/solver.ts:129</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="packagesdev"><span>packages<wbr/>Dev</span><a href="#packagesdev" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">packagesDev</span><span class="tsd-signature-symbol">:</span> <a href="composer.Candidate.html" class="tsd-signature-type tsd-kind-interface">Candidate</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L130">src/composer/solver.ts:130</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L130">src/composer/solver.ts:130</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="preferlowest"><span>prefer<wbr/>Lowest</span><a href="#preferlowest" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">preferLowest</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L143">src/composer/solver.ts:143</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L143">src/composer/solver.ts:143</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="preferstable"><span>prefer<wbr/>Stable</span><a href="#preferstable" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">preferStable</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L142">src/composer/solver.ts:142</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L142">src/composer/solver.ts:142</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="relaxations"><span>relaxations</span><a href="#relaxations" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">relaxations</span><span class="tsd-signature-symbol">:</span> <a href="composer.Relaxation.html" class="tsd-signature-type tsd-kind-interface">Relaxation</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L133">src/composer/solver.ts:133</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L133">src/composer/solver.ts:133</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="reused"><span>reused</span><a href="#reused" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">reused</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Names taken from the lock without asking a repository.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L138">src/composer/solver.ts:138</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L138">src/composer/solver.ts:138</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="stabilityflags"><span>stability<wbr/>Flags</span><a href="#stabilityflags" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">stabilityFlags</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L141">src/composer/solver.ts:141</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L141">src/composer/solver.ts:141</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="stats"><span>stats</span><a href="#stats" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">stats</span><span class="tsd-signature-symbol">:</span> <a href="composer.SolveStats.html" class="tsd-signature-type tsd-kind-interface">SolveStats</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L139">src/composer/solver.ts:139</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L139">src/composer/solver.ts:139</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="warnings"><span>warnings</span><a href="#warnings" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">warnings</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>One line per relaxation, in the order of <code>relaxations</code>. Empty when nothing was relaxed.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/solver.ts#L149">src/composer/solver.ts:149</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/solver.ts#L149">src/composer/solver.ts:149</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
