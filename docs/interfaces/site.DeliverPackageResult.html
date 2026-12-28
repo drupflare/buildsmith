@@ -14,7 +14,7 @@
 <h1>Interface DeliverPackageResult</h1></div>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">DeliverPackageResult</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#applied">applied</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#batches">batches</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#bytes">bytes</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#changes">changes</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">added</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">path</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">removed</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#conflicts">conflicts</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#counts">counts</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#error">error</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#files">files</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#missing">missing</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#name">name</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#plan">plan</a><span class="tsd-signature-symbol">:</span> <a href="site.DeliverPlan.html" class="tsd-signature-type tsd-kind-interface">DeliverPlan</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#rejected">rejected</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#rev">rev</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#rolledback">rolledBack</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#skipped">skipped</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#skippedfiles">skippedFiles</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#stored">stored</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L81">src/site/deliver.ts:81</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L81">src/site/deliver.ts:81</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -47,95 +47,95 @@
 <h3 class="tsd-anchor-link" id="applied"><span>applied</span><a href="#applied" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">applied</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L85">src/site/deliver.ts:85</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L85">src/site/deliver.ts:85</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="batches"><span>batches</span><a href="#batches" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">batches</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>Blob requests sent, or that would be sent in a dry run.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L91">src/site/deliver.ts:91</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L91">src/site/deliver.ts:91</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="bytes"><span>bytes</span><a href="#bytes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">bytes</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L89">src/site/deliver.ts:89</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L89">src/site/deliver.ts:89</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="changes"><span>changes</span><a href="#changes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">changes</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">added</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">path</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">removed</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L97">src/site/deliver.ts:97</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L97">src/site/deliver.ts:97</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="conflicts"><span>conflicts</span><a href="#conflicts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">conflicts</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L99">src/site/deliver.ts:99</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L99">src/site/deliver.ts:99</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="counts"><span>counts</span><a href="#counts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">counts</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L98">src/site/deliver.ts:98</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L98">src/site/deliver.ts:98</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="error"><code class="tsd-tag">Optional</code><span>error</span><a href="#error" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L102">src/site/deliver.ts:102</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L102">src/site/deliver.ts:102</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="files"><span>files</span><a href="#files" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">files</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>Files committed.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L93">src/site/deliver.ts:93</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L93">src/site/deliver.ts:93</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="missing"><span>missing</span><a href="#missing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">missing</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L100">src/site/deliver.ts:100</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L100">src/site/deliver.ts:100</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="name"><span>name</span><a href="#name" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">name</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The site's name for the package.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L83">src/site/deliver.ts:83</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L83">src/site/deliver.ts:83</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="plan"><span>plan</span><a href="#plan" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">plan</span><span class="tsd-signature-symbol">:</span> <a href="site.DeliverPlan.html" class="tsd-signature-type tsd-kind-interface">DeliverPlan</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L96">src/site/deliver.ts:96</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L96">src/site/deliver.ts:96</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="rejected"><span>rejected</span><a href="#rejected" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">rejected</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L101">src/site/deliver.ts:101</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L101">src/site/deliver.ts:101</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="rev"><span>rev</span><a href="#rev" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">rev</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L84">src/site/deliver.ts:84</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L84">src/site/deliver.ts:84</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="rolledback"><span>rolled<wbr/>Back</span><a href="#rolledback" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">rolledBack</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L86">src/site/deliver.ts:86</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L86">src/site/deliver.ts:86</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="skipped"><span>skipped</span><a href="#skipped" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">skipped</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L88">src/site/deliver.ts:88</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L88">src/site/deliver.ts:88</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="skippedfiles"><span>skipped<wbr/>Files</span><a href="#skippedfiles" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">skippedFiles</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Files over the site's limit that were left out of the commit.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L95">src/site/deliver.ts:95</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L95">src/site/deliver.ts:95</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="stored"><span>stored</span><a href="#stored" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">stored</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/site/deliver.ts#L87">src/site/deliver.ts:87</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/site/deliver.ts#L87">src/site/deliver.ts:87</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

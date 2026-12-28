@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">IsolateRunnerOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#bundler">bundler</a><span class="tsd-signature-symbol">:</span> <a href="vite.Bundler.html" class="tsd-signature-type tsd-kind-interface">Bundler</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#compatibilitydate">compatibilityDate</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#host">host</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;trees&quot;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#loader">loader</a><span class="tsd-signature-symbol">:</span> <a href="vite.IsolateLoader.html" class="tsd-signature-type tsd-kind-interface">IsolateLoader</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#maxoutputbytes">maxOutputBytes</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#onevent">onEvent</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span> <a href="core.BuildEvent.html" class="tsd-signature-type tsd-kind-interface">BuildEvent</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/hosts/isolate/runner.ts#L29">src/hosts/isolate/runner.ts:29</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/hosts/isolate/runner.ts#L29">src/hosts/isolate/runner.ts:29</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -41,40 +41,40 @@
 <div class="tsd-comment tsd-typography"><p>rolldown's shape: <code>rolldown</code> on Node, <code>@rolldown/workerd</code> in a Worker.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/hosts/isolate/runner.ts#L34">src/hosts/isolate/runner.ts:34</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/hosts/isolate/runner.ts#L34">src/hosts/isolate/runner.ts:34</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="compatibilitydate"><span>compatibility<wbr/>Date</span><a href="#compatibilitydate" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">compatibilityDate</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The Worker compatibility date the isolate runs under.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/hosts/isolate/runner.ts#L36">src/hosts/isolate/runner.ts:36</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/hosts/isolate/runner.ts#L36">src/hosts/isolate/runner.ts:36</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="host"><span>host</span><a href="#host" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">host</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;trees&quot;</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/hosts/isolate/runner.ts#L32">src/hosts/isolate/runner.ts:32</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/hosts/isolate/runner.ts#L32">src/hosts/isolate/runner.ts:32</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="loader"><span>loader</span><a href="#loader" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">loader</span><span class="tsd-signature-symbol">:</span> <a href="vite.IsolateLoader.html" class="tsd-signature-type tsd-kind-interface">IsolateLoader</a></div>
 <div class="tsd-comment tsd-typography"><p>Starts one isolate per job; a Worker Loader binding or createLocalLoader.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/hosts/isolate/runner.ts#L31">src/hosts/isolate/runner.ts:31</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/hosts/isolate/runner.ts#L31">src/hosts/isolate/runner.ts:31</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="maxoutputbytes"><code class="tsd-tag">Optional</code><span>max<wbr/>Output<wbr/>Bytes</span><a href="#maxoutputbytes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">maxOutputBytes</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>Largest total size of the files a job leaves under its output directory. Default 32 MiB.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/hosts/isolate/runner.ts#L38">src/hosts/isolate/runner.ts:38</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/hosts/isolate/runner.ts#L38">src/hosts/isolate/runner.ts:38</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="onevent"><code class="tsd-tag">Optional</code><span>on<wbr/>Event</span><a href="#onevent" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">onEvent</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span> <a href="core.BuildEvent.html" class="tsd-signature-type tsd-kind-interface">BuildEvent</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></div>
 <div class="tsd-comment tsd-typography"><p>Receives the job's progress: loading modules, running the plugin, writing outputs, a failure.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/hosts/isolate/runner.ts#L40">src/hosts/isolate/runner.ts:40</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/hosts/isolate/runner.ts#L40">src/hosts/isolate/runner.ts:40</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
