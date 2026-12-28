@@ -1,6 +1,6 @@
 {
 	"name": "@drupflare/buildsmith",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"type": "module",
 	"description": "Dependency resolution and Artifact management for Cloudflare Workers.",
 	"license": "AGPL-3.0-only",
