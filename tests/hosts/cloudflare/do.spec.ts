@@ -26,12 +26,14 @@ describe('durable object blob store', () => {
 		const store = createDoBlobStore(direct);
 		const digest = store.putSync!(bytes);
 		expect(await createDoBlobStore(streamed).putVerified(digest, streamOf(bytes))).toBe(digest);
+		// toEqual walks a megabyte element by element, which runs past the timeout on a slow runner
 		const rows = (sql: ReturnType<typeof fakeSqlStorage>) =>
 			sql.db
 				.prepare('SELECT seq, data FROM buildsmith_chunks WHERE digest = ? ORDER BY seq')
-				.all(digest);
+				.all(digest)
+				.map((row) => [row.seq, digestOf('sha256', row.data as Uint8Array)]);
 		expect(rows(direct)).toEqual(rows(streamed));
-		expect(await readBytes(store, digest)).toEqual(bytes);
+		expect(Buffer.from((await readBytes(store, digest))!).equals(bytes)).toBe(true);
 		expect(store.putSync!(bytes)).toBe(digest);
 		expect(await store.has(store.putSync!(new Uint8Array(0)))).toBe(true);
 	});
@@ -161,7 +163,7 @@ describe('durable object blob store', () => {
 			expected.set(piece, at);
 			at += piece.byteLength;
 		}
-		expect(await readBytes(store, digest)).toEqual(expected);
+		expect(Buffer.from((await readBytes(store, digest))!).equals(expected)).toBe(true);
 	});
 });
 
