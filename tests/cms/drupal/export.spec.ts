@@ -145,7 +145,13 @@ describe('exportBundle', () => {
 			'files.tar'
 		]);
 		const sections = Object.fromEntries(decoded.sections.map((s) => [s.name, s.bytes]));
-		expect(dec.decode(sections['database.sql']!)).toBe(SQL);
+		// durable object sqlite refuses a transaction written in SQL
+		expect(dec.decode(sections['database.sql']!)).toBe(
+			SQL.replace('PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n', '').replace(
+				'COMMIT;\n',
+				''
+			)
+		);
 		expect(dec.decode(sections['composer.lock']!)).toBe(LOCK);
 		expect(dec.decode(sections['composer.json']!)).toBe('{"name":"x/y"}');
 		expect(seen).toEqual(['sqlite bytes']);

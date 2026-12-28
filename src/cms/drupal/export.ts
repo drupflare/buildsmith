@@ -133,6 +133,18 @@ async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
 	yield bytes;
 }
 
+const DUMP_HEAD = new TextEncoder().encode('PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n');
+const DUMP_TAIL = new TextEncoder().encode('COMMIT;\n');
+
+/** A bundle's dump is replayed into Durable Object SQLite, which refuses a transaction in SQL. */
+function withoutTransaction(sql: Uint8Array): Uint8Array {
+	const at = (part: Uint8Array, from: number) =>
+		from >= 0 && part.every((byte, i) => sql[from + i] === byte);
+	const start = at(DUMP_HEAD, 0) ? DUMP_HEAD.byteLength : 0;
+	const tail = sql.byteLength - DUMP_TAIL.byteLength;
+	return sql.subarray(start, tail >= start && at(DUMP_TAIL, tail) ? tail : sql.byteLength);
+}
+
 /** The number of `INSERT INTO` lines, which is how the Dashboard counts rows. */
 export function countRows(sql: Uint8Array): number {
 	let rows = 0;
@@ -218,7 +230,9 @@ export async function exportBundle(options: ExportBundleOptions): Promise<Export
 	}
 	const source =
 		options.databasePath === undefined ? undefined : await databaseFile(options.databasePath);
-	const sql = await collect(await options.exporter.dump(source, scrubSiteRow), MAX_BUNDLE_BYTES);
+	const sql = withoutTransaction(
+		await collect(await options.exporter.dump(source, scrubSiteRow), MAX_BUNDLE_BYTES)
+	);
 	const rows = countRows(sql);
 	if (rows === 0) {
 		throw new BuildsmithError('IntegrityMismatch', 'the database dump holds no rows', {
