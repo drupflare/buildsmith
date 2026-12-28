@@ -228,6 +228,41 @@ export interface Host {
 	clock?: () => number;
 	/** Unpacks zip archives somewhere else, such as Durable Object lanes. Absent, installs fetch and extract. */
 	unpacker?: Unpacker;
+	/** Solves composer.json somewhere else, such as a Durable Object of its own. Absent, solves here. */
+	solver?: Solver;
+}
+
+/** A composer.json to solve. Plain data, so it can cross RPC. */
+export interface SolveRequest {
+	composerJson: Record<string, unknown>;
+	/** Platform pseudo-packages the target provides, such as `php` and `ext-gd`. */
+	platform: Record<string, string>;
+	/** A composer.lock whose versions the solve keeps where it can. */
+	lockText?: string;
+	/** Path repositories the root composer.json names. */
+	paths?: { url: string; composerJson: Record<string, unknown>; fallbackVersion?: string }[];
+	/** Packages the caller added at `*`. Each is left out when it is what stops the solve. */
+	optional?: { name: string; rule: string }[];
+}
+
+/** The lock a solve wrote, or why it failed. Errors are data so that RPC keeps their code. */
+export type SolveReply =
+	| {
+			ok: true;
+			lockText: string;
+			/** The root composer.json, without the optional packages the solve left out. */
+			composerJson: Record<string, unknown>;
+			/** What the solver relaxed, and which optional packages it left out. */
+			relaxations: Relaxation[];
+			leftOut: Relaxation[];
+			/** One line of counts and times, for the build log. */
+			summary: string;
+	  }
+	| { ok: false; error: SerializedError };
+
+/** Solves composer.json for the engine. A Durable Object stub with a `solve` method is one. */
+export interface Solver {
+	solve(request: SolveRequest): Promise<SolveReply>;
 }
 
 /** A zip archive to unpack. `name` is the package name; `dir` is where its files go in the tree. */

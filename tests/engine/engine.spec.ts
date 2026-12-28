@@ -6,7 +6,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PROVISION_OPERATION } from '../../src/cms/drupal/install';
 import { contentHash } from '../../src/composer/content-hash';
 import type { PatchOutcome } from '../../src/composer/install';
-import { defaultBudget } from '../../src/core/budget';
+import { solveComposer } from '../../src/composer/resolver';
+import { BudgetMeter, defaultBudget } from '../../src/core/budget';
 import type { Digest } from '../../src/core/hash';
 import type {
 	BuildEvent,
@@ -15,6 +16,7 @@ import type {
 	Plan,
 	Policy,
 	Request,
+	Solver,
 	Target,
 	TreeEntry
 } from '../../src/core/types';
@@ -681,6 +683,68 @@ describe('engine: plan and run', () => {
 				{ host, policy }
 			)
 		).rejects.toMatchObject({ code: 'UnsupportedFeature' });
+	});
+});
+
+describe('engine: a solve in another object', () => {
+	const composerJson = JSON.stringify({
+		require: { 'acme/lib': '^1' },
+		repositories: [
+			{
+				type: 'package',
+				package: { name: 'acme/lib', version: '1.0.0', type: 'metapackage' }
+			},
+			{ 'packagist.org': false }
+		]
+	});
+	const build = async (solver: Solver) => {
+		const host = hostWith({ solver });
+		const digest = await putBytes(host.blobs, enc(composerJson));
+		const request: Request = {
+			kind: 'package',
+			ecosystem: 'composer',
+			manifest: { path: 'composer.json', digest },
+			target
+		};
+		const receipt = await run(await plan(request, { host, policy }), host);
+		const tree = receipt.tree ? await host.trees.get(receipt.tree) : null;
+		const entry = tree?.entries.find((e) => e.path === 'composer.lock');
+		const lock = entry
+			? new TextDecoder().decode((await readBytes(host.blobs, entry.digest!))!)
+			: '';
+		return { ...receipt, lock };
+	};
+
+	it('asks host.solver for the lock, with plain data both ways', async () => {
+		const asked: string[][] = [];
+		const receipt = await build({
+			async solve(request) {
+				asked.push(Object.keys(request.composerJson.require as object));
+				// the round trip RPC would make
+				const reply = await solveComposer(JSON.parse(JSON.stringify(request)), {
+					host: hostWith(),
+					meter: new BudgetMeter(defaultBudget('latency'))
+				});
+				return JSON.parse(JSON.stringify(reply));
+			}
+		});
+		expect(receipt.outcome).toBe('complete');
+		expect(receipt.constraints.effective).toEqual({ lock: 'solved' });
+		expect(asked).toEqual([['acme/lib']]);
+		expect(receipt.lock).toContain('"name": "acme/lib"');
+	});
+
+	it('keeps the error code a remote solve reports', async () => {
+		const receipt = await build({
+			async solve() {
+				return {
+					ok: false,
+					error: { code: 'BudgetExhausted', message: 'too large', retrySafe: false }
+				};
+			}
+		});
+		expect(receipt.outcome).toBe('failed');
+		expect(receipt.error?.code).toBe('BudgetExhausted');
 	});
 });
 

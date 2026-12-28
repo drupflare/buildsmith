@@ -1,17 +1,11 @@
 import type { PatchOutcome, PathFile } from '../composer/install';
 import { readJsonLoose } from '../composer/json';
 import { parseLock } from '../composer/lock';
-import { prepareProject } from '../composer/project';
+import { prepareProject, type ResolveLock } from '../composer/project';
 import type { PathPackage } from '../composer/registry';
-import {
-	COMPOSER_PLUGIN_API,
-	composerLockText,
-	composerResolver,
-	type ComposerResolverOptions
-} from '../composer/resolver';
-import type { SolveResult } from '../composer/solver';
+import { COMPOSER_PLUGIN_API, solveComposer } from '../composer/resolver';
 import { BuildsmithError } from '../core/errors';
-import type { Target, TreeManifest } from '../core/types';
+import type { Relaxation, SolveRequest, Target, TreeManifest } from '../core/types';
 import type { Ctx } from './context';
 
 /** What a caller hands to {@link installComposer}. */
@@ -46,39 +40,48 @@ export async function installComposer(
 		unknown
 	>;
 	let composerText = input.composerText;
-	const state: { solved?: SolveResult } = {};
+	// the relaxations of the last solve, undefined while the lock has only been replayed
+	const state: { solved?: readonly Relaxation[] } = {};
 	// a lock that no longer matches still says which versions to keep
-	const locked =
-		input.lockText !== undefined && policy.lock !== 'refresh'
-			? parseLock(input.lockText)
-			: undefined;
+	const lockedText = policy.lock === 'refresh' ? undefined : input.lockText;
 
 	let dropped = false;
-	const lockOptions: ComposerResolverOptions = {
-		host,
-		meter,
-		platform: platformOf(plan.target),
-		paths: input.paths ?? [],
-		...(locked ? { locked } : {}),
-		...(ctx.signal ? { signal: ctx.signal } : {}),
-		...(input.optional ? { optional: input.optional } : {}),
-		onLeftOut: (relaxation) => {
-			dropped = true;
-			acc.relaxations.push(relaxation);
-		},
-		onSolved: (result) => {
-			state.solved = result;
-			const s = result.stats;
-			ctx.step({
-				seq: 0,
-				task: '',
-				stage: 'resolve',
-				severity: 'info',
-				message: `solve: ${s.namesLoaded} names, ${s.metadataRequests} metadata requests, ${s.rounds} rounds, peak ${s.peakInFlight} in flight, ${s.loadMs} ms loading, ${s.queueMs} ms queued, ${s.decisions} decisions, ${s.wallMs} ms wall`,
-				step: { done: 0, total: 1 }
-			});
+	const solveText = async (root: Record<string, unknown>): Promise<string> => {
+		const request: SolveRequest = {
+			composerJson: root,
+			platform: platformOf(plan.target),
+			paths: input.paths ?? [],
+			...(lockedText === undefined ? {} : { lockText: lockedText }),
+			...(input.optional ? { optional: input.optional } : {})
+		};
+		const reply = host.solver
+			? await host.solver.solve(request)
+			: await solveComposer(request, {
+					host,
+					meter,
+					...(ctx.signal ? { signal: ctx.signal } : {})
+				});
+		if (!reply.ok) {
+			const { code, message, stage, remedy, retrySafe, detail } = reply.error;
+			throw new BuildsmithError(code, message, { stage, remedy, retrySafe, detail });
 		}
+		if (reply.leftOut.length > 0) {
+			dropped = true;
+			root.require = reply.composerJson.require;
+			acc.relaxations.push(...reply.leftOut);
+		}
+		state.solved = reply.relaxations;
+		ctx.step({
+			seq: 0,
+			task: '',
+			stage: 'resolve',
+			severity: 'info',
+			message: reply.summary,
+			step: { done: 0, total: 1 }
+		});
+		return reply.lockText;
 	};
+	const rules = () => (state.solved ?? []).map((r) => ({ ruleId: r.rule }));
 
 	if (input.lockText === undefined && policy.lock === 'frozen') {
 		throw new BuildsmithError(
@@ -92,11 +95,12 @@ export async function installComposer(
 	}
 	let lockText = input.lockText;
 	if (lockText === undefined || policy.lock === 'refresh') {
-		lockText = await composerLockText(lockOptions)(json);
+		lockText = await solveText(json);
 		if (dropped) composerText = `${JSON.stringify(json, null, 4)}\n`;
 	}
 
-	const resolve = composerResolver(lockOptions);
+	const resolve: ResolveLock = async ({ composerJson }) =>
+		parseLock(await solveText(composerJson as Record<string, unknown>));
 	const prepared = await prepareProject({
 		composerJson: composerText,
 		lock: lockText,
@@ -107,21 +111,13 @@ export async function installComposer(
 		...(host.tokenize ? { tokenize: host.tokenize } : {}),
 		dev: false,
 		onEvent: ctx.step,
-		bootstrapFiles: input.bootstrap?.(state.solved?.relaxations ?? []) ?? [],
+		bootstrapFiles: input.bootstrap?.(rules()) ?? [],
 		...(input.base ? { base: input.base } : {}),
 		...(input.pathSources ? { pathSources: input.pathSources } : {})
 	});
 	await host.trees.put(prepared.manifest.entries);
 
-	for (const r of state.solved?.relaxations ?? []) {
-		acc.relaxations.push({
-			subject: r.package,
-			requested: r.original,
-			effective: r.effective,
-			rule: r.ruleId,
-			evidence: r.evidence
-		});
-	}
+	acc.relaxations.push(...(state.solved ?? []));
 	acc.effectiveLock = state.solved ? 'solved' : 'replayed';
 	for (const p of prepared.selected) {
 		acc.selected.push({

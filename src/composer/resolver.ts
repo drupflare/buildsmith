@@ -1,6 +1,6 @@
 import type { BudgetMeter } from '../core/budget';
 import { BuildsmithError } from '../core/errors';
-import type { Host, Relaxation } from '../core/types';
+import type { Host, Relaxation, SolveReply, SolveRequest } from '../core/types';
 import { publicHttpsRemote } from '../git/transport/http';
 import { parseLock, type ParsedLock } from './lock';
 import { writeLock } from './lock-write';
@@ -61,6 +61,49 @@ export function composerLockText(
 		options.onSolved?.(result);
 		return writeLock(result, root, { pluginApiVersion: COMPOSER_PLUGIN_API });
 	};
+}
+
+/**
+ * {@link composerLockText} over plain data, for a solve that runs in its own Durable Object. The
+ * pool of candidate versions is the largest thing an install holds, so solving apart keeps it out
+ * of the isolate that extracts packages or runs PHP.
+ */
+export async function solveComposer(
+	request: SolveRequest,
+	options: Pick<ComposerResolverOptions, 'host' | 'meter' | 'signal'>
+): Promise<SolveReply> {
+	const composerJson = structuredClone(request.composerJson);
+	const leftOut: Relaxation[] = [];
+	let solved: SolveResult | undefined;
+	try {
+		const lockText = await composerLockText({
+			...options,
+			platform: request.platform,
+			...(request.paths ? { paths: request.paths } : {}),
+			...(request.lockText === undefined ? {} : { locked: parseLock(request.lockText) }),
+			...(request.optional ? { optional: request.optional } : {}),
+			onLeftOut: (relaxation) => leftOut.push(relaxation),
+			onSolved: (result) => (solved = result)
+		})(composerJson);
+		const s = solved!.stats;
+		return {
+			ok: true,
+			lockText,
+			composerJson,
+			leftOut,
+			relaxations: solved!.relaxations.map((r) => ({
+				subject: r.package,
+				requested: r.original,
+				effective: r.effective,
+				rule: r.ruleId,
+				evidence: r.evidence
+			})),
+			summary: `solve: ${s.namesLoaded} names, ${s.metadataRequests} metadata requests, ${s.rounds} rounds, peak ${s.peakInFlight} in flight, ${s.loadMs} ms loading, ${s.queueMs} ms queued, ${s.decisions} decisions, ${s.wallMs} ms wall`
+		};
+	} catch (error) {
+		if (!(error instanceof BuildsmithError)) throw error;
+		return { ok: false, error: error.toJSON() };
+	}
 }
 
 /** A resolver for a stale or missing lock: solves the composer.json it is handed. */
