@@ -88,6 +88,11 @@
 					"description": "Install, update and bundle a Drupal site."
 				},
 				{
+					"title": "Split Installs",
+					"path": "docs/adapters/split-install.md",
+					"description": "Install a large Drupal site's modules in batches on several objects at once."
+				},
+				{
 					"title": "WordPress",
 					"path": "docs/adapters/wordpress.md",
 					"description": "Prepare a WordPress site with pinned releases, then install it and activate its plugins."

@@ -19,6 +19,7 @@ uses the memory host, the git reader and the Composer installer together.
 | [Add Packages](add-packages.md)          | `@drupflare/buildsmith/cms/drupal`       | A site's `composer.json` and `composer.lock`, and a host  |
 | [PHP Runner](php.md)                     | `@drupflare/buildsmith/php`              | A PHP interpreter                                         |
 | [Drupal](drupal.md)                      | `@drupflare/buildsmith/cms/drupal`       | A prepared tree and a PHP runner                          |
+| [Split Installs](split-install.md)       | `@drupflare/buildsmith/cms/drupal`       | A module tree, a primary object and helper objects        |
 | [npm](npm.md)                            | `@drupflare/buildsmith/npm`              | A `package-lock.json` or `bun.lock`, and a registry       |
 | [Build Script](build-script.md)          | `@drupflare/buildsmith/npm`              | A package's `scripts` object and a tree, and a bundler    |
 | [Persistent Hosts](hosts.md)             | `/hosts/node`, `/hosts/cloudflare`       | A directory, an R2 bucket or Durable Object storage       |

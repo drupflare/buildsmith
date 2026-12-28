@@ -67,6 +67,119 @@ written last, so a blob cut short by an error does not read back. A put holds on
 and the 256 MiB limit of the R2 store does not apply. Reading a blob whole still takes its size in
 memory.
 
+## One class per heavy role
+
+Objects of one class can share an isolate and its memory limit. Give each role that holds much
+memory its own Durable Object class: the object that runs PHP, the solver and the unpack lanes.
+
+`host.solver` moves the dependency solve, which holds every candidate version at once, to another
+object. A stub with a `solve` method is enough:
+
+```ts
+import { solveComposer } from '@drupflare/buildsmith/composer';
+import { BudgetMeter } from '@drupflare/buildsmith/core';
+import type { Host, SolveRequest } from '@drupflare/buildsmith/core';
+import {
+	createDoBlobStore,
+	workerBudget,
+	workerFetch,
+	type DoSqlStorage
+} from '@drupflare/buildsmith/hosts/cloudflare';
+
+// the body of `solve(request)` on the solver class
+declare const sql: DoSqlStorage;
+function solve(request: SolveRequest) {
+	return solveComposer(request, {
+		host: {
+			fetch: workerFetch,
+			blobs: createDoBlobStore(sql),
+			credentials: { lease: async () => null }
+		},
+		meter: new BudgetMeter(workerBudget)
+	});
+}
+
+// in the object that runs the build
+declare const stub: NonNullable<Host['solver']>;
+const solver: Host['solver'] = stub;
+```
+
+Two builds in the PHP class can still land in one isolate. They share module scope, so
+`claimIsolate` tells the second one, which then moves to a new object id:
+
+```ts
+import { claimIsolate } from '@drupflare/buildsmith/hosts/cloudflare';
+
+declare const objectId: string;
+const release = claimIsolate(objectId);
+if (!release) throw new Error('isolate taken: retry under a new object id');
+try {
+	// boot PHP and build
+} finally {
+	release();
+}
+```
+
+## Unpacking on lane objects
+
+A Durable Object isolate has 128 MB, and an install that downloads and extracts every package in
+one object can pass it. `laneUnpacker` moves that work to other objects. Each lane downloads zip
+archives, inflates them and sends the files to the coordinator over RPC in batches of at most
+2 MiB, and `drupal/core` is split across eight tasks. Set it as `host.unpacker`.
+
+```ts
+import { defaultLimits } from '@drupflare/buildsmith/archive';
+import type { BlobStore } from '@drupflare/buildsmith/core';
+import { workerBudget, type DoSqlStorage } from '@drupflare/buildsmith/hosts/cloudflare';
+import {
+	createUnpackStore,
+	laneUnpacker,
+	unpackTasks,
+	type UnpackBatch
+} from '@drupflare/buildsmith/hosts/cloudflare/unpack';
+import { LanePool, serveLane } from '@gmitch215/folio/workers';
+
+// in each lane object: `coordinator` is the stub of the object that runs the build
+function work(coordinator: {
+	unpackBatch(batch: UnpackBatch): Promise<number>;
+	unpackReport(name: string, downloaded: number): Promise<void>;
+}) {
+	const tasks = unpackTasks({
+		send: (batch) => coordinator.unpackBatch(batch),
+		report: (name, downloaded) => coordinator.unpackReport(name, downloaded),
+		limits: defaultLimits(workerBudget)
+	});
+	return serveLane(tasks).work(coordinator as never);
+}
+
+// in the coordinator object
+declare const sql: DoSqlStorage;
+declare const blobs: BlobStore;
+declare function lane(index: number): Promise<unknown>;
+
+const store = createUnpackStore(sql, blobs);
+const pool = new LanePool(sql as never, {
+	width: 8,
+	leaseMs: 60_000,
+	table: 'buildsmith_lane_tasks',
+	transport: { work: (index) => lane(index) as never }
+});
+const unpacker = laneUnpacker({ pool, store, scope: 'site-1' });
+```
+
+The coordinator object also exposes these RPC methods, which the lanes call:
+
+| Method                   | Body                                                             |
+| ------------------------ | ---------------------------------------------------------------- |
+| `unpackBatch(batch)`     | `store.receive(batch)`                                           |
+| `unpackReport(name, n)`  | `unpacker.note({ name, downloaded: n })`                         |
+| `claim`, `renew`, `fail` | the same method on `pool`                                        |
+| `complete(id, n, row)`   | `unpacker.note({ name, done: true })`, then `pool.complete(...)` |
+
+`name` in `complete` is the `name` field of the JSON row. Only zip dists from anonymous public
+https go to lanes; the rest install in the coordinator. A `table` name that starts with
+`buildsmith_` stays out of the exported site.
+
 ## Behavior shared by all hosts
 
 Every host returns the same results for the same calls:
