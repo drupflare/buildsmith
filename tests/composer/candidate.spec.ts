@@ -46,3 +46,16 @@ describe('candidateOf with an override', () => {
 		expect(found.raw).toMatchObject({ name: 'acme/site', version: 'dev-main', dist });
 	});
 });
+
+describe('candidateOf memory', () => {
+	it('keeps one copy of a dependency map that several versions inherit', () => {
+		const require = { php: '>=8.1' };
+		const [a, b] = ['1.0.0', '1.0.1'].map((version) =>
+			candidateOf('acme/widget', { version, require })
+		);
+		expect(a!.require).toEqual(require);
+		expect(b!.require).toBe(a!.require);
+		expect(a!.conflict).toBe(b!.replace);
+		expect(Object.isFrozen(a!.require)).toBe(true);
+	});
+});

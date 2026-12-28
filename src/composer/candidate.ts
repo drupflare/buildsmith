@@ -124,15 +124,23 @@ function newestFirst(a: string | undefined, b: string | undefined): number {
 	return compareNormalized(b, a);
 }
 
+// a minified list hands the same map object to every version that inherits it, so one copy serves
+// them all; a solve holds thousands of versions under a Worker's memory limit
+const maps = new WeakMap<object, Record<string, string>>();
+const EMPTY: Record<string, string> = Object.freeze({});
+
 function stringMap(name: string, value: unknown, field: string): Record<string, string> {
-	if (value === undefined || value === null) return {};
-	if (Array.isArray(value) && value.length === 0) return {};
+	if (value === undefined || value === null) return EMPTY;
+	if (Array.isArray(value) && value.length === 0) return EMPTY;
 	if (!isObject(value)) throw malformed(`${name} ${field} is not a map`);
+	const held = maps.get(value);
+	if (held) return held;
 	const out: Record<string, string> = {};
 	for (const [key, target] of Object.entries(value)) {
 		if (typeof target !== 'string') throw malformed(`${name} ${field} ${key} is not a string`);
 		out[key] = target;
 	}
+	maps.set(value, Object.freeze(out));
 	return out;
 }
 
