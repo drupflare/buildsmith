@@ -44,19 +44,20 @@ const IGNORABLE = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
 
 /**
  * Refuses a path segment that a checkout could turn into `.git`: an empty name, `.`, `..`, a
- * separator or colon, or `.git` or `git~N` once HFS+ and NTFS fold it (ignorable code points,
- * trailing dots and spaces, case).
+ * separator, or `.git` or `git~N` once HFS+ and NTFS fold it (ignorable code points, trailing dots
+ * and spaces, case, and anything from a colon on, which NTFS reads as a stream name).
  */
 export function assertSafeName(name: string): void {
 	const folded = name
 		.replace(IGNORABLE, '')
+		.split(':')[0]!
 		.replace(/[. ]+$/, '')
 		.toLowerCase();
 	if (
 		name === '' ||
 		name === '.' ||
 		name === '..' ||
-		/[\/\\:\u0000]/.test(name) ||
+		/[\/\\\u0000]/.test(name) ||
 		folded === '.git' ||
 		/^git~\d+$/.test(folded)
 	)
