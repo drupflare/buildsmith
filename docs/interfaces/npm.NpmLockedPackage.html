@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">NpmLockedPackage</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#bin">bin</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#bundled">bundled</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#cpu">cpu</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#dependencies">dependencies</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#dev">dev</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#devoptional">devOptional</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#hasinstallscript">hasInstallScript</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#integrity">integrity</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#kind">kind</a><span class="tsd-signature-symbol">:</span> <a href="../types/npm.NpmPackageKind.html" class="tsd-signature-type tsd-kind-type-alias">NpmPackageKind</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#libc">libc</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#location">location</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#name">name</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#optional">optional</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#optionaldependencies">optionalDependencies</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#optionalpeers">optionalPeers</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#os">os</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#packagename">packageName</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#peer">peer</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#peerdependencies">peerDependencies</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#reason">reason</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#registry">registry</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#resolved">resolved</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#version">version</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L7">src/npm/lock.ts:7</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L7">src/npm/lock.ts:7</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -58,135 +58,135 @@
 <div class="tsd-comment tsd-typography"><p>Executable name to file path inside the package.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L34">src/npm/lock.ts:34</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L34">src/npm/lock.ts:34</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="bundled"><span>bundled</span><a href="#bundled" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">bundled</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>True when the parent package's tarball already carries the files.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L25">src/npm/lock.ts:25</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L25">src/npm/lock.ts:25</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="cpu"><span>cpu</span><a href="#cpu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">cpu</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L31">src/npm/lock.ts:31</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L31">src/npm/lock.ts:31</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="dependencies"><span>dependencies</span><a href="#dependencies" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">dependencies</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L36">src/npm/lock.ts:36</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L36">src/npm/lock.ts:36</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="dev"><span>dev</span><a href="#dev" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">dev</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L26">src/npm/lock.ts:26</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L26">src/npm/lock.ts:26</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="devoptional"><span>dev<wbr/>Optional</span><a href="#devoptional" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">devOptional</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L29">src/npm/lock.ts:29</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L29">src/npm/lock.ts:29</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="hasinstallscript"><span>has<wbr/>Install<wbr/>Script</span><a href="#hasinstallscript" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">hasInstallScript</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L35">src/npm/lock.ts:35</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L35">src/npm/lock.ts:35</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="integrity"><code class="tsd-tag">Optional</code><span>integrity</span><a href="#integrity" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">integrity</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Subresource Integrity string, such as <code>sha512-...</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L21">src/npm/lock.ts:21</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L21">src/npm/lock.ts:21</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="kind"><span>kind</span><a href="#kind" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <a href="../types/npm.NpmPackageKind.html" class="tsd-signature-type tsd-kind-type-alias">NpmPackageKind</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L15">src/npm/lock.ts:15</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L15">src/npm/lock.ts:15</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="libc"><span>libc</span><a href="#libc" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">libc</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L32">src/npm/lock.ts:32</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L32">src/npm/lock.ts:32</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="location"><span>location</span><a href="#location" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">location</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Directory the package installs into, such as <code>node_modules/a/node_modules/b</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L9">src/npm/lock.ts:9</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L9">src/npm/lock.ts:9</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="name"><span>name</span><a href="#name" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">name</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Name the package is installed under, the last <code>node_modules</code> segment of <code>location</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L11">src/npm/lock.ts:11</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L11">src/npm/lock.ts:11</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="optional"><span>optional</span><a href="#optional" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">optional</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L27">src/npm/lock.ts:27</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L27">src/npm/lock.ts:27</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="optionaldependencies"><span>optional<wbr/>Dependencies</span><a href="#optionaldependencies" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">optionalDependencies</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L37">src/npm/lock.ts:37</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L37">src/npm/lock.ts:37</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="optionalpeers"><span>optional<wbr/>Peers</span><a href="#optionalpeers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">optionalPeers</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Names in <code>peerDependencies</code> the package marks optional.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L40">src/npm/lock.ts:40</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L40">src/npm/lock.ts:40</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="os"><span>os</span><a href="#os" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">os</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L30">src/npm/lock.ts:30</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L30">src/npm/lock.ts:30</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="packagename"><span>package<wbr/>Name</span><a href="#packagename" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">packageName</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Name on the registry. It differs from <code>name</code> for an alias.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L13">src/npm/lock.ts:13</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L13">src/npm/lock.ts:13</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="peer"><span>peer</span><a href="#peer" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">peer</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L28">src/npm/lock.ts:28</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L28">src/npm/lock.ts:28</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="peerdependencies"><span>peer<wbr/>Dependencies</span><a href="#peerdependencies" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">peerDependencies</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L38">src/npm/lock.ts:38</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L38">src/npm/lock.ts:38</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="reason"><code class="tsd-tag">Optional</code><span>reason</span><a href="#reason" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">reason</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Why an <code>unsupported</code> package is not installed.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L23">src/npm/lock.ts:23</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L23">src/npm/lock.ts:23</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="registry"><code class="tsd-tag">Optional</code><span>registry</span><a href="#registry" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">registry</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Registry base URL a Bun lock names for this package. Absent means the default registry.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L19">src/npm/lock.ts:19</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L19">src/npm/lock.ts:19</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="resolved"><code class="tsd-tag">Optional</code><span>resolved</span><a href="#resolved" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">resolved</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The tarball URL for a tarball, or the link target relative to the lock root for a link.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L17">src/npm/lock.ts:17</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L17">src/npm/lock.ts:17</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="version"><span>version</span><a href="#version" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">version</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/npm/lock.ts#L14">src/npm/lock.ts:14</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/npm/lock.ts#L14">src/npm/lock.ts:14</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

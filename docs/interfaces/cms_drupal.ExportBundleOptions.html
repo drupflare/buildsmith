@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">ExportBundleOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#databasepath">databasePath</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#exporter">exporter</a><span class="tsd-signature-symbol">:</span> <a href="storage.DbExporter.html" class="tsd-signature-type tsd-kind-interface">DbExporter</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#filesroot">filesRoot</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#header">header</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Omit</span><span class="tsd-signature-symbol">&lt;</span><a href="cms_drupal.BundleHeader.html" class="tsd-signature-type tsd-kind-interface">BundleHeader</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;version&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;rows&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;packages&quot;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#host">host</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;trees&quot;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#outputs">outputs</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="../types/core.Digest.html" class="tsd-signature-type tsd-kind-type-alias">Digest</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#tree">tree</a><span class="tsd-signature-symbol">:</span> <a href="core.TreeHandle.html" class="tsd-signature-type tsd-kind-interface">TreeHandle</a><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L51">src/cms/drupal/export.ts:51</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L51">src/cms/drupal/export.ts:51</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -42,19 +42,19 @@
 <div class="tsd-comment tsd-typography"><p>Key in <code>outputs</code> of the sqlite database. Left out for an exporter that is <code>live</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L57">src/cms/drupal/export.ts:57</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L57">src/cms/drupal/export.ts:57</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="exporter"><span>exporter</span><a href="#exporter" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">exporter</span><span class="tsd-signature-symbol">:</span> <a href="storage.DbExporter.html" class="tsd-signature-type tsd-kind-interface">DbExporter</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L61">src/cms/drupal/export.ts:61</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L61">src/cms/drupal/export.ts:61</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="filesroot"><span>files<wbr/>Root</span><a href="#filesroot" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">filesRoot</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Key prefix in <code>outputs</code> of the site's files directory, without a trailing slash.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L59">src/cms/drupal/export.ts:59</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L59">src/cms/drupal/export.ts:59</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="header"><span>header</span><a href="#header" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">header</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Omit</span><span class="tsd-signature-symbol">&lt;</span><a href="cms_drupal.BundleHeader.html" class="tsd-signature-type tsd-kind-interface">BundleHeader</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;version&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;rows&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;packages&quot;</span><span class="tsd-signature-symbol">&gt;</span></div>
@@ -62,26 +62,26 @@
 lock. <code>advisories</code> is null when no audit was read, which readers treat as unknown.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L66">src/cms/drupal/export.ts:66</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L66">src/cms/drupal/export.ts:66</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="host"><span>host</span><a href="#host" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">host</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;trees&quot;</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L60">src/cms/drupal/export.ts:60</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L60">src/cms/drupal/export.ts:60</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="outputs"><span>outputs</span><a href="#outputs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">outputs</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="../types/core.Digest.html" class="tsd-signature-type tsd-kind-type-alias">Digest</a><span class="tsd-signature-symbol">&gt;</span></div>
 <div class="tsd-comment tsd-typography"><p>The <code>outputs</code> of the provisioning run.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L55">src/cms/drupal/export.ts:55</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L55">src/cms/drupal/export.ts:55</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tree"><span>tree</span><a href="#tree" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">tree</span><span class="tsd-signature-symbol">:</span> <a href="core.TreeHandle.html" class="tsd-signature-type tsd-kind-interface">TreeHandle</a></div>
 <div class="tsd-comment tsd-typography"><p>The tree the site was installed into. Its root holds <code>composer.json</code> and <code>composer.lock</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/305fccbf7b24014c4e9d2d31141a6639281873c0/src/cms/drupal/export.ts#L53">src/cms/drupal/export.ts:53</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/export.ts#L53">src/cms/drupal/export.ts:53</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
