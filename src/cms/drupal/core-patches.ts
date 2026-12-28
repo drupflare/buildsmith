@@ -16,6 +16,18 @@ const GUZZLE = 'vendor/guzzlehttp/guzzle/src/Utils.php';
 const INPUT_REQUIRED = 'core/modules/views/src/Plugin/views/exposed_form/InputRequired.php';
 const PAGE_CONTEXT = 'core/modules/navigation/src/Plugin/TopBarItem/PageContext.php';
 
+/**
+ * The core files {@link patchDrupalCore} edits at a known place, so a consumer that overlays core
+ * never replaces one whole. It also qualifies `call_user_func` in any namespaced file under
+ * `core/lib` and `core/modules`, which this list does not name.
+ */
+export const PATCHED_CORE_FILES: readonly string[] = [
+	...FIBER_SITES,
+	BATCH,
+	INPUT_REQUIRED,
+	PAGE_CONTEXT
+];
+
 const CUF_DIRS = /^core\/(lib|modules)\/.*\.php$/;
 const CUF_CALL = /(^|[^\\\w>$:])(call_user_func(?:_array)?)\(/g;
 const CUF_COMMENT = /^\s*(\*|\/\/|#|\/\*)/;

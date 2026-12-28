@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { patchDrupalCore } from '../../../src/cms/drupal/core-patches';
+import { PATCHED_CORE_FILES, patchDrupalCore } from '../../../src/cms/drupal/core-patches';
 import { digestOf } from '../../../src/core/hash';
 import { createMemoryHost } from '../../../src/hosts/memory';
 import { putBytes } from '../../../src/storage/cas';
@@ -28,6 +28,12 @@ async function patched(sources: Record<string, string>) {
 }
 
 describe('wasm core patches', () => {
+	it('names the core files it edits, and no vendor file', () => {
+		expect(PATCHED_CORE_FILES).toEqual(expect.arrayContaining([RENDERER, BATCH, INPUT, PAGE]));
+		expect(PATCHED_CORE_FILES).not.toContain(GUZZLE);
+		expect(PATCHED_CORE_FILES.every((path) => path.startsWith('core/'))).toBe(true);
+	});
+
 	it('swaps the fiber class only in the files that start one', async () => {
 		const source =
 			'<?php\nnamespace A;\n$f = new \\Fiber(fn() => 1);\nif (\\Fiber::getCurrent()) { \\Fiber::suspend(); }\n';
