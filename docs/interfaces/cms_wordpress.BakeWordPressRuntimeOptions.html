@@ -14,7 +14,7 @@
 <h1>Interface BakeWordPressRuntimeOptions</h1></div>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">BakeWordPressRuntimeOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#driver">driver</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">DriverSources</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#layout">layout</a><span class="tsd-signature-symbol">?:</span> <a href="cms_wordpress.WordPressLayout.html" class="tsd-signature-type tsd-kind-interface">WordPressLayout</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#opendatabase">openDatabase</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">bytes</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">SqlReader</span> <span class="tsd-signature-symbol">&amp;</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-call-signature">close</span><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#site">site</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">BakedFile</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#tree">tree</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">BakeInput</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/wordpress/runtime.ts#L151">src/cms/wordpress/runtime.ts:151</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/cms/wordpress/runtime.ts#L151">src/cms/wordpress/runtime.ts:151</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -35,35 +35,35 @@
 <h3 class="tsd-anchor-link" id="driver"><span>driver</span><a href="#driver" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">driver</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">DriverSources</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/wordpress/runtime.ts#L154">src/cms/wordpress/runtime.ts:154</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/cms/wordpress/runtime.ts#L154">src/cms/wordpress/runtime.ts:154</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="layout"><code class="tsd-tag">Optional</code><span>layout</span><a href="#layout" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">layout</span><span class="tsd-signature-symbol">?:</span> <a href="cms_wordpress.WordPressLayout.html" class="tsd-signature-type tsd-kind-interface">WordPressLayout</a></div>
 <div class="tsd-comment tsd-typography"><p>Where core and content sit. Default: the stock layout.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/wordpress/runtime.ts#L160">src/cms/wordpress/runtime.ts:160</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/cms/wordpress/runtime.ts#L160">src/cms/wordpress/runtime.ts:160</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="opendatabase"><span>open<wbr/>Database</span><a href="#opendatabase" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">openDatabase</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">bytes</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">SqlReader</span> <span class="tsd-signature-symbol">&amp;</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-call-signature">close</span><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">&gt;</span></div>
 <div class="tsd-comment tsd-typography"><p>Opens the site database for reading; <code>openSqliteReader</code> from <code>hosts/node</code> does.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/wordpress/runtime.ts#L158">src/cms/wordpress/runtime.ts:158</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/cms/wordpress/runtime.ts#L158">src/cms/wordpress/runtime.ts:158</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="site"><span>site</span><a href="#site" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">site</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">BakedFile</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>What <code>bakeWordPressSite</code> returned: <code>site.sqlite</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/wordpress/runtime.ts#L156">src/cms/wordpress/runtime.ts:156</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/cms/wordpress/runtime.ts#L156">src/cms/wordpress/runtime.ts:156</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tree"><span>tree</span><a href="#tree" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">tree</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">BakeInput</span></div>
 <div class="tsd-comment tsd-typography"><p>The WordPress tree with its <code>wp-config.php</code>, without the driver modules.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/cms/wordpress/runtime.ts#L153">src/cms/wordpress/runtime.ts:153</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/cms/wordpress/runtime.ts#L153">src/cms/wordpress/runtime.ts:153</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

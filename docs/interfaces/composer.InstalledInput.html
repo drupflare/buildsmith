@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">InstalledInput</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#aliases">aliases</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> <a href="composer.LockAlias.html" class="tsd-signature-type tsd-kind-interface">LockAlias</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#devmode">devMode</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#devpackagenames">devPackageNames</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#packages">packages</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="composer.InstalledPackage.html" class="tsd-signature-type tsd-kind-interface">InstalledPackage</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#root">root</a><span class="tsd-signature-symbol">:</span> <a href="composer.InstalledRoot.html" class="tsd-signature-type tsd-kind-interface">InstalledRoot</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#vendordir">vendorDir</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/installed.ts#L39">src/composer/installed.ts:39</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/composer/installed.ts#L39">src/composer/installed.ts:39</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -41,38 +41,38 @@
 <div class="tsd-comment tsd-typography"><p>Lock aliases, which Composer lists as <code>aliases</code> on the aliased package.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/installed.ts#L47">src/composer/installed.ts:47</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/composer/installed.ts#L47">src/composer/installed.ts:47</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="devmode"><span>dev<wbr/>Mode</span><a href="#devmode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">devMode</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>Whether the install included dev packages.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/installed.ts#L45">src/composer/installed.ts:45</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/composer/installed.ts#L45">src/composer/installed.ts:45</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="devpackagenames"><code class="tsd-tag">Optional</code><span>dev<wbr/>Package<wbr/>Names</span><a href="#devpackagenames" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">devPackageNames</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Names of packages from <code>packages-dev</code>. Empty when the install did not record them.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/installed.ts#L43">src/composer/installed.ts:43</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/composer/installed.ts#L43">src/composer/installed.ts:43</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="packages"><span>packages</span><a href="#packages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">packages</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="composer.InstalledPackage.html" class="tsd-signature-type tsd-kind-interface">InstalledPackage</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/installed.ts#L41">src/composer/installed.ts:41</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/composer/installed.ts#L41">src/composer/installed.ts:41</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="root"><span>root</span><a href="#root" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">root</span><span class="tsd-signature-symbol">:</span> <a href="composer.InstalledRoot.html" class="tsd-signature-type tsd-kind-interface">InstalledRoot</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/installed.ts#L40">src/composer/installed.ts:40</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/composer/installed.ts#L40">src/composer/installed.ts:40</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="vendordir"><code class="tsd-tag">Optional</code><span>vendor<wbr/>Dir</span><a href="#vendordir" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">vendorDir</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The vendor directory name. Defaults to <code>vendor</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/15c7287f3940998bdc135e3a79ba55f37e9b792e/src/composer/installed.ts#L49">src/composer/installed.ts:49</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/3d72e8cef7bbed6f6fcdc2d540ed4278c20fbbbb/src/composer/installed.ts#L49">src/composer/installed.ts:49</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
