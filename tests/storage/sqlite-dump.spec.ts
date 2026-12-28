@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { countRows } from '../../src/cms/drupal/export';
 import { digestOf } from '../../src/core/hash';
@@ -47,6 +48,66 @@ describe('sqliteDbExporter', () => {
 				bytes: async () => bytes
 			})
 		).rejects.toMatchObject({ code: 'IntegrityMismatch' });
+	});
+});
+
+describe('a dump restores into Durable Object SQLite', () => {
+	const long = (seed: string, n: number) => seed.repeat(Math.ceil(n / seed.length)).slice(0, n);
+	const rows: [string, string, unknown[][]][] = [
+		[
+			'CREATE TABLE key_value (collection TEXT, name TEXT, value BLOB, PRIMARY KEY (collection, name))',
+			'key_value',
+			[
+				['a', 'short', new Uint8Array([1, 2, 3])],
+				['a', 'long', new Uint8Array(150_000).map((_, i) => i % 251)],
+				['a', "quote'd", new TextEncoder().encode(long("it's ", 120_000))]
+			]
+		],
+		[
+			'CREATE TABLE node (nid INTEGER PRIMARY KEY, body TEXT, extra TEXT)',
+			'node',
+			[[7, long('é"\'\n\0 ', 90_000), long('x', 80_000)]]
+		],
+		[
+			'CREATE TABLE pairs (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID',
+			'pairs',
+			[['one', long('wide ', 130_000)]]
+		]
+	];
+	const fill = () => {
+		const db = new DatabaseSync(':memory:');
+		for (const [sql, table, values] of rows) {
+			db.exec(sql);
+			for (const row of values) {
+				db.prepare(`INSERT INTO ${table} VALUES(${row.map(() => '?').join(',')})`).run(
+					...(row as string[])
+				);
+			}
+		}
+		return db;
+	};
+	const contents = (db: DatabaseSync) =>
+		rows.map(([, table]) => {
+			const columns = db
+				.prepare(`SELECT name FROM pragma_table_info('${table}')`)
+				.all()
+				.map((c) => `hex(${c.name}) AS ${c.name}, typeof(${c.name}) AS t_${c.name}`);
+			return db.prepare(`SELECT ${columns.join(',')} FROM ${table} ORDER BY 1, 3`).all();
+		});
+
+	it('keeps every statement under 100,000 bytes and every value byte for byte', async () => {
+		const source = fill();
+		const dump = await openDbExporter({
+			exec: (query) => ({ toArray: () => source.prepare(query).all() })
+		}).dump();
+		const { text } = await drain(dump);
+		// no statement here holds a semicolon at the end of a line inside a literal
+		for (const statement of text.split(';\n')) {
+			expect(new TextEncoder().encode(statement).byteLength).toBeLessThanOrEqual(100_000);
+		}
+		const loaded = new DatabaseSync(':memory:');
+		loaded.exec(text);
+		expect(contents(loaded)).toEqual(contents(source));
 	});
 });
 

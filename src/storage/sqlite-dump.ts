@@ -31,6 +31,10 @@ const INTERIOR_INDEX = 2;
 const INTERIOR_TABLE = 5;
 const MAX_DEPTH = 32;
 const CHUNK_CHARS = 64 * 1024;
+// Durable Object SQLite refuses a longer statement, so a long row is inserted and then appended to
+const STATEMENT_BYTES = 100_000;
+// hex doubles it, and the rest of an UPDATE is short
+const APPEND_BYTES = 40_000;
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
 const STRICT_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -104,6 +108,8 @@ interface Shape {
 	/** Column index of the INTEGER PRIMARY KEY that holds the rowid, or -1. */
 	alias: number;
 	withoutRowid: boolean;
+	/** Column indexes of the primary key, which finds a row of a table without rowids. */
+	primary: number[];
 }
 
 interface Table {
@@ -152,7 +158,7 @@ export function openDbExporter(sql: OpenDatabase): DbExporter {
 	return {
 		live: true,
 		async dump(_db, filter) {
-			const tables: { name: string; sql: string; columns: string[] }[] = [];
+			const tables: { name: string; sql: string; shape: Shape }[] = [];
 			const tail: string[] = [];
 			const schema = rows(
 				'SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid'
@@ -164,11 +170,10 @@ export function openDbExporter(sql: OpenDatabase): DbExporter {
 					tail.push(statement);
 					continue;
 				}
-				const columns = parseTable(entry.name, entry.sql).columns;
 				tables.push({
 					name: entry.name,
 					sql: statement,
-					columns: columns.filter((c) => !c.generated).map((c) => c.name)
+					shape: parseTable(entry.name, entry.sql)
 				});
 			}
 			return toStream(liveStatements(rows, tables, tail, filter));
@@ -178,7 +183,7 @@ export function openDbExporter(sql: OpenDatabase): DbExporter {
 
 function* liveStatements(
 	rows: (query: string) => Record<string, unknown>[],
-	tables: { name: string; sql: string; columns: string[] }[],
+	tables: { name: string; sql: string; shape: Shape }[],
 	tail: string[],
 	filter?: RowFilter
 ): Generator<string> {
@@ -187,11 +192,16 @@ function* liveStatements(
 		// the engine creates sqlite_sequence with the first AUTOINCREMENT table
 		if (table.name === 'sqlite_sequence') yield 'DELETE FROM sqlite_sequence;\n';
 		else yield table.sql;
-		const list = table.columns.map(quote).join(',');
-		for (const row of rows(`SELECT ${list} FROM ${quote(table.name)}`)) {
-			const all = table.columns.map((column) => liveLiteral(row[column]));
-			const values = filter ? filter(table.name, table.columns, all) : all;
-			if (values) yield `INSERT INTO ${quote(table.name)} VALUES(${values.join(',')});\n`;
+		const columns = table.shape.columns.filter((c) => !c.generated).map((c) => c.name);
+		const list = columns.map(quote).join(',');
+		const rowid = table.shape.withoutRowid ? '' : `${rowidName(table.shape)} AS bs_rowid,`;
+		for (const row of rows(`SELECT ${rowid}${list} FROM ${quote(table.name)}`)) {
+			const all = columns.map((column) => liveLiteral(row[column]));
+			const values = filter ? filter(table.name, columns, all) : all;
+			if (values) {
+				const id = rowid === '' ? undefined : String(row['bs_rowid']);
+				yield rowStatements(table.name, table.shape, id, values);
+			}
 		}
 	}
 	yield* tail;
@@ -450,8 +460,8 @@ function insertOf(
 	const all = rowLiterals(table.shape, cell.rowid, decodeRecord(cell.payload));
 	const values = filter ? filter(table.name, columns, all) : all;
 	if (!values) return null;
-	const list = values.length > 0 ? `VALUES(${values.join(',')})` : 'DEFAULT VALUES';
-	return `INSERT INTO ${quote(table.name)} ${list};\n`;
+	const rowid = table.shape.withoutRowid ? undefined : cell.rowid.toString();
+	return rowStatements(table.name, table.shape, rowid, values);
 }
 
 function rowLiterals(shape: Shape, rowid: bigint, record: Value[]): string[] {
@@ -829,5 +839,101 @@ function parseTable(name: string, sql: string): Shape {
 	const keyFirst = withoutRowid ? keys.map((key) => indexOf(key.name)) : [];
 	const order = [...new Set([...keyFirst, ...columns.map((_, i) => i)])];
 	const slots = order.filter((i) => i >= 0 && columns[i]?.inRecord);
-	return { columns, slots, alias, withoutRowid };
+	const primary = keys.map((key) => indexOf(key.name)).filter((i) => i >= 0);
+	return { columns, slots, alias, withoutRowid, primary };
+}
+
+/** the name a rowid table answers to, which a column of the same name would hide */
+function rowidName(shape: Shape): string {
+	const taken = new Set(shape.columns.map((c) => c.name.toLowerCase()));
+	return ['rowid', '_rowid_', 'oid'].find((name) => !taken.has(name)) ?? 'rowid';
+}
+
+/** the bytes of a text or blob literal this module wrote, or null for any other expression */
+function literalBytes(literal: string): { text: boolean; bytes: Uint8Array } | null {
+	const unhex = (hexText: string) =>
+		Uint8Array.from(hexText.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+	if (literal.startsWith("'")) {
+		return { text: true, bytes: ENCODER.encode(literal.slice(1, -1).replaceAll("''", "'")) };
+	}
+	const blob = /^X'([0-9a-fA-F]*)'$/.exec(literal);
+	if (blob) return { text: false, bytes: unhex(blob[1]!) };
+	const cast = /^CAST\(X'([0-9a-fA-F]*)' AS TEXT\)$/.exec(literal);
+	return cast ? { text: true, bytes: unhex(cast[1]!) } : null;
+}
+
+/**
+ * The statements that write one row, each under {@link STATEMENT_BYTES}. A row that does not fit
+ * one `INSERT` goes in with its long values empty, then each is appended in pieces, byte for byte,
+ * to the row found by its rowid or, without one, by its primary key.
+ */
+function rowStatements(
+	table: string,
+	shape: Shape,
+	rowid: string | undefined,
+	values: string[]
+): string {
+	const into = quote(table);
+	const list = values.length > 0 ? `VALUES(${values.join(',')})` : 'DEFAULT VALUES';
+	const whole = `INSERT INTO ${into} ${list};\n`;
+	// utf-8 is at most three bytes for each utf-16 unit
+	if (
+		whole.length * 3 <= STATEMENT_BYTES ||
+		ENCODER.encode(whole).byteLength <= STATEMENT_BYTES
+	) {
+		return whole;
+	}
+	const columns = shape.columns.filter((c) => !c.generated);
+	const key = shape.withoutRowid
+		? shape.primary.map((i) => columns.indexOf(shape.columns[i]!))
+		: [];
+	const size = (i: number) => ENCODER.encode(values[i]!).byteLength;
+	const long: { at: number; text: boolean; bytes: Uint8Array }[] = [];
+	const short = [...values];
+	let total = ENCODER.encode(whole).byteLength;
+	for (const at of values.map((_, i) => i).sort((a, b) => size(b) - size(a))) {
+		if (total <= STATEMENT_BYTES / 2) break;
+		const held = literalBytes(values[at]!);
+		if (!held || key.includes(at)) continue;
+		long.push({ at, ...held });
+		short[at] = held.text ? "''" : "X''";
+		total -= size(at) - short[at]!.length;
+	}
+	const alias = shape.alias >= 0 ? columns.indexOf(shape.columns[shape.alias]!) : -1;
+	const name = rowidName(shape);
+	let where: string;
+	let insert: string;
+	if (shape.withoutRowid) {
+		where = key.map((i) => `${quote(columns[i]!.name)}=${values[i]}`).join(' AND ');
+		insert = `INSERT INTO ${into} VALUES(${short.join(',')});\n`;
+	} else if (alias >= 0) {
+		where = `${quote(columns[alias]!.name)}=${values[alias]}`;
+		insert = `INSERT INTO ${into} VALUES(${short.join(',')});\n`;
+	} else {
+		if (rowid === undefined)
+			throw unsupported(`a long row of ${table} has no rowid to find it`);
+		const names = columns.map((c) => quote(c.name)).join(',');
+		where = `${name}=${rowid}`;
+		insert = `INSERT INTO ${into}(${name},${names}) VALUES(${rowid},${short.join(',')});\n`;
+	}
+	const appends = long.flatMap(({ at, text, bytes }) => {
+		const column = quote(columns[at]!.name);
+		const pieces: string[] = [];
+		for (let from = 0; from < bytes.byteLength; from += APPEND_BYTES) {
+			const piece = `X'${hex(bytes.subarray(from, from + APPEND_BYTES))}'`;
+			const value = text
+				? `${column}||CAST(${piece} AS TEXT)`
+				: `CAST(${column}||${piece} AS BLOB)`;
+			pieces.push(`UPDATE ${into} SET ${column}=${value} WHERE ${where};\n`);
+		}
+		return pieces;
+	});
+	const statements = [insert, ...appends];
+	if (where === '' || statements.some((s) => ENCODER.encode(s).byteLength > STATEMENT_BYTES)) {
+		throw unsupported(
+			`a row of ${table} is too long for Durable Object SQLite to restore`,
+			'shorten its primary key or export the database another way'
+		);
+	}
+	return statements.join('');
 }
