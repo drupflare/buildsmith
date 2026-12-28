@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">FetchOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#accept">accept</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#allowremote">allowRemote</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">url</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">URL</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#authhost">authHost</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#cache">cache</a><span class="tsd-signature-symbol">?:</span> <a href="composer.DocumentCache.html" class="tsd-signature-type tsd-kind-interface">DocumentCache</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#freshms">freshMs</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#headers">headers</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#maxbytes">maxBytes</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#meter">meter</a><span class="tsd-signature-symbol">:</span> <a href="../classes/core.BudgetMeter.html" class="tsd-signature-type tsd-kind-class">BudgetMeter</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#now">now</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#offline">offline</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#scope">scope</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#signal">signal</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">AbortSignal</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L56">src/composer/http.ts:56</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L56">src/composer/http.ts:56</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -45,80 +45,80 @@
 <h3 class="tsd-anchor-link" id="accept"><code class="tsd-tag">Optional</code><span>accept</span><a href="#accept" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">accept</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L61">src/composer/http.ts:61</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L61">src/composer/http.ts:61</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="allowremote"><span>allow<wbr/>Remote</span><a href="#allowremote" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">allowRemote</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">url</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">URL</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>Decides which hosts a request may use.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L59">src/composer/http.ts:59</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L59">src/composer/http.ts:59</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="authhost"><code class="tsd-tag">Optional</code><span>auth<wbr/>Host</span><a href="#authhost" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">authHost</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The host the credential in <code>headers</code> was leased for. Any other host gets no <code>authorization</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L69">src/composer/http.ts:69</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L69">src/composer/http.ts:69</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="cache"><code class="tsd-tag">Optional</code><span>cache</span><a href="#cache" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">cache</span><span class="tsd-signature-symbol">?:</span> <a href="composer.DocumentCache.html" class="tsd-signature-type tsd-kind-interface">DocumentCache</a></div>
 <div class="tsd-comment tsd-typography"><p>Read by the cached fetches only.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L65">src/composer/http.ts:65</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L65">src/composer/http.ts:65</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="freshms"><code class="tsd-tag">Optional</code><span>fresh<wbr/>Ms</span><a href="#freshms" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">freshMs</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>Milliseconds a stored copy stays fresh when the server sends no <code>max-age</code>. Default ten minutes.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L73">src/composer/http.ts:73</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L73">src/composer/http.ts:73</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="headers"><code class="tsd-tag">Optional</code><span>headers</span><a href="#headers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">headers</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></div>
 <div class="tsd-comment tsd-typography"><p>Sent with each request. <code>authorization</code> goes only to the host named by <code>authHost</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L67">src/composer/http.ts:67</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L67">src/composer/http.ts:67</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="maxbytes"><span>max<wbr/>Bytes</span><a href="#maxbytes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">maxBytes</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>Largest body accepted. Throws <code>BudgetExhausted</code> past it.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L63">src/composer/http.ts:63</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L63">src/composer/http.ts:63</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="meter"><span>meter</span><a href="#meter" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">meter</span><span class="tsd-signature-symbol">:</span> <a href="../classes/core.BudgetMeter.html" class="tsd-signature-type tsd-kind-class">BudgetMeter</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L57">src/composer/http.ts:57</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L57">src/composer/http.ts:57</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="now"><code class="tsd-tag">Optional</code><span>now</span><a href="#now" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">now</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>Clock in epoch milliseconds. Default <code>Date.now</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L77">src/composer/http.ts:77</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L77">src/composer/http.ts:77</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="offline"><code class="tsd-tag">Optional</code><span>offline</span><a href="#offline" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">offline</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span></div>
 <div class="tsd-comment tsd-typography"><p>Sends no request. Answers from stored copies and throws <code>NetworkFailure</code> for anything not stored.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L75">src/composer/http.ts:75</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L75">src/composer/http.ts:75</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="scope"><code class="tsd-tag">Optional</code><span>scope</span><a href="#scope" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">scope</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Credential scope. Documents fetched from <code>authHost</code> under a scope stay in memory.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L71">src/composer/http.ts:71</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L71">src/composer/http.ts:71</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="signal"><code class="tsd-tag">Optional</code><span>signal</span><a href="#signal" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">signal</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">AbortSignal</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/composer/http.ts#L60">src/composer/http.ts:60</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/composer/http.ts#L60">src/composer/http.ts:60</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

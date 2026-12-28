@@ -18,12 +18,13 @@
 <div class="tsd-signature tsd-anchor-link" id="preparewordpress"><span class="tsd-kind-call-signature">prepareWordPress</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/cms_wordpress.PrepareWordPressOptions.html" class="tsd-signature-type tsd-kind-interface">PrepareWordPressOptions</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/cms_wordpress.PreparedWordPress.html" class="tsd-signature-type tsd-kind-interface">PreparedWordPress</a><span class="tsd-signature-symbol">&gt;</span><a href="#preparewordpress" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Lays out a WordPress site in a tree: core at the root, plugins and themes under <code>wp-content</code>,
-the SQLite drop-in at <code>wp-content/db.php</code>, and a <code>wp-config.php</code> with eight 64-character salts
-from the platform CSPRNG. Nothing is installed here; <code>installWordPress</code> runs core's installer.</p>
+the driver's files (the bridge at <code>wp-content/db.php</code>, must-use plugins and shims), and a
+<code>wp-config.php</code> with eight 64-character salts from the platform CSPRNG. Nothing is installed
+here; <code>installWordPress</code> runs core's installer.</p>
 <p>Throws <code>IntegrityMismatch</code> for a pinned archive whose digest differs or a core tarball whose
-version is not the one asked for, <code>Unsatisfiable</code> for a dependency no source supplies, and
-<code>PolicyDenied</code> for an origin or prefix that cannot be written into the config. A version the
-target misses is a warning in the result.</p>
+version is not the one asked for, <code>Unsatisfiable</code> for a dependency no source supplies or a driver
+map without <code>wp-content/db.php</code>, and <code>PolicyDenied</code> for an origin or prefix that cannot be written
+into the config. A version the target misses is a warning in the result.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -31,7 +32,7 @@ target misses is a warning in the result.</p>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/cms_wordpress.PrepareWordPressOptions.html" class="tsd-signature-type tsd-kind-interface">PrepareWordPressOptions</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/cms_wordpress.PreparedWordPress.html" class="tsd-signature-type tsd-kind-interface">PreparedWordPress</a><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/wordpress/prepare.ts#L86">src/cms/wordpress/prepare.ts:86</a></li></ul></aside></div></li></ul></section></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/wordpress/prepare.ts#L88">src/cms/wordpress/prepare.ts:88</a></li></ul></aside></div></li></ul></section></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

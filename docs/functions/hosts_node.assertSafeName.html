@@ -18,8 +18,8 @@
 <div class="tsd-signature tsd-anchor-link" id="assertsafename"><span class="tsd-kind-call-signature">assertSafeName</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">name</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#assertsafename" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Refuses a path segment that a checkout could turn into <code>.git</code>: an empty name, <code>.</code>, <code>..</code>, a
-separator or colon, or <code>.git</code> or <code>git~N</code> once HFS+ and NTFS fold it (ignorable code points,
-trailing dots and spaces, case).</p>
+separator, or <code>.git</code> or <code>git~N</code> once HFS+ and NTFS fold it (ignorable code points, trailing dots
+and spaces, case, and anything from a colon on, which NTFS reads as a stream name).</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -27,7 +27,7 @@ trailing dots and spaces, case).</p>
 <li><span><span class="tsd-kind-parameter">name</span>: <span class="tsd-signature-type">string</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/hosts/node/worktree-files.ts#L50">src/hosts/node/worktree-files.ts:50</a></li></ul></aside></div></li></ul></section></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/hosts/node/worktree-files.ts#L50">src/hosts/node/worktree-files.ts:50</a></li></ul></aside></div></li></ul></section></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

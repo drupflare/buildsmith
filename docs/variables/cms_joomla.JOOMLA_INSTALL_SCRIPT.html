@@ -13,15 +13,16 @@
 <li><a href="" aria-current="page">JOOMLA_INSTALL_SCRIPT</a></li></ul>
 <h1>Variable JOOMLA_INSTALL_SCRIPT<code class="tsd-tag">Const</code></h1></div>
 <div class="tsd-signature"><span class="tsd-kind-variable">JOOMLA_INSTALL_SCRIPT</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol"> = ...</span></div>
-<div class="tsd-comment tsd-typography"><p>The trusted entry script. It runs in two phases from one file. The site phase boots the
-installation application the way its CLI entry does, then runs the models the installer command
-runs in the same order. The extension phase runs in a second process, because the installer
-application cannot load plugins; it boots the console application the way the CLI front
-controller does and calls <code>Installer::install()</code> for each package. Each package must write the
-directories it declares. A root with a configuration file is refused.</p>
+<div class="tsd-comment tsd-typography"><p>The trusted entry script. It runs in two phases, selected by <code>input.phase</code>, one job each. The
+install phase boots the installation application the way its CLI entry does, then runs the models
+the installer command runs in the same order. The extensions phase runs on the installed tree
+and boots the administrator application, because the installer application cannot load plugins;
+it runs anachron's rewriter on a copy of each package and calls <code>Installer::install()</code> for it.
+Each package must write the directories it declares. A root with a configuration file is refused
+by the install phase, and a root without one by the extensions phase.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/83e0476c0ce6f5560ffb529992ad96e6deb0a20b/src/cms/joomla/script.ts#L9">src/cms/joomla/script.ts:9</a></li></ul></aside></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/c580f55c78223a86254c5781ce315f53351bc3e5/src/cms/joomla/script.ts#L10">src/cms/joomla/script.ts:10</a></li></ul></aside></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

@@ -1,0 +1,225 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Migrate | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li><li><a href="../documents/adapters_memory-host.html">Memory Host</a></li><li><a href="../documents/adapters_site-access.html">Site Access</a></li><li><a href="../documents/adapters_hosts.html">Persistent Hosts</a></li><li><a href="../documents/adapters_git-http.html">Git over HTTP</a></li><li><a href="../documents/adapters_composer.html">Composer</a></li><li><a href="../documents/adapters_archives.html">Archives</a></li><li><a href="../documents/adapters_database.html">Database Dumps</a></li><li><a href="../documents/adapters_git-edits.html">Git Edits</a></li><li><a href="../documents/adapters_git-providers.html">Git Providers</a></li><li><a href="../documents/adapters_repositories.html">Repositories</a></li><li><a href="../documents/adapters_solver.html">Solver</a></li><li><a href="../documents/adapters_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer-project.html">Composer Projects</a></li><li><a href="../documents/adapters_add-packages.html">Add Packages</a></li><li><a href="../documents/adapters_php.html">PHP Runner</a></li><li><a href="../documents/adapters_drupal.html">Drupal</a></li><li><a href="../documents/adapters_split-install.html">Split Installs</a></li><li><a href="../documents/adapters_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_joomla.html">Joomla</a></li><li><a href="../documents/adapters_npm.html">npm</a></li><li><a href="../documents/adapters_build-script.html">Build Script</a></li><li><a href="../documents/adapters_projects.html">Drupal Projects</a></li><li><a href="../documents/adapters_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_bake.html">Bake</a></li><li><a href="../documents/repair.html">Repair</a></li><li><a href="../documents/migrate.html" aria-current="page">Migrate</a></li><li><a href="../documents/adapters_worktree.html">Working Copies</a></li><li><a href="../documents/adapters_vite.html">Vite Themes</a></li><li><a href="../documents/adapters_isolate.html">Isolate Runner</a></li><li><a href="../documents/adapters_reuse.html">Reuse</a></li><li><a href="../documents/adapters_compression.html">Compression</a></li><li><a href="../documents/adapters_libraries.html">Libraries</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="migrate" class="tsd-anchor-link">Migrate<a href="#migrate" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>Migrate reads a live source host, such as a server that runs a Drupal site, and plans what to copy
+from it. This page covers two parts: the archive planner that names what a copy takes, and the
+read-only allow-list that every remote command passes before it reaches the host. The rest of
+<code>@drupflare/buildsmith/migrate</code>, which covers the survey, the plan and the site database, is not
+described here.</p>
+<p>Migrate never opens a connection itself. The caller supplies a <code>Transport</code>, which runs one command
+on the source host and returns its output:</p>
+<pre><code class="text">interface Transport {
+	readonly label: string;
+	exec(command: string): Promise&lt;CommandResult &amp; { unknown?: UnknownOutcome }&gt;;
+	download(command: string, out: string): Promise&lt;Capture&gt;;
+}
+</code><button type="button">Copy</button></pre>
+
+<p>A host implements it over its own SSH. A transcript replay or a fixture can implement it as well, so
+a plan can be tested without a server.</p>
+<h2 id="archive-planning" class="tsd-anchor-link">Archive Planning<a href="#archive-planning" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>planArchive(transport, request)</code> plans one tar of the paths a request names. It does not create the
+archive. It returns the command the caller runs.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">planArchive</span><span class="hl-1">, </span><span class="hl-4">readOnlyTransport</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">Transport</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/migrate&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">transport</span><span class="hl-1">: </span><span class="hl-7">Transport</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">plan</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">planArchive</span><span class="hl-1">(</span><span class="hl-0">readOnlyTransport</span><span class="hl-1">(</span><span class="hl-4">transport</span><span class="hl-1">), {</span><br/><span class="hl-1">	</span><span class="hl-4">base:</span><span class="hl-1"> </span><span class="hl-2">&#39;/var/www/site&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">paths:</span><span class="hl-1"> [</span><span class="hl-2">&#39;web/sites/default/files&#39;</span><span class="hl-1">],</span><br/><span class="hl-1">	</span><span class="hl-4">projectRoot:</span><span class="hl-1"> </span><span class="hl-2">&#39;/var/www/site&#39;</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">plan</span><span class="hl-1">.</span><span class="hl-4">command</span><span class="hl-1">, </span><span class="hl-4">plan</span><span class="hl-1">.</span><span class="hl-4">skipped</span><span class="hl-1">.</span><span class="hl-4">length</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>A request has these fields:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>base</code></td>
+<td>The directory the archive's paths are relative to</td>
+</tr>
+<tr>
+<td><code>paths</code></td>
+<td>The paths to archive, relative to <code>base</code></td>
+</tr>
+<tr>
+<td><code>projectRoot</code></td>
+<td>A link that leads outside this directory is not followed</td>
+</tr>
+<tr>
+<td><code>allow</code></td>
+<td>Further directories a link may lead into, such as a shared files directory</td>
+</tr>
+<tr>
+<td><code>gzip</code></td>
+<td>Compress the output with gzip</td>
+</tr>
+</tbody>
+</table>
+<p>The planner walks each path and lists its links, then resolves every link with <code>readlink -f</code>. A
+link is followed only when its target sits under <code>projectRoot</code> or an <code>allow</code> directory. Following
+links one by one keeps <code>tar -h</code> from reading any file the source user can read, whether or not the
+project owns it.</p>
+<p>The plan holds four lists:</p>
+<ul>
+<li><code>command</code> is one <code>tar</code> that writes the archive to stdout, or <code>null</code> when no requested path is
+present.</li>
+<li><code>paths</code> names the requested paths the archive holds.</li>
+<li><code>followed</code> lists each link the archive follows, with its target.</li>
+<li><code>skipped</code> lists each path the archive leaves out, with the reason.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Why a path is left out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>outside</code></td>
+<td>A link leads outside <code>projectRoot</code> and the <code>allow</code> directories</td>
+</tr>
+<tr>
+<td><code>secret</code></td>
+<td>The name, or the target's name, says it holds a credential</td>
+</tr>
+<tr>
+<td><code>missing</code></td>
+<td>A link is dead</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td>A link leads back into a directory it was reached from</td>
+</tr>
+<tr>
+<td><code>unreadable</code></td>
+<td>A listing or a path could not be read</td>
+</tr>
+<tr>
+<td><code>vendored</code></td>
+<td>The path is under <code>node_modules</code> or <code>.git</code></td>
+</tr>
+</tbody>
+</table>
+<p>A file is a secret when its name matches one of these: <code>.env</code> files, <code>.key</code>, <code>.p12</code> and <code>.pfx</code>
+files, <code>id_rsa</code>, <code>id_dsa</code>, <code>id_ecdsa</code>, <code>id_ed25519</code>, <code>auth.json</code>, <code>.npmrc</code> and <code>.htpasswd</code>.</p>
+<p>Two groups also depend on where the file sits:</p>
+<ul>
+<li><code>settings*.php</code>, <code>wp-config*.php</code> and <code>configuration.php</code>, with their backup suffixes, unless they
+are inside a package directory such as <code>vendor/</code>, <code>modules/</code> or <code>plugins/</code>, where the name is code.</li>
+<li><code>.pem</code> files, except those under <code>vendor/</code> and public certificate bundles such as <code>cacert.pem</code>.</li>
+</ul>
+<p><code>isSecretPath(path)</code> applies the same test to a path relative to the site.</p>
+<p>The <code>command</code> carries an <code>--exclude=</code> for each skipped path, and for <code>node_modules</code> and <code>.git</code>, so the
+archive does not hold a file the plan refused. A path that was refused is not named in <code>paths</code>, because an exclude that matched it
+would also match the deeper paths below it.</p>
+<h3 id="site-code" class="tsd-anchor-link">Site Code<a href="#site-code" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p><code>planCodeArchive(transport, site, options?)</code> plans the code of one Drupal site, laid out as an upload
+of the project. It archives <code>modules</code>, <code>themes</code>, <code>profiles</code> and <code>libraries</code> under the docroot, the same
+directories under <code>sites/&lt;name&gt;/</code> for each name in <code>siteDirs</code> and the two Composer files. It leaves
+<code>vendor/</code> and core out, because the target installs them from <code>composer.lock</code>.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">planCodeArchive</span><span class="hl-1">, </span><span class="hl-4">readOnlyTransport</span><span class="hl-1">, </span><span class="hl-3">type</span><span class="hl-1"> </span><span class="hl-4">Transport</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/migrate&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">transport</span><span class="hl-1">: </span><span class="hl-7">Transport</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">code</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">planCodeArchive</span><span class="hl-1">(</span><span class="hl-0">readOnlyTransport</span><span class="hl-1">(</span><span class="hl-4">transport</span><span class="hl-1">), {</span><br/><span class="hl-1">	</span><span class="hl-4">docroot:</span><span class="hl-1"> </span><span class="hl-2">&#39;/var/www/site/web&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">composerRoot:</span><span class="hl-1"> </span><span class="hl-2">&#39;/var/www/site&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">siteDirs:</span><span class="hl-1"> [</span><span class="hl-2">&#39;default&#39;</span><span class="hl-1">]</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">code</span><span class="hl-1">.</span><span class="hl-4">command</span><span class="hl-1">, </span><span class="hl-4">code</span><span class="hl-1">.</span><span class="hl-4">skipped</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p><code>composerRoot</code> is the directory that holds <code>composer.json</code>. It is the docroot or its parent. When it is
+<code>null</code>, the docroot is used. The archive paths are prefixed with the docroot's place under that root,
+so the archive looks like the project.</p>
+<h2 id="read-only-allow-list" class="tsd-anchor-link">Read-Only Allow-List<a href="#read-only-allow-list" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Every remote command the planner builds is checked against a list before it runs.
+<code>readOnlyTransport(inner)</code> wraps a <code>Transport</code>. It calls <code>refuseRemote</code> on each command, and throws
+before the command reaches the host when the check refuses it. The refusal raises <code>UnsupportedFeature</code>
+and names the reason and the command.</p>
+<p><code>refuseRemote(command)</code> returns the reason a command is refused, or <code>null</code> when it only reads. The
+rule is a list, not a filter: a command passes only when every segment is a program and a form the
+list names. A form the list does not name is refused, even when it looks harmless.</p>
+<p>These are the programs the list allows, with the forms it allows:</p>
+<table>
+<thead>
+<tr>
+<th>Program</th>
+<th>Allowed forms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cd</code></td>
+<td>One absolute path, only as the first segment</td>
+</tr>
+<tr>
+<td><code>ls</code></td>
+<td>One directory: web server config, a <code>sites</code> directory or a <code>vendor/bin</code> directory</td>
+</tr>
+<tr>
+<td><code>cat</code></td>
+<td>The settings files, <code>composer.lock</code>, <code>.htaccess</code> copies and web server config files</td>
+</tr>
+<tr>
+<td><code>find</code></td>
+<td>Fixed forms with an absolute path, such as <code>-type f</code>, <code>-maxdepth 0 -type d</code>, and <code>-print0</code> forms</td>
+</tr>
+<tr>
+<td><code>tar</code></td>
+<td>A create to stdout, with <code>-</code> as the archive, and the excludes and paths the planner names</td>
+</tr>
+<tr>
+<td><code>readlink</code></td>
+<td><code>-f</code> with one absolute path</td>
+</tr>
+<tr>
+<td><code>du</code></td>
+<td><code>-sk</code> with one absolute path</td>
+</tr>
+<tr>
+<td><code>wc</code></td>
+<td><code>-l</code> only, and only after <code>find</code></td>
+</tr>
+<tr>
+<td><code>php</code></td>
+<td><code>-v</code> or <code>-m</code></td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td><code>-u</code></td>
+</tr>
+<tr>
+<td><code>redis-cli</code></td>
+<td><code>--scan</code>, or the one fixed script that reads the app keys</td>
+</tr>
+<tr>
+<td><code>runuser</code></td>
+<td><code>-u &lt;user&gt; -- &lt;project drush&gt;</code> with a read-only drush subcommand</td>
+</tr>
+<tr>
+<td><code>drush</code></td>
+<td><code>--version</code>, <code>status</code>, <code>pm:list</code>, <code>sql:query</code> with a single <code>SELECT</code>, <code>sql:dump</code> without a result file</td>
+</tr>
+</tbody>
+</table>
+<p>Segments join with <code>&amp;&amp;</code>. A pipe is allowed in one place only: <code>find ... | wc -l</code>.</p>
+<p><code>shellWords(command)</code> splits a command into words and returns <code>null</code> for anything a shell reads with
+a second meaning. Redirection, separators, command substitution, a background <code>&amp;</code>, a single quote,
+a backslash outside double quotes and a glob character all return <code>null</code>, and the check refuses them.</p>
+<p>The list is the only path to the host. Code that builds a command must go through a function this
+page names, or pass its command through <code>readOnlyTransport</code>. A command the list does not know is
+refused, and the caller sees the reason.</p>
+<h2 id="limits" class="tsd-anchor-link">Limits<a href="#limits" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li>The planner runs <code>find</code> and <code>readlink</code> on the source host for each path and each link. A large
+tree takes one command for each of them.</li>
+<li>A skipped path whose name holds <code>*</code>, <code>?</code>, <code>[</code> or <code>]</code> cannot be excluded, because tar reads the name
+as a pattern. The planner raises <code>UnsupportedFeature</code> for it.</li>
+<li>A name with a double quote, a backslash, a dollar sign, a backtick or a newline cannot be named on
+the host. The planner raises <code>UnsupportedFeature</code> and asks the caller to rename the file.</li>
+</ul>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/repair.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Repair</span><span class="docs-pager-desc">Find what a tree needs before it is built, installed or delivered, and apply the fixes that need no judgment.</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_worktree.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Working Copies</span><span class="docs-pager-desc">Write trees to disk, and clone, fetch and update a git checkout without native git.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#archive-planning">Archive Planning</a></li><li class="docs-toc-h3"><a href="#site-code">Site Code</a></li><li class="docs-toc-h2"><a href="#read-only-allow-list">Read-Only Allow-List</a></li><li class="docs-toc-h2"><a href="#limits">Limits</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
