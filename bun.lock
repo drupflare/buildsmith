@@ -18,6 +18,7 @@
       },
       "devDependencies": {
         "@cloudflare/workers-types": "^5.20260811.1",
+        "@drupflare/durabledb": "^1.1.1",
         "@rolldown/workerd": "0.1.0",
         "@types/node": "^26.6.12",
         "@types/semver": "^7.8.0",
@@ -66,6 +67,10 @@
     "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261208.1", "", {}, "sha512-ydbxtJZ76JPAYAOsziih9KRqm3V+e7/qdKwPu7hl3yaEbINqwM+QzdzT9Y1o5hhEgUEZANtF2BjCYrFJCZt38w=="],
 
     "@drupflare/anachron": ["@drupflare/anachron@0.3.1", "", {}, "sha512-v4wU+wIWO5aju95J4aUrt8AZyPZHqPpvGNIExufjqmDOfQFXSH+KBLMwglhiblJFOjd9ez0JYGZYmUxgUPN6KQ=="],
+
+    "@drupflare/cartridge": ["@drupflare/cartridge@1.0.1", "", { "dependencies": { "fflate": "^0.8.3", "fzstd": "^0.1.1" } }, "sha512-LeEpsP/zQ/ms9LSRTcvVYD4L5jgCiQD89WRO3/kdEQG4zxwmZln8RoQTM5S29yA9iU773wTrXgNHMklIP2xb4g=="],
+
+    "@drupflare/durabledb": ["@drupflare/durabledb@1.1.1", "", { "dependencies": { "@drupflare/cartridge": "^1.0.0" } }, "sha512-tOi1rlrKWHuuJBWtM/d7dQj4PubbAJ7nRgdjhZ1O7rOXw6EOt1/LVzcm71y1oNz3lyFy2227C6MVGbc0PwCZ9w=="],
 
     "@drupflare/untarl": ["@drupflare/untarl@0.2.0", "", {}, "sha512-ha6gHQMfhZl8kxvrWeIiGtBq17wG61QOTZlNPypLTMc4/11exQyxFvrtjfKtTT13NzBaWqrKXfs8MNryFpQ9jg=="],
 
@@ -242,6 +247,8 @@
     "fflate": ["fflate@0.8.4", "", {}, "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="],
 
     "fsevents": ["fsevents@2.3.3", "", { "os": "darwin", "hasInstallScript": true }, "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw=="],
+
+    "fzstd": ["fzstd@0.1.1", "", {}, "sha512-dkuVSOKKwh3eas5VkJy1AW1vFpet8TA/fGmVA5krThl8YcOVE/8ZIoEA1+U1vEn5ckxxhLirSdY837azmbaNHA=="],
 
     "github-slugger": ["github-slugger@2.0.0", "", {}, "sha512-IaOQ9puYtjrkq7Y0Ygl9KDZnrf/aiUJYUpVf89y8kyaxbRG7Y1SrX/jaumrv81vc61+kiMempujsM3Yw7w5qcw=="],
 

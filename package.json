@@ -20,6 +20,7 @@
 		"./hosts/cloudflare": "./src/hosts/cloudflare/index.ts",
 		"./hosts/cloudflare/bake-tasks": "./src/hosts/cloudflare/bake-tasks.ts",
 		"./hosts/cloudflare/lanes": "./src/hosts/cloudflare/lanes.ts",
+		"./hosts/cloudflare/unpack": "./src/hosts/cloudflare/unpack.ts",
 		"./engine": "./src/engine/index.ts",
 		"./project": "./src/project/index.ts",
 		"./repair": "./src/repair/index.ts",
@@ -93,6 +94,7 @@
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20260811.1",
+		"@drupflare/durabledb": "^1.1.1",
 		"@rolldown/workerd": "0.1.0",
 		"@types/node": "^26.6.12",
 		"@types/semver": "^7.8.0",
