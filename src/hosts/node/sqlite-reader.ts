@@ -5,13 +5,15 @@ import { DatabaseSync } from 'node:sqlite';
 import type { SqlReader, SqlValue } from '../../bake/sql';
 
 /**
- * Opens the bytes of a SQLite database for {@link SqlReader}. They go to a temporary file, which
- * `close` removes.
+ * Opens a SQLite database for {@link SqlReader}, from its path or its bytes. A path is read in
+ * place with its `-wal` file; bytes go to a temporary file, which `close` removes.
  */
-export async function openSqliteReader(bytes: Uint8Array): Promise<SqlReader & { close(): void }> {
-	const dir = await mkdtemp(join(tmpdir(), 'buildsmith-db-'));
-	const path = join(dir, 'site.sqlite');
-	await writeFile(path, bytes);
+export async function openSqliteReader(
+	source: Uint8Array | string
+): Promise<SqlReader & { close(): void }> {
+	const dir = typeof source === 'string' ? null : await mkdtemp(join(tmpdir(), 'buildsmith-db-'));
+	const path = dir === null ? (source as string) : join(dir, 'site.sqlite');
+	if (dir !== null) await writeFile(path, source as Uint8Array);
 	const db = new DatabaseSync(path, { readOnly: true });
 	return {
 		query(sql) {
@@ -21,7 +23,7 @@ export async function openSqliteReader(bytes: Uint8Array): Promise<SqlReader & {
 		},
 		close() {
 			db.close();
-			void rm(dir, { recursive: true, force: true });
+			if (dir !== null) void rm(dir, { recursive: true, force: true });
 		}
 	};
 }

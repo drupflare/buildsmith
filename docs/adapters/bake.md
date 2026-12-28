@@ -422,6 +422,27 @@ a full or short commit ID. `hydrateWorker(dir, options)` installs what a fresh w
 
 A bake runs code from the worker checkout. Bake only refs you trust.
 
+### Repack and Check a Checkout
+
+Two functions from `@drupflare/buildsmith/hosts/node` work on a hydrated worker checkout.
+
+```ts
+import { checkPackSecrets, repackDrupalSql } from '@drupflare/buildsmith/hosts/node';
+
+const report = await repackDrupalSql(process.cwd());
+console.log(report.written.length, report.removed.length);
+
+const { found } = await checkPackSecrets(process.cwd());
+if (found.length > 0) process.exit(1);
+```
+
+`repackDrupalSql(root)` rebuilds `assets/drupal-sql`, the statements a new site replays, from
+`assets/drupal/site.sqlite`. Run it after changing that database. It reads the database in place, so
+writes still in the `-wal` file are included.
+
+`checkPackSecrets(root)` searches every file in the checkout's built packs for a Drupal hash salt.
+It throws when the checkout holds no pack, so a missing build is never reported as clean.
+
 ## Certified Builds
 
 A certified build is a payload tarball for one lane, built ahead of time, so a deploy runs no PHP.

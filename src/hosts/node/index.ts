@@ -1,4 +1,5 @@
 export { bakeBooted, type BookedOptions, type BookedResult } from './bake-booted';
+export * from './checkout';
 export * from './db-exporter';
 export * from './git-worktree';
 export * from './interp-bundle';
