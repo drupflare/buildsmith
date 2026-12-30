@@ -1,6 +1,6 @@
 {
 	"name": "@drupflare/buildsmith",
-	"version": "0.2.1",
+	"version": "0.3.0",
 	"type": "module",
 	"description": "Dependency resolution and Artifact management for Cloudflare Workers.",
 	"license": "AGPL-3.0-only",
@@ -9,6 +9,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./core": "./src/core/index.ts",
+		"./frameworks": "./src/frameworks/index.ts",
 		"./storage": "./src/storage/index.ts",
 		"./archive": "./src/archive/index.ts",
 		"./bake": "./src/bake/index.ts",
