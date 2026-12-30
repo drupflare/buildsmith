@@ -1,0 +1,187 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Git Edits | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li></ul><p class="docs-section" id="docs-section-1-0">Hosts</p><ul aria-labelledby="docs-section-1-0"><li><a href="../documents/adapters_hosts_memory.html">Memory Host</a></li><li><a href="../documents/adapters_hosts_persistent.html">Persistent Hosts</a></li><li><a href="../documents/adapters_hosts_isolate.html">Isolate Runner</a></li><li><a href="../documents/adapters_hosts_compression.html">Compression</a></li></ul><p class="docs-section" id="docs-section-1-1">Git</p><ul aria-labelledby="docs-section-1-1"><li><a href="../documents/adapters_git_http.html">Git over HTTP</a></li><li><a href="../documents/adapters_git_edits.html" aria-current="page">Git Edits</a></li><li><a href="../documents/adapters_git_providers.html">Git Providers</a></li><li><a href="../documents/adapters_git_worktree.html">Working Copies</a></li></ul><p class="docs-section" id="docs-section-1-2">Composer</p><ul aria-labelledby="docs-section-1-2"><li><a href="../documents/adapters_composer_composer.html">Composer</a></li><li><a href="../documents/adapters_composer_repositories.html">Repositories</a></li><li><a href="../documents/adapters_composer_solver.html">Solver</a></li><li><a href="../documents/adapters_composer_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer_project.html">Composer Projects</a></li><li><a href="../documents/adapters_composer_add-packages.html">Add Packages</a></li></ul><p class="docs-section" id="docs-section-1-3">CMS</p><ul aria-labelledby="docs-section-1-3"><li><a href="../documents/adapters_cms_drupal.html">Drupal</a></li><li><a href="../documents/adapters_cms_split-install.html">Split Installs</a></li><li><a href="../documents/adapters_cms_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_cms_joomla.html">Joomla</a></li><li><a href="../documents/adapters_cms_projects.html">Drupal Projects</a></li></ul><p class="docs-section" id="docs-section-1-4">Build</p><ul aria-labelledby="docs-section-1-4"><li><a href="../documents/adapters_build_php.html">PHP Runner</a></li><li><a href="../documents/adapters_build_npm.html">npm</a></li><li><a href="../documents/adapters_build_build-script.html">Build Script</a></li><li><a href="../documents/adapters_build_bake.html">Bake</a></li><li><a href="../documents/adapters_build_vite.html">Vite Themes</a></li><li><a href="../documents/adapters_build_reuse.html">Reuse</a></li><li><a href="../documents/adapters_build_libraries.html">Libraries</a></li></ul><p class="docs-section" id="docs-section-1-5">Sites</p><ul aria-labelledby="docs-section-1-5"><li><a href="../documents/adapters_site_site-access.html">Site Access</a></li><li><a href="../documents/adapters_site_archives.html">Archives</a></li><li><a href="../documents/adapters_site_database.html">Database Dumps</a></li><li><a href="../documents/adapters_site_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_site_repair.html">Repair</a></li><li><a href="../documents/adapters_site_migrate.html">Migrate</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="git-edits" class="tsd-anchor-link">Git Edits<a href="#git-edits" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>The Git edit adapter changes files on a branch without a checkout. <code>applyChanges</code> turns a list of
+file changes into a new git tree. <code>commitChanges</code> reads a branch, applies the changes, creates a
+commit and pushes it. <code>pushCommit</code>, <code>queryRemoteHead</code> and <code>packStream</code> are the pieces
+<code>commitChanges</code> is built from, for a caller that assembles its own commit. Everything runs through
+<code>fetch</code>, so it works in a Worker, Node, Bun or a test.</p>
+<h2 id="file-changes" class="tsd-anchor-link">File Changes<a href="#file-changes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A <code>FileChange</code> is one of four kinds. Changes apply in order, and each one sees the effect of the
+changes before it.</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Fields</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>write</code></td>
+<td><code>path</code>, <code>content</code>, <code>mode</code></td>
+<td>Creates or replaces a file. An existing file keeps its mode unless <code>mode</code> is given.</td>
+</tr>
+<tr>
+<td><code>delete</code></td>
+<td><code>path</code></td>
+<td>Removes a file</td>
+</tr>
+<tr>
+<td><code>rename</code></td>
+<td><code>from</code>, <code>to</code></td>
+<td>Moves a file and keeps its blob and mode</td>
+</tr>
+<tr>
+<td><code>chmod</code></td>
+<td><code>path</code>, <code>mode</code></td>
+<td>Sets <code>100644</code> or <code>100755</code> on a file and keeps its blob</td>
+</tr>
+</tbody>
+</table>
+<p><code>mode</code> takes <code>100644</code> or <code>100755</code>. A write over a symlink or submodule entry replaces it with a
+regular file. Rename and chmod refuse those entries.</p>
+<p><code>applyChanges(base, changes, options?)</code> takes a <code>GitBaseTree</code> with the root tree ID and the tree
+entries it has read. It returns <code>{ noop, root, objects }</code>, where <code>objects</code> holds the new blobs and
+trees ready to write. The last object is the root tree.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">applyChanges</span><span class="hl-1">, </span><span class="hl-4">fetchTree</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/git&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;economy&#39;</span><span class="hl-1">));</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">fetched</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">fetchTree</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">remote:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://github.com/drupflare/buildsmith.git&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">ref:</span><span class="hl-1"> </span><span class="hl-2">&#39;master&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">host</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">meter</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">paths:</span><span class="hl-1"> []</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">applied</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">applyChanges</span><span class="hl-1">({ </span><span class="hl-4">root:</span><span class="hl-1"> </span><span class="hl-4">fetched</span><span class="hl-1">.</span><span class="hl-4">tree</span><span class="hl-1">, </span><span class="hl-4">trees:</span><span class="hl-1"> </span><span class="hl-4">fetched</span><span class="hl-1">.</span><span class="hl-4">trees</span><span class="hl-1"> }, [</span><br/><span class="hl-1">	{ </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;write&#39;</span><span class="hl-1">, </span><span class="hl-4">path:</span><span class="hl-1"> </span><span class="hl-2">&#39;NOTES.md&#39;</span><span class="hl-1">, </span><span class="hl-4">content:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">TextEncoder</span><span class="hl-1">().</span><span class="hl-0">encode</span><span class="hl-1">(</span><span class="hl-2">&#39;# Notes</span><span class="hl-10">\n</span><span class="hl-2">&#39;</span><span class="hl-1">) }</span><br/><span class="hl-1">]);</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">applied</span><span class="hl-1">.</span><span class="hl-4">noop</span><span class="hl-1">, </span><span class="hl-4">applied</span><span class="hl-1">.</span><span class="hl-4">root</span><span class="hl-1">, </span><span class="hl-4">applied</span><span class="hl-1">.</span><span class="hl-4">objects</span><span class="hl-1">.</span><span class="hl-4">length</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Pass <code>expectedBlobs</code> in the options to guard against a concurrent write. It maps a path to the blob
+ID the caller read. A path whose current blob differs fails with <code>Conflict</code>.</p>
+<h3 id="refusals" class="tsd-anchor-link">Refusals<a href="#refusals" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PolicyDenied</code></td>
+<td>A path is absolute, holds a backslash or NUL, has an empty, <code>.</code> or <code>..</code> segment, or names a <code>.git</code> entry. Also a file where a directory must go, a directory at a file path, a rename onto an existing path, and two paths that differ only by case</td>
+</tr>
+<tr>
+<td><code>Unsatisfiable</code></td>
+<td>A delete, chmod or rename names a path that is missing or is a directory</td>
+</tr>
+<tr>
+<td><code>UnsupportedFeature</code></td>
+<td>A rename or chmod targets a symlink or submodule</td>
+</tr>
+<tr>
+<td><code>Conflict</code></td>
+<td>An <code>expectedBlobs</code> entry no longer matches the file. The error is retry safe after a fresh read</td>
+</tr>
+<tr>
+<td><code>TypeError</code></td>
+<td>A rename whose <code>from</code> and <code>to</code> are the same path</td>
+</tr>
+</tbody>
+</table>
+<p>A change set that leaves the tree ID unchanged returns <code>noop: true</code>, an empty <code>objects</code> list and
+the base root. Writing the same bytes to a file counts as no change.</p>
+<h2 id="committing-a-change-set" class="tsd-anchor-link">Committing a Change Set<a href="#committing-a-change-set" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>commitChanges</code> runs the whole sequence on one branch: it reads the branch, applies the changes,
+creates the commit and pushes it.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">commitChanges</span><span class="hl-1">, </span><span class="hl-4">queryRemoteHead</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/git&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">remote</span><span class="hl-1"> = </span><span class="hl-2">&#39;https://github.com/drupflare/buildsmith.git&#39;</span><span class="hl-1">;</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;economy&#39;</span><span class="hl-1">));</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">head</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">queryRemoteHead</span><span class="hl-1">(</span><span class="hl-4">remote</span><span class="hl-1">, </span><span class="hl-2">&#39;master&#39;</span><span class="hl-1">, { </span><span class="hl-4">host</span><span class="hl-1">, </span><span class="hl-4">meter</span><span class="hl-1"> });</span><br/><span class="hl-3">if</span><span class="hl-1"> (!</span><span class="hl-4">head</span><span class="hl-1">) </span><span class="hl-3">throw</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">Error</span><span class="hl-1">(</span><span class="hl-2">&#39;the branch does not exist&#39;</span><span class="hl-1">);</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">result</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">commitChanges</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">remote</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">request:</span><span class="hl-1"> {</span><br/><span class="hl-1">		</span><span class="hl-4">branch:</span><span class="hl-1"> </span><span class="hl-2">&#39;master&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">		</span><span class="hl-4">expectedHead:</span><span class="hl-1"> </span><span class="hl-4">head</span><span class="hl-1">,</span><br/><span class="hl-1">		</span><span class="hl-4">message:</span><span class="hl-1"> </span><span class="hl-2">&#39;docs: add the build notes&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">		</span><span class="hl-4">author:</span><span class="hl-1"> { </span><span class="hl-4">name:</span><span class="hl-1"> </span><span class="hl-2">&#39;Build Bot&#39;</span><span class="hl-1">, </span><span class="hl-4">email:</span><span class="hl-1"> </span><span class="hl-2">&#39;build@example.com&#39;</span><span class="hl-1">, </span><span class="hl-4">date:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">Date</span><span class="hl-1">() },</span><br/><span class="hl-1">		</span><span class="hl-4">changes:</span><span class="hl-1"> [</span><br/><span class="hl-1">			{ </span><span class="hl-4">kind:</span><span class="hl-1"> </span><span class="hl-2">&#39;write&#39;</span><span class="hl-1">, </span><span class="hl-4">path:</span><span class="hl-1"> </span><span class="hl-2">&#39;NOTES.md&#39;</span><span class="hl-1">, </span><span class="hl-4">content:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">TextEncoder</span><span class="hl-1">().</span><span class="hl-0">encode</span><span class="hl-1">(</span><span class="hl-2">&#39;# Notes</span><span class="hl-10">\n</span><span class="hl-2">&#39;</span><span class="hl-1">) }</span><br/><span class="hl-1">		]</span><br/><span class="hl-1">	},</span><br/><span class="hl-1">	</span><span class="hl-4">host</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">meter</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">commit</span><span class="hl-1">, </span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">commits</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>The request needs an author. Without <code>author.date</code>, the host needs a <code>clock</code>, which returns
+milliseconds. The commit's author and committer are the same person, and its time zone is <code>+0000</code>.</p>
+<p><code>commitChanges</code> fetches the branch's tree objects without any blob bytes, and untouched entries
+are reused by ID. The fetched head must equal <code>expectedHead</code>, and the push checks it again. The
+result is <code>{ commit, tree, commits }</code>. <code>commits</code> holds the new commit ID, or an empty list for a
+no-op.</p>
+<h2 id="pushing-commits" class="tsd-anchor-link">Pushing Commits<a href="#pushing-commits" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>pushCommit</code> sends one commit and the objects it needs to a branch over smart HTTP receive-pack.
+The server compares the old value atomically, so a push is a direct update from <code>expectedHead</code> to
+the new commit. It never forces a branch and never deletes one.</p>
+<p><code>packStream(objects, { meter })</code> builds the pack that <code>pushCommit</code> sends. It returns a <code>stream</code> and
+a <code>bytes()</code> count. The pack holds undeltified objects with a SHA-1 trailer. Each object is deflated
+as the stream pulls it, and each emitted byte counts against the transfer budget.</p>
+<p><code>queryRemoteHead(remote, branch, options)</code> returns the commit a branch points at, or <code>undefined</code>
+when the branch is absent.</p>
+<table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Error</th>
+<th>Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The branch is not at <code>expectedHead</code>, or the server refused the update as a ref race</td>
+<td><code>Conflict</code></td>
+<td>Fetch the branch, rebase the change and commit again</td>
+</tr>
+<tr>
+<td>A hook or permission refusal. The server text is in <code>detail.server</code></td>
+<td><code>PolicyDenied</code></td>
+<td>Ask the host to allow the push</td>
+</tr>
+<tr>
+<td>The remote could not unpack the pack</td>
+<td><code>IntegrityMismatch</code></td>
+<td>Rebuild the commit and push again</td>
+</tr>
+<tr>
+<td>The connection drops after the body is sent, or the server answers with an unexpected status</td>
+<td><code>NetworkFailure</code></td>
+<td>Call <code>queryRemoteHead</code> to see what the branch holds. <code>detail.outcome</code> is <code>unknown</code></td>
+</tr>
+<tr>
+<td>The server answers 401</td>
+<td><code>AuthRequired</code></td>
+<td>Lease a credential with write access</td>
+</tr>
+<tr>
+<td>The server answers 403</td>
+<td><code>PolicyDenied</code></td>
+<td>Check the credential's access to the repository</td>
+</tr>
+</tbody>
+</table>
+<p>A <code>Conflict</code> is retry safe. An unknown outcome is not, so read the branch before writing again.</p>
+<h2 id="rolling-back-a-commit" class="tsd-anchor-link">Rolling Back a Commit<a href="#rolling-back-a-commit" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>rollbackCommit</code> pushes a new commit whose tree equals the tree of an earlier commit. The new
+commit sits on top of the commit it undoes. The branch is never forced, and no history is
+rewritten.</p>
+<p>Pass the commit to undo as <code>pushed</code> and the commit to restore as <code>parent</code>. The parent is usually
+the head the edit started from. The function reads the branch head before it writes anything:</p>
+<ul>
+<li>When the head is <code>parent</code>, the edit never landed. The result is <code>{ commit: parent, commits: [] }</code>
+and nothing is written.</li>
+<li>When the head is neither <code>pushed</code> nor <code>parent</code>, the function throws <code>Conflict</code> and writes
+nothing. Read the branch, decide again and retry.</li>
+<li>When the head is <code>pushed</code>, the file differences between the two trees go to <code>provider.commit</code>
+with <code>pushed</code> as the expected head.</li>
+</ul>
+<p>The head check also settles an unknown outcome. If an earlier commit failed with
+<code>detail.outcome</code> set to <code>'unknown'</code>, call <code>rollbackCommit</code> with the same ids. It reads the head
+before it writes.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createGitHubProvider</span><span class="hl-1">, </span><span class="hl-4">rollbackCommit</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/git&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">ctx</span><span class="hl-1"> = {</span><br/><span class="hl-1">	</span><span class="hl-4">host</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">meter:</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;economy&#39;</span><span class="hl-1">)),</span><br/><span class="hl-1">	</span><span class="hl-0">allowRemote</span><span class="hl-4">:</span><span class="hl-1"> () </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-5">true</span><br/><span class="hl-1">};</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">provider</span><span class="hl-1"> = </span><span class="hl-0">createGitHubProvider</span><span class="hl-1">({ </span><span class="hl-4">repo:</span><span class="hl-1"> </span><span class="hl-2">&#39;drupflare/buildsmith&#39;</span><span class="hl-1"> });</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">pushed</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-4">provider</span><span class="hl-1">.</span><span class="hl-0">head</span><span class="hl-1">(</span><span class="hl-2">&#39;master&#39;</span><span class="hl-1">, </span><span class="hl-4">ctx</span><span class="hl-1">);</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">parent</span><span class="hl-1"> = </span><span class="hl-2">&#39;0123456789abcdef0123456789abcdef01234567&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">rolled</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">rollbackCommit</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">remote:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://github.com/drupflare/buildsmith.git&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">provider</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">ctx</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">blobs:</span><span class="hl-1"> </span><span class="hl-4">host</span><span class="hl-1">.</span><span class="hl-4">blobs</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">branch:</span><span class="hl-1"> </span><span class="hl-2">&#39;master&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">pushed</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">parent</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">author:</span><span class="hl-1"> { </span><span class="hl-4">name:</span><span class="hl-1"> </span><span class="hl-2">&#39;Build Bot&#39;</span><span class="hl-1">, </span><span class="hl-4">email:</span><span class="hl-1"> </span><span class="hl-2">&#39;build@example.com&#39;</span><span class="hl-1"> }</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">rolled</span><span class="hl-1">.</span><span class="hl-4">commit</span><span class="hl-1">, </span><span class="hl-4">rolled</span><span class="hl-1">.</span><span class="hl-4">commits</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p>The rollback reads both trees and the bytes of every file it restores, so <code>remote</code> must be an
+https clone URL with no credentials in it. The host supplies the credentials. <code>author</code> is needed
+for a plain https remote, because <code>commitChanges</code> requires one. Providers that create the commit
+through their API use their own identity.</p>
+<p>A commit request holds regular files only. A rollback that must restore a symlink or submodule
+fails with <code>UnsupportedFeature</code> before any write. Restore that path with native git.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_git_http.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Git over HTTP</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_git_providers.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Git Providers</span><span class="docs-pager-desc">Commit through GitHub, GitLab, Cloudflare Artifacts or any https remote.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#file-changes">File Changes</a></li><li class="docs-toc-h3"><a href="#refusals">Refusals</a></li><li class="docs-toc-h2"><a href="#committing-a-change-set">Committing a Change Set</a></li><li class="docs-toc-h2"><a href="#pushing-commits">Pushing Commits</a></li><li class="docs-toc-h2"><a href="#rolling-back-a-commit">Rolling Back a Commit</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

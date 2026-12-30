@@ -1,0 +1,217 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Composer | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li></ul><p class="docs-section" id="docs-section-1-0">Hosts</p><ul aria-labelledby="docs-section-1-0"><li><a href="../documents/adapters_hosts_memory.html">Memory Host</a></li><li><a href="../documents/adapters_hosts_persistent.html">Persistent Hosts</a></li><li><a href="../documents/adapters_hosts_isolate.html">Isolate Runner</a></li><li><a href="../documents/adapters_hosts_compression.html">Compression</a></li></ul><p class="docs-section" id="docs-section-1-1">Git</p><ul aria-labelledby="docs-section-1-1"><li><a href="../documents/adapters_git_http.html">Git over HTTP</a></li><li><a href="../documents/adapters_git_edits.html">Git Edits</a></li><li><a href="../documents/adapters_git_providers.html">Git Providers</a></li><li><a href="../documents/adapters_git_worktree.html">Working Copies</a></li></ul><p class="docs-section" id="docs-section-1-2">Composer</p><ul aria-labelledby="docs-section-1-2"><li><a href="../documents/adapters_composer_composer.html" aria-current="page">Composer</a></li><li><a href="../documents/adapters_composer_repositories.html">Repositories</a></li><li><a href="../documents/adapters_composer_solver.html">Solver</a></li><li><a href="../documents/adapters_composer_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer_project.html">Composer Projects</a></li><li><a href="../documents/adapters_composer_add-packages.html">Add Packages</a></li></ul><p class="docs-section" id="docs-section-1-3">CMS</p><ul aria-labelledby="docs-section-1-3"><li><a href="../documents/adapters_cms_drupal.html">Drupal</a></li><li><a href="../documents/adapters_cms_split-install.html">Split Installs</a></li><li><a href="../documents/adapters_cms_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_cms_joomla.html">Joomla</a></li><li><a href="../documents/adapters_cms_projects.html">Drupal Projects</a></li></ul><p class="docs-section" id="docs-section-1-4">Build</p><ul aria-labelledby="docs-section-1-4"><li><a href="../documents/adapters_build_php.html">PHP Runner</a></li><li><a href="../documents/adapters_build_npm.html">npm</a></li><li><a href="../documents/adapters_build_build-script.html">Build Script</a></li><li><a href="../documents/adapters_build_bake.html">Bake</a></li><li><a href="../documents/adapters_build_vite.html">Vite Themes</a></li><li><a href="../documents/adapters_build_reuse.html">Reuse</a></li><li><a href="../documents/adapters_build_libraries.html">Libraries</a></li></ul><p class="docs-section" id="docs-section-1-5">Sites</p><ul aria-labelledby="docs-section-1-5"><li><a href="../documents/adapters_site_site-access.html">Site Access</a></li><li><a href="../documents/adapters_site_archives.html">Archives</a></li><li><a href="../documents/adapters_site_database.html">Database Dumps</a></li><li><a href="../documents/adapters_site_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_site_repair.html">Repair</a></li><li><a href="../documents/adapters_site_migrate.html">Migrate</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="composer" class="tsd-anchor-link">Composer<a href="#composer" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>The Composer adapter reads a <code>composer.lock</code>, installs its packages into a tree the way Composer
+does, and generates the files Composer writes into <code>vendor/</code>. It reads and writes no files itself.
+You pass in the parsed lock and the root <code>composer.json</code>, and you get back a tree and file text to
+add to it.</p>
+<h2 id="lock" class="tsd-anchor-link">Lock<a href="#lock" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>parseLock(input)</code> reads a lock from its text or from a parsed object. It raises <code>LockMismatch</code> for
+malformed input and for a package listed twice, and <code>UnsupportedFeature</code> for a Composer 1 lock.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lockedPackages(lock, opts)</code></td>
+<td>The <code>packages</code> list, or <code>packages-dev</code> when <code>dev</code> is true</td>
+</tr>
+<tr>
+<td><code>lockIndex(lock)</code></td>
+<td>Every locked package keyed by name</td>
+</tr>
+<tr>
+<td><code>describeSkips(lock)</code></td>
+<td>The packages that install no files, with the reason for each</td>
+</tr>
+<tr>
+<td><code>contentHash(composerJson)</code></td>
+<td>The hash Composer stores as <code>content-hash</code></td>
+</tr>
+<tr>
+<td><code>isLockFresh(json, lock)</code></td>
+<td>Whether the lock matches the <code>composer.json</code>, with both hashes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="installing-a-lock" class="tsd-anchor-link">Installing a Lock<a href="#installing-a-lock" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>installLock</code> downloads each package archive, checks its digest, extracts it to the install path,
+applies that package's patches and returns the tree. <a href="getting-started.html">Getting Started</a> has a
+working call.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dev</code></td>
+<td>Installs <code>packages-dev</code> too. Default false</td>
+</tr>
+<tr>
+<td><code>allowRemote</code></td>
+<td>The host policy for downloads. Default <code>publicHttpsRemote</code></td>
+</tr>
+<tr>
+<td><code>known</code></td>
+<td>Digests from an earlier run, keyed <code>url#reference</code> for packages and <code>url#</code> for patches</td>
+</tr>
+<tr>
+<td><code>base</code></td>
+<td>An existing tree to modify</td>
+</tr>
+<tr>
+<td><code>pathSources</code></td>
+<td>Supplies the files of a <code>path</code> dist</td>
+</tr>
+<tr>
+<td><code>onEvent</code></td>
+<td>Receives a progress event for each step</td>
+</tr>
+<tr>
+<td><code>signal</code></td>
+<td>Cancels the install</td>
+</tr>
+</tbody>
+</table>
+<p>GitHub allows an anonymous client 60 API requests an hour, fewer than one Drupal project needs. A
+<code>zipball</code> URL on <code>api.github.com</code> that names a full commit is therefore fetched from
+<code>codeload.github.com</code>, where the API redirects. With a credential for <code>api.github.com</code>, the request
+stays on the API.</p>
+<p>A <code>zip</code> dist reads as a zip archive. A <code>tar</code>, <code>gzip</code> or <code>tgz</code> dist is sniffed: gzip data inflates
+and tar data reads as tar. Any other dist type raises <code>UnsupportedFeature</code>.</p>
+<p>A dist with a <code>shasum</code> is checked against it, and a mismatch raises <code>IntegrityMismatch</code>. A dist
+without one has its sha256 recorded in <code>known</code>, so a later run given the same map verifies the
+download against it.</p>
+<p>The result holds the tree and these lists:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>selected</code></td>
+<td>The packages written, with name, version, provenance and digest</td>
+</tr>
+<tr>
+<td><code>skipped</code></td>
+<td>The packages that install no files</td>
+</tr>
+<tr>
+<td><code>requiresExecution</code></td>
+<td>Plugins installed as files that still need PHP at install time</td>
+</tr>
+<tr>
+<td><code>patches</code></td>
+<td>Each patch as applied, failed or skipped</td>
+</tr>
+<tr>
+<td><code>known</code></td>
+<td>The digests learned in this run</td>
+</tr>
+<tr>
+<td><code>stats</code></td>
+<td>Requests, bytes, reused blobs, extracted archives and files</td>
+</tr>
+</tbody>
+</table>
+<p>When the lock contains <code>composer/installers</code>, packages with a framework type install to that
+framework's path even if the root <code>composer.json</code> does not require it.</p>
+<h2 id="install-paths" class="tsd-anchor-link">Install Paths<a href="#install-paths" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Composer chooses a package's install path from its type. <code>installPath(pkg, root, options)</code> returns
+the path relative to the project root, and <code>binLinks(pkg, root, options)</code> returns the links a
+package needs in <code>bin-dir</code>.</p>
+<p><code>INSTALLER_TYPES</code> maps each installer type to its framework and path template, <code>INSTALLER_FRAMEWORKS</code>
+names the frameworks, and <code>UNSUPPORTED_INSTALLERS</code> lists installers the package does not run, with
+the reason. The table covers 365 types across 96 frameworks. A type with no entry raises
+<code>UnsupportedFeature</code>. A path that is absolute, contains <code>..</code> or lands in <code>.git</code> raises
+<code>PolicyDenied</code>.</p>
+<h2 id="generated-files" class="tsd-anchor-link">Generated Files<a href="#generated-files" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>An install writes the package files. These generators produce the files that make them loadable.
+Each returns text for you to add to the tree.</p>
+<ul>
+<li><strong><code>generateInstalled</code></strong> returns <code>vendor/composer/installed.json</code> and <code>installed.php</code>. It takes
+the root project, the packages and whether dev packages are installed. <code>vendorDir</code> defaults to
+<code>vendor</code>.</li>
+<li><strong><code>generateAutoload</code></strong> returns a map from vendor-relative path to file text: <code>autoload.php</code>, the
+<code>composer/</code> autoload files and <code>InstalledVersions.php</code>. It raises <code>UnsupportedFeature</code> for an
+autoloader suffix that is not a plain identifier fragment, and <code>Unsatisfiable</code> when a classmap
+directory is missing from the tree.</li>
+<li><strong><code>generatePlatformCheck</code></strong> returns the PHP that checks the PHP version, the 64-bit requirement
+and each required extension, or <code>null</code> when there is nothing to check. <code>checkPlatform</code> is <code>true</code>
+for the full check or <code>'php-only'</code> for the PHP version alone.</li>
+<li><strong><code>applyScaffold</code></strong> copies and appends the files <code>drupal/core-composer-scaffold</code> writes, for the
+packages in the root's <code>allowed-packages</code>, and generates <code>autoload.php</code> and <code>autoload_runtime.php</code>
+in the web root. It reads each source through <code>read</code> and writes each target through <code>write</code>, and
+returns what it copied, appended and skipped. It raises <code>LockMismatch</code> for a missing source file
+and <code>PolicyDenied</code> for a path that leaves the project.</li>
+<li><strong><code>scanClasses(source, tokenize)</code></strong> returns the fully qualified names of the classes, interfaces,
+traits and enums in PHP source. You supply the tokenizer.</li>
+</ul>
+<h2 id="versions-and-constraints" class="tsd-anchor-link">Versions and Constraints<a href="#versions-and-constraints" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>parseConstraint</code> reads a Composer constraint and <code>satisfies(version, constraint)</code> answers <code>yes</code>,
+<code>no</code> or <code>unknown</code>. The grammar covers ranges, wildcards, tilde and caret, hyphen ranges, <code>||</code> and
+<code>,</code> groups, <code>dev-</code> branches, <code>as</code> aliases and stability flags. <code>unknown</code> means a clause could not
+be judged. <code>normalizeVersion</code>, <code>stabilityOf</code>, <code>isBranch</code> and <code>normalizeBranch</code> read a version
+string, and <code>compareNormalized</code> and <code>phpVersionCompare</code> order two normalized versions.</p>
+<h2 id="patches" class="tsd-anchor-link">Patches<a href="#patches" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>resolveComposerPatches</code> returns the patch set for a project. It reads the root's <code>extra.patches</code>,
+the file named by <code>patches-file</code>, each dependency's <code>extra.patches</code>, and the filters
+<code>ignore-dependency-patches</code>, <code>allowed-dependency-patches</code> and <code>patches-ignore</code>. A
+<code>patches.lock.json</code> you supply is the whole answer.</p>
+<p><code>checkPatchSet</code> checks a set against a policy's caps and its frozen-lock rule. <a href="security.html">Security</a>
+lists the patch refusals.</p>
+<h2 id="merge-plugin" class="tsd-anchor-link">Merge Plugin<a href="#merge-plugin" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>readMergePlugin(composerJson)</code> returns the <code>extra.merge-plugin</code> settings with the defaults of
+wikimedia/composer-merge-plugin applied. It returns undefined when the section is absent, and throws
+<code>UnsupportedFeature</code> when <code>include</code> or <code>require</code> is neither a string nor a list of strings.</p>
+<p><code>mergeIncludes(composerJson, files)</code> merges the included files into a copy of the root. <code>files</code> maps
+project-relative paths to their text. Each include pattern is a <code>glob()</code> pattern (<code>*</code>, <code>?</code>, <code>[...]</code>,
+no <code>**</code>), resolved against the directory of the file that names it. Files merge in alphabetical
+order within a pattern. With <code>recurse</code>, the merge sections of included files are followed. A file
+merges once, so a cycle ends.</p>
+<p>Sections merged are <code>require</code>, <code>require-dev</code> (with <code>merge-dev</code>), <code>conflict</code>, <code>provide</code>, <code>replace</code>
+(with <code>merge-replace</code>), <code>suggest</code>, <code>repositories</code>, <code>autoload</code>, <code>autoload-dev</code> (with <code>merge-dev</code>) and
+<code>extra</code> (with <code>merge-extra</code>). On a clash the root wins. A differing <code>require</code> constraint is a
+warning. With <code>replace</code> set, the included file wins. A <code>require</code> pattern that matches no file throws
+<code>LockMismatch</code>, and so does an included file that is not a JSON object.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">mergeIncludes</span><span class="hl-1">, </span><span class="hl-4">readMergePlugin</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/composer&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">root</span><span class="hl-1"> = {</span><br/><span class="hl-1">	</span><span class="hl-4">extra:</span><span class="hl-1"> { </span><span class="hl-2">&#39;merge-plugin&#39;</span><span class="hl-4">:</span><span class="hl-1"> { </span><span class="hl-4">include:</span><span class="hl-1"> [</span><span class="hl-2">&#39;modules/*/composer.json&#39;</span><span class="hl-1">] } },</span><br/><span class="hl-1">	</span><span class="hl-4">require:</span><span class="hl-1"> { </span><span class="hl-2">&#39;drupal/core-recommended&#39;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&#39;^11.0&#39;</span><span class="hl-1"> }</span><br/><span class="hl-1">};</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">files</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">Map</span><span class="hl-1">([[</span><span class="hl-2">&#39;modules/token/composer.json&#39;</span><span class="hl-1">, </span><span class="hl-2">&#39;{&quot;require&quot;: {&quot;drupal/token&quot;: &quot;^1.15&quot;}}&#39;</span><span class="hl-1">]]);</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-0">readMergePlugin</span><span class="hl-1">(</span><span class="hl-4">root</span><span class="hl-1">)?.</span><span class="hl-4">include</span><span class="hl-1">);</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">merged</span><span class="hl-1"> = </span><span class="hl-0">mergeIncludes</span><span class="hl-1">(</span><span class="hl-4">root</span><span class="hl-1">, </span><span class="hl-4">files</span><span class="hl-1">);</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">merged</span><span class="hl-1">.</span><span class="hl-4">composerJson</span><span class="hl-1">, </span><span class="hl-4">merged</span><span class="hl-1">.</span><span class="hl-4">merged</span><span class="hl-1">, </span><span class="hl-4">merged</span><span class="hl-1">.</span><span class="hl-4">warnings</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p><a href="adapters_composer_project.html">Composer Projects</a> runs this merge against the installed tree and installs what it adds.</p>
+<h2 id="loose-json" class="tsd-anchor-link">Loose JSON<a href="#loose-json" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>readJsonLoose(text, label)</code> parses a composer.json as written. When the text does not parse, it
+repairs the usual typos and parses again. The repairs are a byte-order mark, <code>//</code>, <code>#</code> and <code>/* */</code>
+comments, trailing commas before <code>}</code> or <code>]</code>, single-quoted strings and bare object keys. Each repair
+is one line that names its line number, and it returns <code>{ value, repairs }</code>. Nothing is evaluated.
+Input that still does not parse throws <code>UnsupportedFeature</code>, which names <code>label</code> and the line and
+column of the first character the grammar rejects.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">readJsonLoose</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/composer&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">loose</span><span class="hl-1"> = </span><span class="hl-0">readJsonLoose</span><span class="hl-1">(</span><br/><span class="hl-1">	</span><span class="hl-2">&quot;{ &#39;name&#39;: &#39;vendor/site&#39;, // the root</span><span class="hl-10">\n</span><span class="hl-2"> &#39;require&#39;: {}, }&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-2">&#39;composer.json&#39;</span><br/><span class="hl-1">);</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">loose</span><span class="hl-1">.</span><span class="hl-4">value</span><span class="hl-1">, </span><span class="hl-4">loose</span><span class="hl-1">.</span><span class="hl-4">repairs</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="metadata" class="tsd-anchor-link">Metadata<a href="#metadata" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>metadataUrl(name)</code> returns the registry metadata URL for a <code>vendor/name</code> package and raises
+<code>TypeError</code> for any other name. <code>expandMinified</code> expands the minified version records a registry
+returns.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_git_worktree.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Working Copies</span><span class="docs-pager-desc">Write trees to disk, and clone, fetch and update a git checkout without native git.</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_composer_repositories.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Repositories</span><span class="docs-pager-desc">Composer, Packagist, path, inline and Git package sources, and the repositories skipped.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#lock">Lock</a></li><li class="docs-toc-h2"><a href="#installing-a-lock">Installing a Lock</a></li><li class="docs-toc-h2"><a href="#install-paths">Install Paths</a></li><li class="docs-toc-h2"><a href="#generated-files">Generated Files</a></li><li class="docs-toc-h2"><a href="#versions-and-constraints">Versions and Constraints</a></li><li class="docs-toc-h2"><a href="#patches">Patches</a></li><li class="docs-toc-h2"><a href="#merge-plugin">Merge Plugin</a></li><li class="docs-toc-h2"><a href="#loose-json">Loose JSON</a></li><li class="docs-toc-h2"><a href="#metadata">Metadata</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

@@ -1,0 +1,281 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Solver | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li></ul><p class="docs-section" id="docs-section-1-0">Hosts</p><ul aria-labelledby="docs-section-1-0"><li><a href="../documents/adapters_hosts_memory.html">Memory Host</a></li><li><a href="../documents/adapters_hosts_persistent.html">Persistent Hosts</a></li><li><a href="../documents/adapters_hosts_isolate.html">Isolate Runner</a></li><li><a href="../documents/adapters_hosts_compression.html">Compression</a></li></ul><p class="docs-section" id="docs-section-1-1">Git</p><ul aria-labelledby="docs-section-1-1"><li><a href="../documents/adapters_git_http.html">Git over HTTP</a></li><li><a href="../documents/adapters_git_edits.html">Git Edits</a></li><li><a href="../documents/adapters_git_providers.html">Git Providers</a></li><li><a href="../documents/adapters_git_worktree.html">Working Copies</a></li></ul><p class="docs-section" id="docs-section-1-2">Composer</p><ul aria-labelledby="docs-section-1-2"><li><a href="../documents/adapters_composer_composer.html">Composer</a></li><li><a href="../documents/adapters_composer_repositories.html">Repositories</a></li><li><a href="../documents/adapters_composer_solver.html" aria-current="page">Solver</a></li><li><a href="../documents/adapters_composer_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer_project.html">Composer Projects</a></li><li><a href="../documents/adapters_composer_add-packages.html">Add Packages</a></li></ul><p class="docs-section" id="docs-section-1-3">CMS</p><ul aria-labelledby="docs-section-1-3"><li><a href="../documents/adapters_cms_drupal.html">Drupal</a></li><li><a href="../documents/adapters_cms_split-install.html">Split Installs</a></li><li><a href="../documents/adapters_cms_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_cms_joomla.html">Joomla</a></li><li><a href="../documents/adapters_cms_projects.html">Drupal Projects</a></li></ul><p class="docs-section" id="docs-section-1-4">Build</p><ul aria-labelledby="docs-section-1-4"><li><a href="../documents/adapters_build_php.html">PHP Runner</a></li><li><a href="../documents/adapters_build_npm.html">npm</a></li><li><a href="../documents/adapters_build_build-script.html">Build Script</a></li><li><a href="../documents/adapters_build_bake.html">Bake</a></li><li><a href="../documents/adapters_build_vite.html">Vite Themes</a></li><li><a href="../documents/adapters_build_reuse.html">Reuse</a></li><li><a href="../documents/adapters_build_libraries.html">Libraries</a></li></ul><p class="docs-section" id="docs-section-1-5">Sites</p><ul aria-labelledby="docs-section-1-5"><li><a href="../documents/adapters_site_site-access.html">Site Access</a></li><li><a href="../documents/adapters_site_archives.html">Archives</a></li><li><a href="../documents/adapters_site_database.html">Database Dumps</a></li><li><a href="../documents/adapters_site_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_site_repair.html">Repair</a></li><li><a href="../documents/adapters_site_migrate.html">Migrate</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="solver" class="tsd-anchor-link">Solver<a href="#solver" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>The solver picks one package version for each requirement in a project. It first fetches every
+package the requirements can reach, in parallel. Then it searches that set in memory and learns from
+each conflict, so it never tries the same dead end twice. Locked versions that still fit come first,
+and the newest versions after them. When no set of versions fits the declared requirements, it
+relaxes the requirements that block the target, solves again, and records each relaxation. <code>solve</code>
+returns the chosen packages with the reason for each. <code>writeLock</code> and
+<code>writeBuildsmithLock</code> turn the result into lock file text.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">packagist</span><span class="hl-1">, </span><span class="hl-4">solve</span><span class="hl-1">, </span><span class="hl-4">writeLock</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/composer&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;latency&#39;</span><span class="hl-1">));</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">composerJson</span><span class="hl-1"> = { </span><span class="hl-4">require:</span><span class="hl-1"> { </span><span class="hl-2">&#39;monolog/monolog&#39;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&#39;^3.0&#39;</span><span class="hl-1"> } };</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">result</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">solve</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">require:</span><span class="hl-1"> </span><span class="hl-4">composerJson</span><span class="hl-1">.</span><span class="hl-4">require</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">dev:</span><span class="hl-1"> </span><span class="hl-5">false</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">repositories:</span><span class="hl-1"> [</span><span class="hl-0">packagist</span><span class="hl-1">({ </span><span class="hl-4">host</span><span class="hl-1">, </span><span class="hl-4">meter</span><span class="hl-1"> })],</span><br/><span class="hl-1">	</span><span class="hl-4">platform:</span><span class="hl-1"> { </span><span class="hl-4">php:</span><span class="hl-1"> </span><span class="hl-2">&#39;8.3.0&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">	</span><span class="hl-4">meter</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">packages</span><span class="hl-1">.</span><span class="hl-0">map</span><span class="hl-1">((</span><span class="hl-4">pkg</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-2">`</span><span class="hl-5">${</span><span class="hl-4">pkg</span><span class="hl-8">.</span><span class="hl-4">name</span><span class="hl-5">}</span><span class="hl-2"> </span><span class="hl-5">${</span><span class="hl-4">pkg</span><span class="hl-8">.</span><span class="hl-4">version</span><span class="hl-5">}</span><span class="hl-2">`</span><span class="hl-1">));</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">lock</span><span class="hl-1"> = </span><span class="hl-0">writeLock</span><span class="hl-1">(</span><span class="hl-4">result</span><span class="hl-1">, </span><span class="hl-4">composerJson</span><span class="hl-1">, { </span><span class="hl-4">pluginApiVersion:</span><span class="hl-1"> </span><span class="hl-2">&#39;2.6.0&#39;</span><span class="hl-1"> });</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="request" class="tsd-anchor-link">Request<a href="#request" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>SolveRequest</code> holds the inputs of one solve.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>require</code></td>
+<td>Root requirements, as <code>name</code> to constraint</td>
+</tr>
+<tr>
+<td><code>requireDev</code></td>
+<td>Dev requirements. Used when <code>dev</code> is true</td>
+</tr>
+<tr>
+<td><code>dev</code></td>
+<td>Includes <code>requireDev</code> in the solve</td>
+</tr>
+<tr>
+<td><code>repositories</code></td>
+<td>Priority order. The first repository that holds a name wins unless it sets <code>canonical: false</code></td>
+</tr>
+<tr>
+<td><code>platform</code></td>
+<td>Pseudo-packages the target provides, such as <code>php</code>, <code>php-64bit</code>, <code>ext-*</code>, <code>lib-*</code> and the Composer APIs</td>
+</tr>
+<tr>
+<td><code>minimumStability</code></td>
+<td>Stability floor. Read from the root when omitted</td>
+</tr>
+<tr>
+<td><code>preferStable</code>, <code>preferLowest</code></td>
+<td>Selection preferences</td>
+</tr>
+<tr>
+<td><code>stabilityFlags</code></td>
+<td>Per-package flags, from <code>dev</code> 20 through <code>stable</code> 0. Read from the requirements when omitted</td>
+</tr>
+<tr>
+<td><code>rootReplace</code>, <code>rootProvide</code>, <code>rootConflict</code></td>
+<td>The root package's own links</td>
+</tr>
+<tr>
+<td><code>rootVersion</code></td>
+<td>The root package's <code>version</code>. Default <code>1.0.0+no-version-set</code>, as Composer uses</td>
+</tr>
+<tr>
+<td><code>locked</code></td>
+<td>A parsed lock. Names it holds are reused without a repository request</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td>Names, or <code>vendor/*</code> patterns, allowed to move. Every other locked package keeps its version</td>
+</tr>
+<tr>
+<td><code>updateWithDependencies</code></td>
+<td>With <code>update</code>, also moves the dependencies of the named packages. <code>'all'</code> includes root requirements</td>
+</tr>
+<tr>
+<td><code>meter</code>, <code>signal</code></td>
+<td>The budget meter and an optional cancel signal</td>
+</tr>
+</tbody>
+</table>
+<h2 id="platform-names" class="tsd-anchor-link">Platform Names<a href="#platform-names" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A platform name is a pseudo-package such as <code>php</code> or <code>ext-json</code>. <code>isPlatformName</code> tells one apart
+from a package name. The <code>platform</code> map holds the versions the target provides.</p>
+<p>A package may provide or replace an <code>ext-*</code> or <code>lib-*</code> name that the target does not provide. This is
+how polyfills work. The solver takes that path only for those two prefixes, and <code>php</code> is never
+provided by a package. A selected package that does this lists the names in its decision's
+<code>satisfiesPlatform</code>.</p>
+<p>A <code>php</code> or <code>php-64bit</code> requirement is met when its lower bound is at most the target version. Its
+upper bounds are ignored, because the interpreter runs older PHP code: <code>^7.1</code>, <code>&lt;8</code>, <code>~5.6.0</code> and
+<code>5.6.*</code> all pass on 8.5.12, with no relaxation and no warning. A lower bound above the target, such
+as <code>&gt;=8.6</code>, fails and is handled by the PHP gate step below. A <code>conflict</code> link on <code>php</code> and any
+<code>hhvm</code> requirement are ignored.</p>
+<p>A link written as <code>self.version</code> resolves to the package's own version. The root package uses
+<code>rootVersion</code>.</p>
+<h2 id="locked-and-update-solves" class="tsd-anchor-link">Locked and Update Solves<a href="#locked-and-update-solves" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A solve with <code>locked</code> keeps the locked versions that still fit. A locked name that is not listed in
+<code>update</code> stays at its version and gets no repository request.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">packagist</span><span class="hl-1">, </span><span class="hl-4">parseLock</span><span class="hl-1">, </span><span class="hl-4">solve</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/composer&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">declare</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">lockText</span><span class="hl-1">: </span><span class="hl-7">string</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;latency&#39;</span><span class="hl-1">));</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">updated</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">solve</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">require:</span><span class="hl-1"> { </span><span class="hl-2">&#39;monolog/monolog&#39;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&#39;^3.0&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">	</span><span class="hl-4">dev:</span><span class="hl-1"> </span><span class="hl-5">false</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">repositories:</span><span class="hl-1"> [</span><span class="hl-0">packagist</span><span class="hl-1">({ </span><span class="hl-4">host</span><span class="hl-1">, </span><span class="hl-4">meter</span><span class="hl-1"> })],</span><br/><span class="hl-1">	</span><span class="hl-4">platform:</span><span class="hl-1"> { </span><span class="hl-4">php:</span><span class="hl-1"> </span><span class="hl-2">&#39;8.3.0&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">	</span><span class="hl-4">locked:</span><span class="hl-1"> </span><span class="hl-0">parseLock</span><span class="hl-1">(</span><span class="hl-4">lockText</span><span class="hl-1">),</span><br/><span class="hl-1">	</span><span class="hl-4">update:</span><span class="hl-1"> [</span><span class="hl-2">&#39;monolog/*&#39;</span><span class="hl-1">],</span><br/><span class="hl-1">	</span><span class="hl-4">meter</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">updated</span><span class="hl-1">.</span><span class="hl-4">reused</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<p><code>lockText</code> is the text of an existing <code>composer.lock</code>. <code>parseLock</code> is described on the
+<a href="adapters_composer_composer.html">Composer</a> page. The result's <code>reused</code> list holds the names taken from the lock.</p>
+<h2 id="relaxing-requirements" class="tsd-anchor-link">Relaxing Requirements<a href="#relaxing-requirements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The solver first solves the requirements as declared. When that fails, it retries with each
+relaxation step in the order below. A step adds to the steps before it, and the solve stops at the
+first step that succeeds.</p>
+<ol>
+<li>
+<p><strong>Extensions</strong> (<code>relax:extension</code>). A required <code>ext-*</code> or <code>lib-*</code> name that the target lacks and
+that no provider can fill is dropped. The step runs only when the plain solve hit such a name.
+Root and dependency requirements both qualify.</p>
+</li>
+<li>
+<p><strong>Core and PHP gates</strong> (<code>relax:core-gate</code>, <code>relax:php-gate</code>, <code>relax:core-conflict</code>). Releases
+whose core requirement accepts the root's core are still tried first. A dependency's <code>php</code> requirement whose lower bound is above the target is widened to the declared
+constraint, followed by <code>|| ~MAJOR.MINOR.0</code>, where <code>MAJOR.MINOR</code> is the target's PHP version. For a
+target of 8.5.12, a declared <code>&gt;=8.6</code> becomes <code>&gt;=8.6 || ~8.5.0</code>.</p>
+<p>A <code>drupal/core*</code> requirement is checked after the selection. The search accepts any core version,
+and each core requirement that the selected core falls outside of is widened to the declared
+constraint, followed by <code>|| ~MAJOR.MINOR.0</code> of the selected core. A <code>conflict</code> on <code>drupal/core*</code>
+that matches the selected core is removed. For a selected core of 11.0.4, a declared <code>^10.3</code>
+becomes <code>^10.3 || ~11.0.0</code>.</p>
+</li>
+<li>
+<p><strong>Stability</strong> (<code>relax:stability</code>). For a package that no version fits at its allowed stability,
+the solver allows the less stable versions of that package. It widens up to 32 packages, one
+failing package at a time.</p>
+</li>
+<li>
+<p><strong>Require-dev links</strong> (<code>relax:dev-link</code>). Only when <code>dev</code> is true. The solver first drops every
+<code>requireDev</code> link. With twelve or fewer dev links, it then keeps each link it can. Each dropped
+link is recorded.</p>
+</li>
+<li>
+<p><strong>Unreadable links</strong> (<code>relax:unparsable</code>). A dependency's require or conflict link whose
+constraint the grammar cannot read is dropped. Stability widening runs again after this step.</p>
+</li>
+<li>
+<p><strong>Missing packages</strong> (<code>relax:missing-package</code>). A required name that no repository or provider
+offers, and that the lock does not hold, is dropped. This includes a root requirement. The step
+runs only when the earlier attempts hit such a name.</p>
+</li>
+</ol>
+<p>When every step fails, the solve throws <code>Unsatisfiable</code>. Its <code>detail.explanation</code> names the original
+conflict, and <code>detail.relaxSteps</code> lists the steps tried.</p>
+<p>An unreadable root link is never relaxed. It raises <code>UnsupportedFeature</code>.</p>
+<p>Integrity and security checks are not part of the solver. Digests and advisories are checked by the
+installer and the audit step.</p>
+<h3 id="results" class="tsd-anchor-link">Results<a href="#results" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Each relaxation is recorded in <code>SolveResult.relaxations</code>, in step order, and has one line in
+<code>SolveResult.warnings</code>. A line in <code>warnings</code> has this form for a gate, stability, link or dev
+relaxation:</p>
+<pre><code class="text">relax:core-gate: example/module 2.1.0 drupal/core: ^10.3 became ^10.3 || ~11.0.0 (the selected drupal/core 11.0.4 is outside the declared gate)
+</code><button type="button">Copy</button></pre>
+
+<p>Extension and missing-package lines name the name and the requirer, and leave out the constraint.</p>
+<p><code>missingExtensions</code> lists each extension the solve dropped under <code>relax:extension</code>, and
+<code>missingPackages</code> lists each name it dropped under <code>relax:missing-package</code>. Both are sorted.</p>
+<p><code>derived</code> is true when at least one relaxation was applied. A result with <code>derived: false</code> is what
+a plain solve produces.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">packagist</span><span class="hl-1">, </span><span class="hl-4">solve</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/composer&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;latency&#39;</span><span class="hl-1">));</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">result</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">solve</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">require:</span><span class="hl-1"> { </span><span class="hl-2">&#39;drupal/token&#39;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&#39;^1.15&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">	</span><span class="hl-4">dev:</span><span class="hl-1"> </span><span class="hl-5">false</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">repositories:</span><span class="hl-1"> [</span><span class="hl-0">packagist</span><span class="hl-1">({ </span><span class="hl-4">host</span><span class="hl-1">, </span><span class="hl-4">meter</span><span class="hl-1"> })],</span><br/><span class="hl-1">	</span><span class="hl-4">platform:</span><span class="hl-1"> { </span><span class="hl-4">php:</span><span class="hl-1"> </span><span class="hl-2">&#39;8.3.0&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">	</span><span class="hl-4">meter</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-3">for</span><span class="hl-1"> (</span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">line</span><span class="hl-1"> </span><span class="hl-5">of</span><span class="hl-1"> </span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">warnings</span><span class="hl-1">) </span><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">error</span><span class="hl-1">(</span><span class="hl-4">line</span><span class="hl-1">);</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><br/><span class="hl-1">	</span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">derived</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">result</span><span class="hl-1">.</span><span class="hl-4">relaxations</span><span class="hl-1">.</span><span class="hl-0">map</span><span class="hl-1">((</span><span class="hl-4">relaxation</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-4">relaxation</span><span class="hl-1">.</span><span class="hl-4">ruleId</span><span class="hl-1">)</span><br/><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="providers" class="tsd-anchor-link">Providers<a href="#providers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A name that no repository holds under its own name can still be filled by a package that provides
+or replaces it. A repository that sets <code>providers(name)</code> returns the names of those packages, and
+the solver then reads each one as a package. <code>compositeRepository</code> joins the hooks of its entries.
+<code>composerRepository</code> sets the hook when the repository's root document has a <code>providers-api</code>
+template, which is how Packagist serves it. <code>packagist()</code> therefore answers the hook.</p>
+<h2 id="failures" class="tsd-anchor-link">Failures<a href="#failures" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A solve that cannot find a set of versions, after every relaxation step, throws <code>Unsatisfiable</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Raised</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Unsatisfiable</code></td>
+<td>No set of versions fits, after the relaxation steps. <code>detail.explanation</code> names the conflict</td>
+</tr>
+<tr>
+<td><code>UnsupportedFeature</code></td>
+<td>A root link is unreadable, a platform version is unreadable, or a stability name is unknown</td>
+</tr>
+<tr>
+<td><code>BudgetExhausted</code></td>
+<td>The solve spends more than <code>maxDecisions</code>, which defaults to 20000. Each version chosen and each relaxation retry counts</td>
+</tr>
+</tbody>
+</table>
+<p>Errors from a solve carry <code>detail.stats</code>, the counters at the point of failure.</p>
+<h2 id="result" class="tsd-anchor-link">Result<a href="#result" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>solve</code> resolves to a <code>SolveResult</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>packages</code>, <code>packagesDev</code></td>
+<td>The chosen versions as <code>Candidate</code> records. Dev packages are kept apart</td>
+</tr>
+<tr>
+<td><code>aliases</code></td>
+<td>Aliases the chosen packages declare</td>
+</tr>
+<tr>
+<td><code>decisions</code></td>
+<td>One entry per selected package: <code>why</code>, the link <code>chain</code> and any platform names it satisfies</td>
+</tr>
+<tr>
+<td><code>relaxations</code></td>
+<td>Each relaxation: <code>ruleId</code>, the package, the requirer, the original and effective constraints, and the evidence</td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>One line per relaxation, in the same order</td>
+</tr>
+<tr>
+<td><code>derived</code></td>
+<td>True when at least one relaxation was applied</td>
+</tr>
+<tr>
+<td><code>missingExtensions</code>, <code>missingPackages</code></td>
+<td>The names dropped by <code>relax:extension</code> and <code>relax:missing-package</code>, sorted</td>
+</tr>
+<tr>
+<td><code>abandoned</code></td>
+<td>Selected packages the registry marks abandoned, with the replacement name</td>
+</tr>
+<tr>
+<td><code>reused</code></td>
+<td>Names taken from the lock without a repository request</td>
+</tr>
+<tr>
+<td><code>stats</code></td>
+<td>The solve's counters, described below</td>
+</tr>
+<tr>
+<td><code>minimumStability</code>, <code>stabilityFlags</code>, <code>preferStable</code>, <code>preferLowest</code></td>
+<td>The settings the solve used</td>
+</tr>
+</tbody>
+</table>
+<p><code>stats</code> holds <code>metadataRequests</code>, <code>decisions</code>, <code>backtracks</code>, <code>memoHits</code>, <code>attempts</code>, <code>maxDepth</code>,
+<code>candidatesLoaded</code> and <code>wallMs</code>. <code>decisions</code> counts the versions the search chose, plus one for
+each relaxation retry. A version that the requirements force is not a choice and is not counted. The
+same count is spent on the meter. <code>backtracks</code> counts conflicts, and <code>memoHits</code> counts the times a
+learned conflict ruled a version out before it was tried. <code>attempts</code> lists the ten packages chosen
+most often. <code>maxDepth</code> is the deepest chain of choices. <code>candidatesLoaded</code> counts the candidate
+versions read from repositories. <code>wallMs</code> covers the whole solve, across relaxation retries.</p>
+<p><code>DecisionReason</code> is one of <code>root</code>, <code>required</code>, <code>locked</code>, <code>preferred-stable</code> or <code>relaxed</code>.</p>
+<h2 id="writing-a-lock" class="tsd-anchor-link">Writing a Lock<a href="#writing-a-lock" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>writeLock(result, composerJson, { pluginApiVersion })</code> always returns the text of a <code>composer.lock</code>.
+It writes four-space JSON the way PHP's <code>json_encode</code> prints it for Composer. Packages are sorted by
+name, and each one is written from its registry record. The lock records the chosen packages. It
+does not record the widened constraints.</p>
+<p><code>writeBuildsmithLock(result, composerJson, { pluginApiVersion })</code> returns the text of a
+<code>buildsmith.lock.json</code> file. The file holds a <code>kind</code> of <code>buildsmith-derived-lock</code>, the <code>derived</code>
+flag, the <code>relaxations</code> list, and the lock fields under <code>lock</code>. Use it when a record of the
+relaxations is needed. A plain result works with either writer.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_composer_repositories.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Repositories</span><span class="docs-pager-desc">Composer, Packagist, path, inline and Git package sources, and the repositories skipped.</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_composer_make-and-patches.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Make and Patches</span><span class="docs-pager-desc">Repair and read Drush Make files, and read the patch declarations of Composer, npm, Bun and Yarn.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#request">Request</a></li><li class="docs-toc-h2"><a href="#platform-names">Platform Names</a></li><li class="docs-toc-h2"><a href="#locked-and-update-solves">Locked and Update Solves</a></li><li class="docs-toc-h2"><a href="#relaxing-requirements">Relaxing Requirements</a></li><li class="docs-toc-h3"><a href="#results">Results</a></li><li class="docs-toc-h3"><a href="#providers">Providers</a></li><li class="docs-toc-h2"><a href="#failures">Failures</a></li><li class="docs-toc-h2"><a href="#result">Result</a></li><li class="docs-toc-h2"><a href="#writing-a-lock">Writing a Lock</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

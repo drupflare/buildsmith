@@ -1,0 +1,155 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Drupal Projects | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li></ul><p class="docs-section" id="docs-section-1-0">Hosts</p><ul aria-labelledby="docs-section-1-0"><li><a href="../documents/adapters_hosts_memory.html">Memory Host</a></li><li><a href="../documents/adapters_hosts_persistent.html">Persistent Hosts</a></li><li><a href="../documents/adapters_hosts_isolate.html">Isolate Runner</a></li><li><a href="../documents/adapters_hosts_compression.html">Compression</a></li></ul><p class="docs-section" id="docs-section-1-1">Git</p><ul aria-labelledby="docs-section-1-1"><li><a href="../documents/adapters_git_http.html">Git over HTTP</a></li><li><a href="../documents/adapters_git_edits.html">Git Edits</a></li><li><a href="../documents/adapters_git_providers.html">Git Providers</a></li><li><a href="../documents/adapters_git_worktree.html">Working Copies</a></li></ul><p class="docs-section" id="docs-section-1-2">Composer</p><ul aria-labelledby="docs-section-1-2"><li><a href="../documents/adapters_composer_composer.html">Composer</a></li><li><a href="../documents/adapters_composer_repositories.html">Repositories</a></li><li><a href="../documents/adapters_composer_solver.html">Solver</a></li><li><a href="../documents/adapters_composer_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer_project.html">Composer Projects</a></li><li><a href="../documents/adapters_composer_add-packages.html">Add Packages</a></li></ul><p class="docs-section" id="docs-section-1-3">CMS</p><ul aria-labelledby="docs-section-1-3"><li><a href="../documents/adapters_cms_drupal.html">Drupal</a></li><li><a href="../documents/adapters_cms_split-install.html">Split Installs</a></li><li><a href="../documents/adapters_cms_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_cms_joomla.html">Joomla</a></li><li><a href="../documents/adapters_cms_projects.html" aria-current="page">Drupal Projects</a></li></ul><p class="docs-section" id="docs-section-1-4">Build</p><ul aria-labelledby="docs-section-1-4"><li><a href="../documents/adapters_build_php.html">PHP Runner</a></li><li><a href="../documents/adapters_build_npm.html">npm</a></li><li><a href="../documents/adapters_build_build-script.html">Build Script</a></li><li><a href="../documents/adapters_build_bake.html">Bake</a></li><li><a href="../documents/adapters_build_vite.html">Vite Themes</a></li><li><a href="../documents/adapters_build_reuse.html">Reuse</a></li><li><a href="../documents/adapters_build_libraries.html">Libraries</a></li></ul><p class="docs-section" id="docs-section-1-5">Sites</p><ul aria-labelledby="docs-section-1-5"><li><a href="../documents/adapters_site_site-access.html">Site Access</a></li><li><a href="../documents/adapters_site_archives.html">Archives</a></li><li><a href="../documents/adapters_site_database.html">Database Dumps</a></li><li><a href="../documents/adapters_site_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_site_repair.html">Repair</a></li><li><a href="../documents/adapters_site_migrate.html">Migrate</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="drupal-projects" class="tsd-anchor-link">Drupal Projects<a href="#drupal-projects" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>A project is the Composer tree a site is built from. <code>@drupflare/buildsmith/cms/drupal</code> turns one of four inputs
+into a root <code>composer.json</code>, the lock to replay, and a tree the composer step installs from. Each
+input is set on a <code>provision</code> request under <code>input.project</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Input</th>
+<th>Lock</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stock</code></td>
+<td>Stock profile: <code>standard</code>, <code>minimal</code> or <code>demo_umami</code></td>
+<td>Shipped with Buildsmith. Installed as-is, no solve</td>
+</tr>
+<tr>
+<td><code>profile</code></td>
+<td>A profile repository, with an optional create-project template</td>
+<td>Solved. The profile repository is a path package</td>
+</tr>
+<tr>
+<td><code>repository</code></td>
+<td>A project repository, read from <code>source</code></td>
+<td>Replayed when it still matches <code>composer.json</code></td>
+</tr>
+<tr>
+<td><code>package</code></td>
+<td>A module, theme, suite or Composer plugin repository</td>
+<td>Solved. The repository is a path package</td>
+</tr>
+</tbody>
+</table>
+<h2 id="stock-profiles" class="tsd-anchor-link">Stock profiles<a href="#stock-profiles" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A stock profile installs the <code>composer.json</code> of <code>drupal/recommended-project</code>, with its core packages
+pinned to one release. That file and its composer.lock ship with Buildsmith, so a stock build runs no
+solve and gets the <code>web/</code> document root and installer paths of the recommended project. The three
+profiles share one project and one lock. Only the Drupal install profile differs.</p>
+<p>The stock entry id for each profile is <code>stock-standard</code>, <code>stock-minimal</code> and <code>stock-demo-umami</code>.
+The source commit of a stock build is the <code>drupal/recommended-project</code> commit the file came from. It is pinned on the plan as <code>project.commit</code>, so a bundle carries the commit with the entry id
+and names one build.</p>
+<p>A stock request takes no <code>source</code>. Set <code>input.project</code> to <code>{ kind: 'stock', profile: 'standard' }</code>
+and leave the request's <code>profile</code> out. The install profile follows the stock profile.</p>
+<p>A stock build follows the request's <code>cms.version</code>. The shipped lock is replayed for the release it
+holds, and any other release is solved, so a consumer passes the core version its runtime serves.</p>
+<h2 id="adding-packages" class="tsd-anchor-link">Adding Packages<a href="#adding-packages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Every project kind takes <code>require</code>, which is merged into the root <code>require</code>:</p>
+<pre><code class="text">input.project: { kind: &#39;stock&#39;, profile: &#39;standard&#39;, require: { &#39;drupflare/rom&#39;: &#39;^0.5&#39; } }
+</code><button type="button">Copy</button></pre>
+
+<p>The lock then no longer matches composer.json, so the build solves and prefers the locked versions.
+The solver answers a locked package from the lock and asks a repository only for what the lock
+lacks. Adding <code>drupflare/rom</code> to the stock lock takes three requests and moves no locked version.</p>
+<p>List the runtime's extensions in <code>target.runtime.extensions</code>. An extension that a locked package
+requires and the target lacks sends the solve through every package's metadata, about ninety
+requests for the stock project.</p>
+<h2 id="profile-repositories" class="tsd-anchor-link">Profile repositories<a href="#profile-repositories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A profile repository is the <code>source</code> of a <code>provision</code> request. Its composer.json names the profile
+package. The build copies the whole repository under <code>profile/</code> and writes a new root composer.json.
+The root requires the profile at <code>@dev</code> and lists the profile as a <code>path</code> repository with
+<code>symlink: false</code>. The copy under <code>profile/</code> is removed from the output tree once the composer step
+has installed the profile into <code>vendor/</code>.</p>
+<p>The root composer.json is built in this order:</p>
+<ol>
+<li>A <code>path</code> repository for the copy under <code>profile/</code>.</li>
+<li>The profile's own repositories, minus any <code>path</code> entries.</li>
+<li><code>https://asset-packagist.org</code>, unless the template already names it.</li>
+<li>The template's repositories, minus any <code>path</code> entries.</li>
+</ol>
+<p>Core companion pins in the template become <code>*</code>. These are <code>drupal/core-composer-scaffold</code>,
+<code>drupal/core-project-message</code>, <code>drupal/core-recipe-unpack</code> and <code>drupal/core-recommended</code>. Each change is recorded as a relaxation
+with the rule <code>project:core-companion</code>, so the receipt shows which release the profile decided. The
+root also sets <code>minimum-stability</code> to <code>dev</code> and <code>prefer-stable</code> to <code>true</code>, because a dev clone needs
+them to resolve.</p>
+<p>A profile build runs with patches tolerant. A patch that does not apply is recorded and the build
+goes on. A policy that already names patch rules keeps them and changes only the failure mode.</p>
+<p>The optional <code>input.project.template</code> field takes the parsed composer.json of a create-project
+template. Without it, the root starts from the stock <code>composer.json</code>.</p>
+<h2 id="project-repositories" class="tsd-anchor-link">Project repositories<a href="#project-repositories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A repository project is the <code>source</code> tree itself. Its composer.json and composer.lock are read as
+they are, and <code>omit</code> leaves named packages out.</p>
+<p>Each name in <code>omit</code> is removed from <code>require</code> and <code>require-dev</code>. A <code>package</code> repository that defines
+the name is removed too, and so is any repository whose <code>only</code> list names nothing else. Each removal
+is a warning on the receipt. Omitting a package drops the lock, so the solve chooses again. A
+dependency that still requires an omitted name brings it back, and the solve picks it up.</p>
+<p>A name that is not in the project is a warning. The lock is kept in that case.</p>
+<h2 id="package-repositories" class="tsd-anchor-link">Package repositories<a href="#package-repositories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A package repository is a Drupal module, theme, suite of modules or Composer plugin. It is not a
+site, so the build installs it into a site built from the stock project. The build copies the
+repository under <code>package/</code>, requires it at <code>@dev</code> and lists it as a <code>path</code> repository with
+<code>symlink: false</code>. As with a profile, the copy is removed from the output tree once the composer
+step has installed it.</p>
+<p>The core pins of the template stay. The package does not choose the core release, so a package
+whose own requirements exclude the selected core fails to solve.</p>
+<p>The root composer.json is built in this order:</p>
+<ol>
+<li>A <code>path</code> repository for the copy under <code>package/</code>.</li>
+<li>The package's own repositories, minus any <code>path</code> entries.</li>
+<li><code>https://asset-packagist.org</code>, when the package requires an <code>npm-asset/</code> or <code>bower-asset/</code>
+package and no repository already names it.</li>
+<li>The template's repositories, minus any <code>path</code> entries.</li>
+</ol>
+<p>A composer plugin is added to <code>config.allow-plugins</code> under its own name.</p>
+<p>When the repository has no composer.json, one is synthesised from its <code>*.info.yml</code> files. The
+package is the shallowest info file, named <code>drupal/&lt;machine name&gt;</code>, with type <code>drupal-module</code> or
+<code>drupal-theme</code>. A dependency written as <code>project:module</code> becomes a requirement at <code>*</code> on
+<code>drupal/&lt;project&gt;</code>. Bare names are not required, and the build warns about them, because they are
+usually core or suite modules. Each synthesised composer.json is a relaxation with the rule
+<code>package:synthesized-composer</code>. A suite with several info files under one directory is one package.
+The receipt warns with the names of the other modules. A repository with neither a composer.json
+nor an info file fails at plan time.</p>
+<p>Enabling follows the package. Every module info file outside <code>test</code>, <code>tests</code>, <code>fixtures</code>,
+<code>node_modules</code> and <code>vendor</code> directories is enabled after the profile. Each theme is installed, and
+the first one becomes the default theme. A name that is not a machine name is not enabled and is
+listed under the receipt's remaining work.</p>
+<p>A package has no lock, so it is solved. Under a <code>frozen</code> lock policy the build fails with
+<code>LockMismatch</code>.</p>
+<h2 id="drush" class="tsd-anchor-link">Drush<a href="#drush" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>drush</code> defaults to on. When the root does not require <code>drush/drush</code>, the build adds <code>drush/drush</code>
+at <code>*</code>. The lock then no longer matches, so the build solves and keeps the locked versions. Set
+<code>drush: false</code> to turn the default off. Under a <code>frozen</code> lock policy the default is off, so the lock is replayed as it is.</p>
+<p>When no drush release resolves against the rest of the project, the build leaves drush out and
+records a <code>project:drush</code> relaxation. Drupal 12.0 is one such case: its Symfony 8 requirement
+conflicts with every drush release.</p>
+<p>The stock lock does not include drush.</p>
+<h2 id="request-shape" class="tsd-anchor-link">Request shape<a href="#request-shape" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="text">input.project: { kind: &#39;stock&#39;, profile, require? }
+             | { kind: &#39;profile&#39;, template?, drush?, require? }
+             | { kind: &#39;repository&#39;, omit?, drush?, require? }
+             | { kind: &#39;package&#39;, drush?, require? }
+</code><button type="button">Copy</button></pre>
+
+<p><code>source</code> is required for <code>profile</code>, <code>repository</code> and <code>package</code>, and refused for <code>stock</code>. A request with no
+<code>source</code> and no stock project fails at plan time. An unknown <code>kind</code> fails at plan time too.</p>
+<h2 id="output" class="tsd-anchor-link">Output<a href="#output" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The receipt lists each relaxation under <code>relaxations</code>. Each warning appears as an event with the
+severity <code>warn</code>. The tree holds the root composer.json and composer.lock beside the installed
+packages.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_cms_joomla.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Joomla</span><span class="docs-pager-desc">Fetch a Joomla release, install a site on MySQL and install its extensions.</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_build_php.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">PHP Runner</span><span class="docs-pager-desc">Run install scripts through a PHP interpreter in resumable slices.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#stock-profiles">Stock profiles</a></li><li class="docs-toc-h2"><a href="#adding-packages">Adding Packages</a></li><li class="docs-toc-h2"><a href="#profile-repositories">Profile repositories</a></li><li class="docs-toc-h2"><a href="#project-repositories">Project repositories</a></li><li class="docs-toc-h2"><a href="#package-repositories">Package repositories</a></li><li class="docs-toc-h2"><a href="#drush">Drush</a></li><li class="docs-toc-h2"><a href="#request-shape">Request shape</a></li><li class="docs-toc-h2"><a href="#output">Output</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

@@ -16,7 +16,7 @@
 <div class="tsd-comment tsd-typography"><p>Everything a step call needs: the PHP runner and the tree, the web root and the site database.</p>
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">StepsRun</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#database">database</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#host">host</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;trees&quot;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#limits">limits</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">cpuMs</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">deadlineMs</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">memoryBytes</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#maxcalls">maxCalls</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#meter">meter</a><span class="tsd-signature-symbol">:</span> <a href="../classes/core.BudgetMeter.html" class="tsd-signature-type tsd-kind-class">BudgetMeter</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#runner">runner</a><span class="tsd-signature-symbol">:</span> <a href="core.Runner.html" class="tsd-signature-type tsd-kind-interface">Runner</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#signal">signal</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">AbortSignal</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#tree">tree</a><span class="tsd-signature-symbol">:</span> <a href="core.TreeHandle.html" class="tsd-signature-type tsd-kind-interface">TreeHandle</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#webroot">webroot</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
-<section class="tsd-panel tsd-hierarchy" data-refl="4941">
+<section class="tsd-panel tsd-hierarchy" data-refl="4952">
 <h4>Hierarchy (<a href="../hierarchy.html#cms/drupal.StepsRun">View Summary</a>)</h4>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><a href="php.PhpRun.html" class="tsd-signature-type tsd-kind-interface">PhpRun</a>
@@ -26,7 +26,7 @@
 <li class="tsd-hierarchy-item"><a href="cms_drupal.UpdateUnitRun.html" class="tsd-signature-type tsd-kind-interface">UpdateUnitRun</a></li>
 <li class="tsd-hierarchy-item"><a href="cms_drupal.ConfigStepRun.html" class="tsd-signature-type tsd-kind-interface">ConfigStepRun</a></li></ul></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/steps-update.ts#L394">src/cms/drupal/steps-update.ts:394</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/cms/drupal/steps-update.ts#L394">src/cms/drupal/steps-update.ts:394</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -53,13 +53,13 @@
 <div class="tsd-comment tsd-typography"><p>Tree-relative database path under <code>sites/&lt;dir&gt;/files/</code>. Use <code>ProvisionOutcome.databasePath</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/steps-update.ts#L399">src/cms/drupal/steps-update.ts:399</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/cms/drupal/steps-update.ts#L399">src/cms/drupal/steps-update.ts:399</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="host"><span>host</span><a href="#host" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">host</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Pick</span><span class="tsd-signature-symbol">&lt;</span><a href="core.Host.html" class="tsd-signature-type tsd-kind-interface">Host</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;blobs&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;trees&quot;</span><span class="tsd-signature-symbol">&gt;</span></div><aside class="tsd-sources">
 <p>Inherited from <a href="php.PhpRun.html">PhpRun</a>.<a href="php.PhpRun.html#host">host</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/php/job.ts#L93">src/php/job.ts:93</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/php/job.ts#L93">src/php/job.ts:93</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="limits"><code class="tsd-tag">Optional</code><span>limits</span><a href="#limits" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">limits</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">cpuMs</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">deadlineMs</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">memoryBytes</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">}</span></div>
@@ -67,7 +67,7 @@
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="php.PhpRun.html">PhpRun</a>.<a href="php.PhpRun.html#limits">limits</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/php/job.ts#L96">src/php/job.ts:96</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/php/job.ts#L96">src/php/job.ts:96</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="maxcalls"><code class="tsd-tag">Optional</code><span>max<wbr/>Calls</span><a href="#maxcalls" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">maxCalls</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span></div>
@@ -75,37 +75,37 @@
 </div><aside class="tsd-sources">
 <p>Inherited from <a href="php.PhpRun.html">PhpRun</a>.<a href="php.PhpRun.html#maxcalls">maxCalls</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/php/job.ts#L98">src/php/job.ts:98</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/php/job.ts#L98">src/php/job.ts:98</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="meter"><span>meter</span><a href="#meter" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">meter</span><span class="tsd-signature-symbol">:</span> <a href="../classes/core.BudgetMeter.html" class="tsd-signature-type tsd-kind-class">BudgetMeter</a></div><aside class="tsd-sources">
 <p>Inherited from <a href="php.PhpRun.html">PhpRun</a>.<a href="php.PhpRun.html#meter">meter</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/php/job.ts#L94">src/php/job.ts:94</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/php/job.ts#L94">src/php/job.ts:94</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="runner"><span>runner</span><a href="#runner" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">runner</span><span class="tsd-signature-symbol">:</span> <a href="core.Runner.html" class="tsd-signature-type tsd-kind-interface">Runner</a></div><aside class="tsd-sources">
 <p>Inherited from <a href="php.PhpRun.html">PhpRun</a>.<a href="php.PhpRun.html#runner">runner</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/php/job.ts#L92">src/php/job.ts:92</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/php/job.ts#L92">src/php/job.ts:92</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="signal"><code class="tsd-tag">Optional</code><span>signal</span><a href="#signal" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">signal</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">AbortSignal</span></div><aside class="tsd-sources">
 <p>Inherited from <a href="php.PhpRun.html">PhpRun</a>.<a href="php.PhpRun.html#signal">signal</a></p>
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/php/job.ts#L99">src/php/job.ts:99</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/php/job.ts#L99">src/php/job.ts:99</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tree"><span>tree</span><a href="#tree" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">tree</span><span class="tsd-signature-symbol">:</span> <a href="core.TreeHandle.html" class="tsd-signature-type tsd-kind-interface">TreeHandle</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/steps-update.ts#L395">src/cms/drupal/steps-update.ts:395</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/cms/drupal/steps-update.ts#L395">src/cms/drupal/steps-update.ts:395</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="webroot"><span>webroot</span><a href="#webroot" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">webroot</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Tree-relative web root, <code>.</code> or a directory name. Use <code>ProvisionOutcome.webroot</code>.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/bf8b81c56920b8c5cda4f570e931df0a64e12366/src/cms/drupal/steps-update.ts#L397">src/cms/drupal/steps-update.ts:397</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/cms/drupal/steps-update.ts#L397">src/cms/drupal/steps-update.ts:397</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

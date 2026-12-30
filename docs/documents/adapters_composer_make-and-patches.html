@@ -1,0 +1,325 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Make and Patches | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li></ul><p class="docs-section" id="docs-section-1-0">Hosts</p><ul aria-labelledby="docs-section-1-0"><li><a href="../documents/adapters_hosts_memory.html">Memory Host</a></li><li><a href="../documents/adapters_hosts_persistent.html">Persistent Hosts</a></li><li><a href="../documents/adapters_hosts_isolate.html">Isolate Runner</a></li><li><a href="../documents/adapters_hosts_compression.html">Compression</a></li></ul><p class="docs-section" id="docs-section-1-1">Git</p><ul aria-labelledby="docs-section-1-1"><li><a href="../documents/adapters_git_http.html">Git over HTTP</a></li><li><a href="../documents/adapters_git_edits.html">Git Edits</a></li><li><a href="../documents/adapters_git_providers.html">Git Providers</a></li><li><a href="../documents/adapters_git_worktree.html">Working Copies</a></li></ul><p class="docs-section" id="docs-section-1-2">Composer</p><ul aria-labelledby="docs-section-1-2"><li><a href="../documents/adapters_composer_composer.html">Composer</a></li><li><a href="../documents/adapters_composer_repositories.html">Repositories</a></li><li><a href="../documents/adapters_composer_solver.html">Solver</a></li><li><a href="../documents/adapters_composer_make-and-patches.html" aria-current="page">Make and Patches</a></li><li><a href="../documents/adapters_composer_project.html">Composer Projects</a></li><li><a href="../documents/adapters_composer_add-packages.html">Add Packages</a></li></ul><p class="docs-section" id="docs-section-1-3">CMS</p><ul aria-labelledby="docs-section-1-3"><li><a href="../documents/adapters_cms_drupal.html">Drupal</a></li><li><a href="../documents/adapters_cms_split-install.html">Split Installs</a></li><li><a href="../documents/adapters_cms_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_cms_joomla.html">Joomla</a></li><li><a href="../documents/adapters_cms_projects.html">Drupal Projects</a></li></ul><p class="docs-section" id="docs-section-1-4">Build</p><ul aria-labelledby="docs-section-1-4"><li><a href="../documents/adapters_build_php.html">PHP Runner</a></li><li><a href="../documents/adapters_build_npm.html">npm</a></li><li><a href="../documents/adapters_build_build-script.html">Build Script</a></li><li><a href="../documents/adapters_build_bake.html">Bake</a></li><li><a href="../documents/adapters_build_vite.html">Vite Themes</a></li><li><a href="../documents/adapters_build_reuse.html">Reuse</a></li><li><a href="../documents/adapters_build_libraries.html">Libraries</a></li></ul><p class="docs-section" id="docs-section-1-5">Sites</p><ul aria-labelledby="docs-section-1-5"><li><a href="../documents/adapters_site_site-access.html">Site Access</a></li><li><a href="../documents/adapters_site_archives.html">Archives</a></li><li><a href="../documents/adapters_site_database.html">Database Dumps</a></li><li><a href="../documents/adapters_site_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_site_repair.html">Repair</a></li><li><a href="../documents/adapters_site_migrate.html">Migrate</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="make-and-patches" class="tsd-anchor-link">Make and Patches<a href="#make-and-patches" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>The make reader reads a Drush Make file and turns it into a plan of projects, libraries and
+patches. The reader repairs and skips what it can, and it records each change. The patch adapters
+read the patch declarations of other tools: Vaimo's composer-patches, Drush Make, patch-package, and
+the <code>patchedDependencies</code> and <code>patch:</code> entries of npm, Bun, pnpm and Yarn. Each adapter returns a
+<code>PatchSet</code> that the Composer installer applies. The make reader is exported from
+<code>@drupflare/buildsmith/make</code>. The patch adapters are exported from <code>@drupflare/buildsmith/patches</code>.</p>
+<h2 id="reading-a-make-file" class="tsd-anchor-link">Reading a Make File<a href="#reading-a-make-file" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>resolveMake(entry, { read, allowRemote?, parseYaml? })</code> reads the entry file and every file it
+includes, then merges them. Includes are read first, so the including file wins. <code>read</code> takes a
+root-relative path or an https URL and returns the file's text. A file ending in <code>.yml</code> or <code>.yaml</code>,
+or any file whose text starts with <code>---</code>, is read as YAML. Any other file is read as INI.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">makePlan</span><span class="hl-1">, </span><span class="hl-4">resolveMake</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/make&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">files</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">Map</span><span class="hl-1">([</span><br/><span class="hl-1">	[</span><br/><span class="hl-1">		</span><span class="hl-2">&#39;site.make&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">		[</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;api = 2&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;core = 7.x&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;projects[views][version] = 3.0&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;projects[views][subdir] = contrib&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;projects[panels][download][type] = git&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;projects[panels][download][url] = https://git.example.com/panels.git&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;projects[panels][download][tag] = 7.x-3.10&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;projects[panels][patch][] = https://example.com/panels-fix.patch&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">			</span><span class="hl-2">&#39;&#39;</span><br/><span class="hl-1">		].</span><span class="hl-0">join</span><span class="hl-1">(</span><span class="hl-2">&#39;</span><span class="hl-10">\n</span><span class="hl-2">&#39;</span><span class="hl-1">)</span><br/><span class="hl-1">	]</span><br/><span class="hl-1">]);</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">resolved</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">resolveMake</span><span class="hl-1">(</span><span class="hl-2">&#39;site.make&#39;</span><span class="hl-1">, {</span><br/><span class="hl-1">	</span><span class="hl-0">read</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-5">async</span><span class="hl-1"> (</span><span class="hl-4">path</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">		</span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">text</span><span class="hl-1"> = </span><span class="hl-4">files</span><span class="hl-1">.</span><span class="hl-0">get</span><span class="hl-1">(</span><span class="hl-4">path</span><span class="hl-1">);</span><br/><span class="hl-1">		</span><span class="hl-3">if</span><span class="hl-1"> (</span><span class="hl-4">text</span><span class="hl-1"> === </span><span class="hl-5">undefined</span><span class="hl-1">) </span><span class="hl-3">throw</span><span class="hl-1"> </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">Error</span><span class="hl-1">(</span><span class="hl-2">`</span><span class="hl-5">${</span><span class="hl-4">path</span><span class="hl-5">}</span><span class="hl-2"> is not in the example`</span><span class="hl-1">);</span><br/><span class="hl-1">		</span><span class="hl-3">return</span><span class="hl-1"> </span><span class="hl-4">text</span><span class="hl-1">;</span><br/><span class="hl-1">	}</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">plan</span><span class="hl-1"> = </span><span class="hl-0">makePlan</span><span class="hl-1">(</span><span class="hl-4">resolved</span><span class="hl-1">);</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">plan</span><span class="hl-1">.</span><span class="hl-4">projects</span><span class="hl-1">.</span><span class="hl-0">map</span><span class="hl-1">((</span><span class="hl-4">entry</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> </span><span class="hl-2">`</span><span class="hl-5">${</span><span class="hl-4">entry</span><span class="hl-8">.</span><span class="hl-4">name</span><span class="hl-5">}</span><span class="hl-2"> </span><span class="hl-5">${</span><span class="hl-4">entry</span><span class="hl-8">.</span><span class="hl-4">destination</span><span class="hl-5">}</span><span class="hl-2">`</span><span class="hl-1">));</span><br/><br/><span class="hl-3">for</span><span class="hl-1"> (</span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">warning</span><span class="hl-1"> </span><span class="hl-5">of</span><span class="hl-1"> </span><span class="hl-4">plan</span><span class="hl-1">.</span><span class="hl-4">warnings</span><span class="hl-1">) {</span><br/><span class="hl-1">	</span><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-2">`</span><span class="hl-5">${</span><span class="hl-4">warning</span><span class="hl-8">.</span><span class="hl-4">file</span><span class="hl-5">}</span><span class="hl-2">:</span><span class="hl-5">${</span><span class="hl-4">warning</span><span class="hl-8">.</span><span class="hl-4">line</span><span class="hl-8"> </span><span class="hl-1">??</span><span class="hl-8"> </span><span class="hl-2">&#39;?&#39;</span><span class="hl-5">}</span><span class="hl-2"> </span><span class="hl-5">${</span><span class="hl-4">warning</span><span class="hl-8">.</span><span class="hl-4">action</span><span class="hl-5">}</span><span class="hl-2"> </span><span class="hl-5">${</span><span class="hl-4">warning</span><span class="hl-8">.</span><span class="hl-4">reason</span><span class="hl-5">}</span><span class="hl-2">`</span><span class="hl-1">);</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="ini-syntax" class="tsd-anchor-link">INI Syntax<a href="#ini-syntax" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>api</code>, <code>core</code>, <code>includes[]</code></td>
+<td>Top-level values. <code>includes</code> lists files to read first</td>
+</tr>
+<tr>
+<td><code>projects[name] = 1.0</code></td>
+<td>A project at that version</td>
+</tr>
+<tr>
+<td><code>projects[name][version] = 1.0</code></td>
+<td>The same, with the option table</td>
+</tr>
+<tr>
+<td><code>projects[name][subdir]</code>, <code>[type]</code>, <code>[directory_name]</code>, <code>[destination]</code>, <code>[overwrite]</code></td>
+<td>Placement options</td>
+</tr>
+<tr>
+<td><code>projects[name][download][type]</code>, <code>[url]</code>, <code>[revision]</code>, <code>[tag]</code>, <code>[branch]</code>, <code>[full_version]</code></td>
+<td>Where the project comes from</td>
+</tr>
+<tr>
+<td><code>projects[name][patch][] = url</code></td>
+<td>One patch URL. A keyed form such as <code>[patch][12345] = url</code> names the patch</td>
+</tr>
+<tr>
+<td><code>libraries[name]...</code></td>
+<td>The same options for a library</td>
+</tr>
+<tr>
+<td><code>defaults[projects][subdir]</code></td>
+<td>A subdir applied to every project that names none</td>
+</tr>
+</tbody>
+</table>
+<p>Repeated keys follow the make file's own rules. A key assigned again becomes a list, and <code>[]</code>
+always appends. When an option that takes one value is set more than once, the last line wins and
+a repaired warning records the earlier lines. An option that takes one value and receives a nested
+table or list raises <code>UnsupportedFeature</code>.</p>
+<p><code>parseMakeIni(text, file)</code> and <code>parseMakeYaml(value, file)</code> return one <code>MakeFile</code> for one file,
+before includes are followed. Use them when the caller reads the file itself.</p>
+<h3 id="repairs-and-skips" class="tsd-anchor-link">Repairs and Skips<a href="#repairs-and-skips" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The reader repairs a line when the fix is obvious, and it skips a line it cannot read. Both leave a
+<code>MakeWarning</code> on the resolved make and on the plan. A file's other lines are still read.</p>
+<table>
+<thead>
+<tr>
+<th>Defect</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A key missing its <code>[</code> or <code>]</code></td>
+<td><code>repaired</code>. The key is read with the bracket added</td>
+</tr>
+<tr>
+<td>Whitespace inside a key</td>
+<td><code>repaired</code>. The whitespace is removed</td>
+</tr>
+<tr>
+<td>A stray <code>;</code> or <code>#</code> after an unquoted value</td>
+<td><code>repaired</code>. The value is read without the marker</td>
+</tr>
+<tr>
+<td>A single-value option set more than once, with different values</td>
+<td><code>repaired</code>. The last line wins</td>
+</tr>
+<tr>
+<td>A line with no <code>=</code>, an empty <code>[]</code> in the middle of a key, or an unclosed quote</td>
+<td><code>skipped</code>. The line is left out</td>
+</tr>
+<tr>
+<td>A patch list item that is not a plain URL, or a nested patch form such as an md5 field</td>
+<td><code>skipped</code>. The other patches are kept</td>
+</tr>
+<tr>
+<td>An <code>api</code> other than 2</td>
+<td><code>kept</code>. The file is read with the api 2 rules</td>
+</tr>
+</tbody>
+</table>
+<p>A file in which no line can be read throws <code>Unsatisfiable</code>. The plan adds its own skips for entries
+it cannot place: an unknown project type, a download type other than <code>git</code>, <code>file</code> or <code>get</code>, and a
+version that is not a release. Those entries are listed as <code>skipped</code> in <code>plan.warnings</code>, and the
+rest of the plan is built.</p>
+<p>Each <code>MakeWarning</code> has a <code>file</code>, the <code>line</code> when the file has one, the <code>text</code> as written, an
+<code>action</code> of <code>repaired</code>, <code>skipped</code> or <code>kept</code>, the <code>repaired</code> line as read when the action is
+<code>repaired</code>, and a <code>reason</code>.</p>
+<h3 id="yaml" class="tsd-anchor-link">YAML<a href="#yaml" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every file the reader opens is checked the same way. A file is read as YAML when its name ends in
+<code>.yml</code> or <code>.yaml</code>, or when its text starts with <code>---</code> after an optional byte-order mark and comment
+lines. The name does not matter otherwise, so a <code>.make</code> file that holds YAML is read as YAML. The keys
+match the INI form. The YAML parser reads every scalar as text unless the caller passes <code>parseYaml</code>. A
+YAML file that does not parse throws <code>Unsatisfiable</code>. A YAML file whose top level is not a mapping
+throws <code>UnsupportedFeature</code>.</p>
+<h3 id="includes" class="tsd-anchor-link">Includes<a href="#includes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>An include is a path under the including file's directory or an https URL. A path may not be
+absolute, may not climb out of the project, and may not contain shell syntax. A URL include must be
+https. <code>allowRemote(url)</code> decides which hosts an include may name, and the default is
+<code>publicHttpsRemote</code>. A relative include inside a remote make file is refused, because it has no
+directory to resolve against. The include depth is limited to 8 levels, which is exported as
+<code>MAX_INCLUDE_DEPTH</code>.</p>
+<h3 id="refusals" class="tsd-anchor-link">Refusals<a href="#refusals" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Raised</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PolicyDenied</code></td>
+<td>An absolute path, a path that climbs out of the project, a <code>file://</code> URL, a non-https include, an include <code>allowRemote</code> refuses, a relative include in a remote file, shell syntax in a value, or a destination that leaves the tree</td>
+</tr>
+<tr>
+<td><code>Unsatisfiable</code></td>
+<td>An include cycle, an include chain deeper than 8, YAML that does not parse, a file with no readable line, or a <a href="http://drupal.org">drupal.org</a> release with no core branch to name it</td>
+</tr>
+<tr>
+<td><code>UnsupportedFeature</code></td>
+<td>A single-value option that receives a nested table or list, or a YAML file whose top level is not a mapping</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-plan" class="tsd-anchor-link">The Plan<a href="#the-plan" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p><code>makePlan(resolved, { tarballUrl? })</code> returns a <code>MakePlan</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>core</code></td>
+<td>The core entry, when the make names a core</td>
+</tr>
+<tr>
+<td><code>branch</code></td>
+<td>The core branch the make names, such as <code>7.x</code></td>
+</tr>
+<tr>
+<td><code>projects</code></td>
+<td>Each project as a <code>PlanEntry</code>, with its <code>kind</code>, <code>release</code>, <code>download</code>, <code>pin</code> and <code>destination</code></td>
+</tr>
+<tr>
+<td><code>libraries</code></td>
+<td>The libraries, in the same shape</td>
+</tr>
+<tr>
+<td><code>patches</code></td>
+<td>The patches of each entry, keyed by <code>patchKeyOf(entry)</code>: the project name, or <code>library:&lt;name&gt;</code> for a library</td>
+</tr>
+<tr>
+<td><code>unpinned</code></td>
+<td>Git entries with no <code>revision</code> or <code>tag</code>. Each stays in the plan and gets a <code>kept</code> warning</td>
+</tr>
+<tr>
+<td><code>unresolved</code></td>
+<td>Entries whose tarball URL the <code>tarballUrl</code> option did not supply</td>
+</tr>
+<tr>
+<td><code>warnings</code></td>
+<td>The reader's warnings, then the entries the plan skipped, then the <code>kept</code> warnings for unpinned entries, in file order</td>
+</tr>
+</tbody>
+</table>
+<p>The plan does not refuse an unpinned git entry. A caller that needs every source pinned checks
+<code>unpinned</code> and decides for itself.</p>
+<p>A project with no <code>download</code> block comes from <a href="http://drupal.org">drupal.org</a>, and so does one whose download block has
+a <code>full_version</code> and no <code>type</code> or <code>url</code>. Its release name is built from the name, the core branch
+and the version, for example <code>views-7.x-3.0</code>. The core entry is named <code>drupal-&lt;version&gt;</code>. The
+default tarball URL is <code>https://ftp.drupal.org/files/projects/&lt;release&gt;.tar.gz</code>. Pass <code>tarballUrl</code>
+to change it. A release of <code>N.x</code> gets a <code>-dev</code> suffix.</p>
+<p>A git project with no <code>url</code> takes <code>https://git.drupalcode.org/project/&lt;name&gt;.git</code>. A <code>url</code> on
+<code>git.drupal.org</code> is read as the same path on <code>git.drupalcode.org</code>, where <a href="http://drupal.org">drupal.org</a> redirects it.</p>
+<p>A <a href="http://drupal.org">drupal.org</a> project that names no version has no release in the plan. When it is fetched, the
+newest published release on the make's core branch is used. A release with an extra suffix (dev,
+alpha, beta, rc) is not chosen. The entry is marked <code>chosenBy: 'recommended'</code> in the materialized
+result, so the choice is on record.</p>
+<h2 id="patch-adapters" class="tsd-anchor-link">Patch Adapters<a href="#patch-adapters" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Each adapter reads declarations and returns a <code>PatchSet</code>, which is a map from package name to its
+<code>PatchSpec</code> list. A <code>PatchSpec</code> holds the <code>url</code>, the <code>depth</code> and the <code>source</code> that declared it.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Reads</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vaimoPatchSet({ composerJson, dependencies? })</code></td>
+<td><code>extra.patches</code> of the root and of each dependency</td>
+<td><code>{ set, sha1 }</code></td>
+</tr>
+<tr>
+<td><code>drushMakePatchSet(entries)</code></td>
+<td>The <code>patch</code> URLs of make projects and libraries</td>
+<td><code>PatchSet</code></td>
+</tr>
+<tr>
+<td><code>patchPackageSet(files, installed?)</code></td>
+<td><code>patches/&lt;name&gt;+&lt;version&gt;.patch</code> files, as patch-package writes them</td>
+<td><code>{ set, local }</code></td>
+</tr>
+<tr>
+<td><code>patchedDependenciesOf(packageJson)</code></td>
+<td><code>patchedDependencies</code> at the top level (Bun) or under <code>pnpm</code> (pnpm)</td>
+<td><code>{ set, local, yarnHashes }</code></td>
+</tr>
+<tr>
+<td><code>yarnPatchesOf(descriptors)</code></td>
+<td>Yarn Berry <code>patch:</code> descriptors</td>
+<td><code>{ set, local, yarnHashes }</code></td>
+</tr>
+</tbody>
+</table>
+<p>Vaimo labels that map to <code>{ source, sha1 }</code> put the sha1 in <code>sha1</code> and never in a sha256 field.
+Patches from Drush Make and patch-package are depth 1 and carry no digest. A <code>PatchSpec</code> gets a
+<code>sha256</code> only when a source supplies one.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> {</span><br/><span class="hl-1">	</span><span class="hl-4">patchedDependenciesOf</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">patchPackageSet</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">vaimoPatchSet</span><br/><span class="hl-1">} </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/patches&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">bun</span><span class="hl-1"> = </span><span class="hl-0">patchedDependenciesOf</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">patchedDependencies:</span><span class="hl-1"> { </span><span class="hl-2">&#39;left-pad@1.3.0&#39;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&#39;patches/left-pad.patch&#39;</span><span class="hl-1"> }</span><br/><span class="hl-1">});</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">bun</span><span class="hl-1">.</span><span class="hl-4">local</span><span class="hl-1">);</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">packagePatches</span><span class="hl-1"> = </span><span class="hl-0">patchPackageSet</span><span class="hl-1">(</span><br/><span class="hl-1">	[{ </span><span class="hl-4">fileName:</span><span class="hl-1"> </span><span class="hl-2">&#39;left-pad+1.3.0.patch&#39;</span><span class="hl-1">, </span><span class="hl-4">text:</span><span class="hl-1"> </span><span class="hl-2">&#39;--- a/index.js</span><span class="hl-10">\n</span><span class="hl-2">+++ b/index.js</span><span class="hl-10">\n</span><span class="hl-2">&#39;</span><span class="hl-1"> }],</span><br/><span class="hl-1">	{ </span><span class="hl-2">&#39;left-pad&#39;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&#39;1.3.0&#39;</span><span class="hl-1"> }</span><br/><span class="hl-1">);</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">packagePatches</span><span class="hl-1">.</span><span class="hl-4">local</span><span class="hl-1">);</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">vaimo</span><span class="hl-1"> = </span><span class="hl-0">vaimoPatchSet</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">composerJson:</span><span class="hl-1"> {</span><br/><span class="hl-1">		</span><span class="hl-4">extra:</span><span class="hl-1"> { </span><span class="hl-4">patches:</span><span class="hl-1"> { </span><span class="hl-2">&#39;vendor/pkg&#39;</span><span class="hl-4">:</span><span class="hl-1"> { </span><span class="hl-2">&#39;fix a bug&#39;</span><span class="hl-4">:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://example.com/fix.patch&#39;</span><span class="hl-1"> } } }</span><br/><span class="hl-1">	}</span><br/><span class="hl-1">});</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">vaimo</span><span class="hl-1">.</span><span class="hl-4">set</span><span class="hl-1">.</span><span class="hl-4">size</span><span class="hl-1">, </span><span class="hl-4">vaimo</span><span class="hl-1">.</span><span class="hl-4">sha1</span><span class="hl-1">.</span><span class="hl-4">length</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<h3 id="applying-patches" class="tsd-anchor-link">Applying Patches<a href="#applying-patches" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The patch engine reads each hunk as patch(1) does. A patch cut short at its end is read with its
+missing lines as blank context, and it applies only where those lines are blank in the file. When
+the old name of a file is not in the package but its new name is, the new name is patched, as with
+a <code>.orig</code> backup. A patch that names a file missing from the package is still refused, and a
+patch's path safety checks are unchanged.</p>
+<h3 id="local-patches" class="tsd-anchor-link">Local Patches<a href="#local-patches" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The patch-package and npm readers return a <code>local</code> list for each patch kept in the project. Each
+entry names the package, its version and the path. Its <code>PatchSpec.url</code> is <code>local:&lt;path&gt;</code>. The
+Composer installer reads that file through the <code>patchSources</code> option of <code>installLock</code>, which takes
+a path and returns its bytes.</p>
+<p>Only the <code>root</code>, <code>file</code>, <code>make</code>, <code>patch-package</code> and <code>package-manager</code> sources may use a <code>local:</code> URL. A
+patch that a dependency declares and that names a project file is refused with <code>PolicyDenied</code>. Such
+a patch needs an https URL.</p>
+<h3 id="relative-patch-paths" class="tsd-anchor-link">Relative Patch Paths<a href="#relative-patch-paths" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A patch URL in a make file is resolved against that file. An absolute http or https URL is kept as
+written. A relative path in a project's make file becomes <code>local:</code> followed by its path under the
+project root, so the installer reads it from the project. A relative path in a make file read from a URL
+resolves against that URL, and it is skipped unless the result is https. A patch with
+any other scheme is skipped. Each skip is a warning on the resolved make.</p>
+<h3 id="refusals-1" class="tsd-anchor-link">Refusals<a href="#refusals-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Adapter</th>
+<th>Refused</th>
+<th>Error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vaimo</td>
+<td><code>patches-file</code>, depth keys such as <code>patchLevel</code> or <code>package-depths</code>, list-form patches, a patch with an unknown key, a sha1 that is not 40 lowercase hex digits</td>
+<td><code>UnsupportedFeature</code></td>
+</tr>
+<tr>
+<td>Drush Make</td>
+<td>A <code>patch_level</code> option</td>
+<td><code>UnsupportedFeature</code></td>
+</tr>
+<tr>
+<td>patch-package</td>
+<td>A scoped or <code>.dev</code> package name raises <code>UnsupportedFeature</code>. A patch for a version other than the installed one, or a file name the reader cannot parse, raises <code>Unsatisfiable</code></td>
+<td><code>UnsupportedFeature</code> or <code>Unsatisfiable</code></td>
+</tr>
+<tr>
+<td>Bun, pnpm, Yarn</td>
+<td>A patch path that is absolute or climbs out of the package, a <code>patch:</code> descriptor with no patch file, and a descriptor with a protocol other than <code>npm:</code></td>
+<td><code>UnsupportedFeature</code></td>
+</tr>
+<tr>
+<td>Yarn</td>
+<td>A <code>builtin&lt;...&gt;</code> patch, which needs yarn to run</td>
+<td><code>ExecutionRequired</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>ExecutionRequired</code> means the package manager must run once to write its lock before the lock can be
+replayed.</p>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_composer_solver.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Solver</span><span class="docs-pager-desc">Pick package versions, relax the requirements that block the target, and write the lock.</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_composer_project.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Composer Projects</span><span class="docs-pager-desc">Install a Composer project into a tree and check it for advisories.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#reading-a-make-file">Reading a Make File</a></li><li class="docs-toc-h3"><a href="#ini-syntax">INI Syntax</a></li><li class="docs-toc-h3"><a href="#repairs-and-skips">Repairs and Skips</a></li><li class="docs-toc-h3"><a href="#yaml">YAML</a></li><li class="docs-toc-h3"><a href="#includes">Includes</a></li><li class="docs-toc-h3"><a href="#refusals">Refusals</a></li><li class="docs-toc-h3"><a href="#the-plan">The Plan</a></li><li class="docs-toc-h2"><a href="#patch-adapters">Patch Adapters</a></li><li class="docs-toc-h3"><a href="#applying-patches">Applying Patches</a></li><li class="docs-toc-h3"><a href="#local-patches">Local Patches</a></li><li class="docs-toc-h3"><a href="#relative-patch-paths">Relative Patch Paths</a></li><li class="docs-toc-h3"><a href="#refusals-1">Refusals</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>

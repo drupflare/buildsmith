@@ -1,0 +1,248 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Repositories | @drupflare/buildsmith</title><link rel="icon" href="../assets/favicon.ico" sizes="any"/><link rel="icon" type="image/png" href="../assets/favicon.png"/><link rel="apple-touch-icon" href="../assets/favicon.png"/><meta name="description" content="Documentation for @drupflare/buildsmith"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><link rel="stylesheet" href="../assets/custom.css"/><script defer src="../assets/main.js"></script><script defer src="../assets/custom.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body class="docs-guide"><script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script><a class="docs-skip" href="#docs-main">Skip to content</a>
+<header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><button type="button" class="docs-menu" popovertarget="docs-sidebar">Menu</button><a href="../index.html" class="title">@drupflare/buildsmith <span class="docs-version"></span></a>
+<button id="tsd-search-trigger" class="tsd-widget docs-search" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button><a class="docs-github" href="https://github.com/drupflare/buildsmith">GitHub</a><button type="button" class="docs-theme" id="docs-theme" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span class="docs-sr">Theme</span></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog></div></header>
+<div class="container container-main">
+<div class="docs-sidebar" id="docs-sidebar" popover><div class="docs-sidebar-head"><span>Documentation</span><button type="button" class="docs-close" popovertarget="docs-sidebar" popovertargetaction="hide">Close</button></div><nav class="docs-nav" aria-label="Documentation"><details class="docs-group" data-group="Start"><summary>Start</summary><ul><li><a href="../index.html">Overview</a></li><li><a href="../documents/getting-started.html">Getting Started</a></li></ul></details><details class="docs-group" data-group="Integrate" open><summary>Integrate</summary><ul><li><a href="../documents/adapters_README.html">All Adapters</a></li></ul><p class="docs-section" id="docs-section-1-0">Hosts</p><ul aria-labelledby="docs-section-1-0"><li><a href="../documents/adapters_hosts_memory.html">Memory Host</a></li><li><a href="../documents/adapters_hosts_persistent.html">Persistent Hosts</a></li><li><a href="../documents/adapters_hosts_isolate.html">Isolate Runner</a></li><li><a href="../documents/adapters_hosts_compression.html">Compression</a></li></ul><p class="docs-section" id="docs-section-1-1">Git</p><ul aria-labelledby="docs-section-1-1"><li><a href="../documents/adapters_git_http.html">Git over HTTP</a></li><li><a href="../documents/adapters_git_edits.html">Git Edits</a></li><li><a href="../documents/adapters_git_providers.html">Git Providers</a></li><li><a href="../documents/adapters_git_worktree.html">Working Copies</a></li></ul><p class="docs-section" id="docs-section-1-2">Composer</p><ul aria-labelledby="docs-section-1-2"><li><a href="../documents/adapters_composer_composer.html">Composer</a></li><li><a href="../documents/adapters_composer_repositories.html" aria-current="page">Repositories</a></li><li><a href="../documents/adapters_composer_solver.html">Solver</a></li><li><a href="../documents/adapters_composer_make-and-patches.html">Make and Patches</a></li><li><a href="../documents/adapters_composer_project.html">Composer Projects</a></li><li><a href="../documents/adapters_composer_add-packages.html">Add Packages</a></li></ul><p class="docs-section" id="docs-section-1-3">CMS</p><ul aria-labelledby="docs-section-1-3"><li><a href="../documents/adapters_cms_drupal.html">Drupal</a></li><li><a href="../documents/adapters_cms_split-install.html">Split Installs</a></li><li><a href="../documents/adapters_cms_wordpress.html">WordPress</a></li><li><a href="../documents/adapters_cms_joomla.html">Joomla</a></li><li><a href="../documents/adapters_cms_projects.html">Drupal Projects</a></li></ul><p class="docs-section" id="docs-section-1-4">Build</p><ul aria-labelledby="docs-section-1-4"><li><a href="../documents/adapters_build_php.html">PHP Runner</a></li><li><a href="../documents/adapters_build_npm.html">npm</a></li><li><a href="../documents/adapters_build_build-script.html">Build Script</a></li><li><a href="../documents/adapters_build_bake.html">Bake</a></li><li><a href="../documents/adapters_build_vite.html">Vite Themes</a></li><li><a href="../documents/adapters_build_reuse.html">Reuse</a></li><li><a href="../documents/adapters_build_libraries.html">Libraries</a></li></ul><p class="docs-section" id="docs-section-1-5">Sites</p><ul aria-labelledby="docs-section-1-5"><li><a href="../documents/adapters_site_site-access.html">Site Access</a></li><li><a href="../documents/adapters_site_archives.html">Archives</a></li><li><a href="../documents/adapters_site_database.html">Database Dumps</a></li><li><a href="../documents/adapters_site_detect.html">Detection and Site Archives</a></li><li><a href="../documents/adapters_site_repair.html">Repair</a></li><li><a href="../documents/adapters_site_migrate.html">Migrate</a></li></ul></details><details class="docs-group" data-group="Configure"><summary>Configure</summary><ul><li><a href="../documents/configuration.html">Configuration</a></li><li><a href="../documents/plan-and-receipt.html">Plan and Receipt</a></li></ul></details><details class="docs-group" data-group="Reference"><summary>Reference</summary><ul><li><a href="../modules.html">API Reference</a></li></ul></details><details class="docs-group" data-group="Trust"><summary>Trust</summary><ul><li><a href="../documents/security.html">Security</a></li></ul></details></nav><a class="docs-side-gh" href="https://github.com/drupflare/buildsmith">GitHub</a></div>
+<main class="col-content" id="docs-main" tabindex="-1">
+<p class="docs-eyebrow">Integrate</p>
+<div class="tsd-panel tsd-typography"><h1 id="repositories" class="tsd-anchor-link">Repositories<a href="#repositories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>A Composer repository is a source of package versions. The solver asks each repository for one
+package name at a time, and only for names it reaches. The functions on this page build the
+repositories a project uses: Composer HTTP repositories, Packagist, inline and local path packages,
+and Git repositories. <code>compositeRepository</code> joins them into one source in Composer's search order.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">compositeRepository</span><span class="hl-1">, </span><span class="hl-4">repositoriesWithWarnings</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/composer&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;latency&#39;</span><span class="hl-1">));</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">composerJson</span><span class="hl-1"> = {</span><br/><span class="hl-1">	</span><span class="hl-4">repositories:</span><span class="hl-1"> [</span><br/><span class="hl-1">		{ </span><span class="hl-4">type:</span><span class="hl-1"> </span><span class="hl-2">&#39;composer&#39;</span><span class="hl-1">, </span><span class="hl-4">url:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://packages.example.com&#39;</span><span class="hl-1"> },</span><br/><span class="hl-1">		{ </span><span class="hl-4">type:</span><span class="hl-1"> </span><span class="hl-2">&#39;artifact&#39;</span><span class="hl-1">, </span><span class="hl-4">url:</span><span class="hl-1"> </span><span class="hl-2">&#39;vendor/archives&#39;</span><span class="hl-1"> }</span><br/><span class="hl-1">	]</span><br/><span class="hl-1">};</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> { </span><span class="hl-6">repositories</span><span class="hl-1">, </span><span class="hl-6">skipped</span><span class="hl-1"> } = </span><span class="hl-0">repositoriesWithWarnings</span><span class="hl-1">(</span><span class="hl-4">composerJson</span><span class="hl-1">, { </span><span class="hl-4">host</span><span class="hl-1">, </span><span class="hl-4">meter</span><span class="hl-1"> });</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">repository</span><span class="hl-1"> = </span><span class="hl-0">compositeRepository</span><span class="hl-1">(</span><span class="hl-4">repositories</span><span class="hl-1">);</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">versions</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-4">repository</span><span class="hl-1">.</span><span class="hl-0">versions</span><span class="hl-1">(</span><span class="hl-2">&#39;drupal/core&#39;</span><span class="hl-1">);</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">versions</span><span class="hl-1">?.[</span><span class="hl-9">0</span><span class="hl-1">]?.</span><span class="hl-4">version</span><span class="hl-1">);</span><br/><span class="hl-3">for</span><span class="hl-1"> (</span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">entry</span><span class="hl-1"> </span><span class="hl-5">of</span><span class="hl-1"> </span><span class="hl-4">skipped</span><span class="hl-1">) </span><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">entry</span><span class="hl-1">.</span><span class="hl-4">type</span><span class="hl-1">, </span><span class="hl-4">entry</span><span class="hl-1">.</span><span class="hl-4">reason</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="constructors" class="tsd-anchor-link">Constructors<a href="#constructors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Reads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>composerRepository({ url, ... })</code></td>
+<td>A Composer v1 or v2 repository at <code>url</code></td>
+</tr>
+<tr>
+<td><code>packagist(options)</code></td>
+<td>Packagist at <code>https://repo.packagist.org</code></td>
+</tr>
+<tr>
+<td><code>drupalPackagist(options)</code></td>
+<td>The Drupal repository at <code>https://packages.drupal.org/8</code></td>
+</tr>
+<tr>
+<td><code>packageRepository(definitions)</code></td>
+<td><code>package</code> definitions written in <code>composer.json</code></td>
+</tr>
+<tr>
+<td><code>pathRepository(entries)</code></td>
+<td>Local packages, with each <code>composer.json</code> already read by the caller</td>
+</tr>
+<tr>
+<td><code>vcsRepository({ url, ... })</code></td>
+<td>One package served from a Git repository</td>
+</tr>
+<tr>
+<td><code>compositeRepository(entries, options?)</code></td>
+<td>A search over <code>RepositoryEntry</code> values, in order</td>
+</tr>
+<tr>
+<td><code>repositoriesWithWarnings(json, deps)</code></td>
+<td>The <code>RepositoryEntry</code> list a <code>composer.json</code> declares, what was skipped, and the VCS warnings</td>
+</tr>
+<tr>
+<td><code>repositoriesFromComposerJson(json, deps)</code></td>
+<td>The <code>RepositoryEntry</code> list only, with the skipped repositories left out</td>
+</tr>
+</tbody>
+</table>
+<p>Every HTTP repository takes the same options. <code>host</code> supplies <code>fetch</code> and <code>blobs</code>, and <code>meter</code> is
+the job's budget meter. <code>allowRemote</code> decides which URLs a request may reach, and it defaults to
+<code>publicHttpsRemote</code>. <code>cache</code> holds the documents a repository has stored. Share one cache between
+repositories to reuse them. See <a href="#document-cache">Document Cache</a>.</p>
+<p><code>dev: true</code> also reads the <code>~dev</code> documents, which hold dev branches. <code>repositoriesFromComposerJson</code>
+turns it on when the project's <code>minimum-stability</code> is <code>dev</code>.</p>
+<h2 id="composer-http-repositories" class="tsd-anchor-link">Composer HTTP Repositories<a href="#composer-http-repositories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>composerRepository</code> reads <code>packages.json</code> once. It then reads each package name's document once.
+A v2 repository uses <code>metadata-url</code>. A v1 repository uses <code>provider-includes</code> and <code>providers-url</code>.
+A name the repository does not serve gets no request.</p>
+<p>A repository whose root document has a <code>providers-api</code> template also answers <code>providers(name)</code>, which
+lists the packages that provide or replace a name. Packagist does. The solver uses that list for
+names no repository holds under their own name. See <a href="adapters_composer_solver.html#providers">Solver</a>.</p>
+<p>Provider indexes whose URL names a SHA-256 in its <code>%hash%</code> template are read by that digest. The
+bytes are checked as they are stored, and a later read of the same digest comes from the blob store
+with no request.</p>
+<p>A provider index that sends an <code>ETag</code> or <code>Last-Modified</code> header is stored once in the blob store.
+The next read sends a conditional request, and a 304 answer reads the stored copy. An index with
+neither header nor a <code>max-age</code> streams from the network and is not stored.</p>
+<h3 id="size-limits" class="tsd-anchor-link">Size Limits<a href="#size-limits" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>maxDocumentBytes</code></td>
+<td>16 MiB</td>
+<td><code>packages.json</code> and each package document</td>
+</tr>
+<tr>
+<td><code>maxIndexBytes</code></td>
+<td>32 MiB</td>
+<td>Provider indexes</td>
+</tr>
+</tbody>
+</table>
+<p>A body larger than its limit raises <code>BudgetExhausted</code>.</p>
+<h2 id="document-cache" class="tsd-anchor-link">Document Cache<a href="#document-cache" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A stored document stays fresh for the <code>max-age</code> the server sends. When the server sends none, it
+stays fresh for <code>freshMs</code>, which defaults to ten minutes. A fresh document needs no request. A stale
+document that has an <code>ETag</code> or <code>Last-Modified</code> gets a conditional request, and a 304 answer refreshes
+the stored copy. Each stored body is checked against its digest before it is used. A body that does
+not match is fetched again.</p>
+<p><code>offline: true</code> sends no request. Stored documents answer, including a stored 404 or 410. A document
+that was never stored throws <code>NetworkFailure</code>.</p>
+<p>When the host leases a credential for a repository, the lease is sent as an <code>Authorization</code> header
+to that repository's host only. Requests to any other host, including a <code>metadata-url</code> or
+<code>providers-url</code> on another host and a redirect to one, carry no credential. Documents fetched from
+the leased host are keyed by a digest of the header and stay in memory, so they never answer another
+credential and never reach a persisted index.</p>
+<p><code>openDocumentCache(blobs, { index, maxBytes })</code> keeps the index in the blob store. <code>flush()</code> writes
+the index and returns its digest. Hold that digest and pass it back as <code>index</code> to reopen the cache.
+An index that is missing, or does not hash to its digest, starts the cache empty. Past <code>maxBytes</code>,
+the oldest entries are evicted, and their bodies are deleted on <code>flush()</code>. A store without <code>delete</code>
+keeps every entry.</p>
+<pre><code class="ts"><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">BudgetMeter</span><span class="hl-1">, </span><span class="hl-4">defaultBudget</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">composerRepository</span><span class="hl-1">, </span><span class="hl-4">openDocumentCache</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/composer&#39;</span><span class="hl-1">;</span><br/><span class="hl-3">import</span><span class="hl-1"> { </span><span class="hl-4">createMemoryHost</span><span class="hl-1"> } </span><span class="hl-3">from</span><span class="hl-1"> </span><span class="hl-2">&#39;@drupflare/buildsmith/hosts/memory&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">host</span><span class="hl-1"> = </span><span class="hl-0">createMemoryHost</span><span class="hl-1">();</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">cache</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-0">openDocumentCache</span><span class="hl-1">(</span><span class="hl-4">host</span><span class="hl-1">.</span><span class="hl-4">blobs</span><span class="hl-1">, { </span><span class="hl-4">maxBytes:</span><span class="hl-1"> </span><span class="hl-9">256</span><span class="hl-1"> * </span><span class="hl-9">1024</span><span class="hl-1"> * </span><span class="hl-9">1024</span><span class="hl-1"> });</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">meter</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-0">BudgetMeter</span><span class="hl-1">(</span><span class="hl-0">defaultBudget</span><span class="hl-1">(</span><span class="hl-2">&#39;latency&#39;</span><span class="hl-1">));</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">repository</span><span class="hl-1"> = </span><span class="hl-0">composerRepository</span><span class="hl-1">({</span><br/><span class="hl-1">	</span><span class="hl-4">host</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">meter</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">url:</span><span class="hl-1"> </span><span class="hl-2">&#39;https://packages.example.com&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">cache</span><span class="hl-1">,</span><br/><span class="hl-1">	</span><span class="hl-4">offline:</span><span class="hl-1"> </span><span class="hl-5">false</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-4">repository</span><span class="hl-1">.</span><span class="hl-0">versions</span><span class="hl-1">(</span><span class="hl-2">&#39;vendor/package&#39;</span><span class="hl-1">);</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">index</span><span class="hl-1"> = </span><span class="hl-3">await</span><span class="hl-1"> </span><span class="hl-4">cache</span><span class="hl-1">.</span><span class="hl-0">flush</span><span class="hl-1">();</span><br/><span class="hl-4">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-4">index</span><span class="hl-1">);</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="inline-and-path-packages" class="tsd-anchor-link">Inline and Path Packages<a href="#inline-and-path-packages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>packageRepository</code> takes <code>package</code> definitions as Composer reads them from a <code>composer.json</code>. Each
+one needs a valid <code>vendor/name</code> and either a <code>dist</code> or a <code>source</code>.</p>
+<p><code>pathRepository</code> takes <code>PathPackage</code> values. Each one holds a parsed <code>composerJson</code>, its <code>url</code>, and
+an optional <code>fallbackVersion</code>. The package needs a valid <code>vendor/name</code>. Without a <code>version</code> in its
+<code>composer.json</code>, it needs the fallback.</p>
+<p>Path entries are matched by URL. <code>repositoriesWithWarnings</code> reads them from <code>deps.paths</code>, which the
+caller fills with each path package's <code>composer.json</code>.</p>
+<h2 id="vcs-repositories" class="tsd-anchor-link">VCS Repositories<a href="#vcs-repositories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>vcsRepository({ url, host, meter, allowRemote?, maxRefs?, concurrency? })</code> serves one package from a
+Git repository. The <code>vcs</code>, <code>git</code> and <code>github</code> types in <code>composer.json</code> build one with the URL as
+declared. <code>maxRefs</code> defaults to 200 and <code>concurrency</code> to 4.</p>
+<p>The repository serves one package name, which it reads from the <code>composer.json</code> at the remote's
+default branch. <code>versions</code> returns null for any other name, and for every name when the default
+branch has no <code>composer.json</code> name.</p>
+<p>Versions come from two kinds of ref:</p>
+<ul>
+<li>A tag whose name parses as a version, such as <code>v1.2.3</code> or <code>1.2.3</code>. Its version is the <code>version</code>
+field of its <code>composer.json</code> when that field is set, and the tag name otherwise.</li>
+<li>Every branch. A branch becomes a dev version, named as Composer names branch versions.</li>
+</ul>
+<p>A ref whose <code>composer.json</code> is missing, or names another package, is skipped. Each commit is read
+once, and a commit that several refs point to is read once for all of them.</p>
+<p>The remote URL must be https with no credentials. A <code>git@host:path</code> form is rewritten to https.
+Construction throws <code>PolicyDenied</code> for any other URL, and when <code>allowRemote</code> refuses the host.</p>
+<p>Refs are listed with Git protocol v2. A remote that does not answer v2 is asked for protocol v0. A
+remote that answers neither, or has no default branch, raises <code>NetworkFailure</code>. When the refs to read
+are more than <code>maxRefs</code>, <code>versions</code> raises <code>BudgetExhausted</code> and reads none of them. A commit is
+fetched by its ID, and by its ref name when the remote refuses the ID.</p>
+<p>A composer.json that does not parse is read with <code>readJsonLoose</code>, which repairs the usual typos (see
+<a href="adapters_composer_composer.html#loose-json">Composer</a>). Each repair, and each ref skipped, is a <code>VcsWarning</code> with <code>url</code>,
+<code>ref</code>, <code>reason</code> and an <code>action</code> of <code>repaired</code> or <code>skipped</code>. The URL in a warning never carries
+credentials. The <code>warnings</code> property of the repository grows as its <code>versions</code> calls read refs.
+<code>repositoriesWithWarnings</code> returns the warnings of every vcs repository it built, as its <code>warnings</code>
+property. That property also grows as the repositories are read.</p>
+<p>A dist archive is served only for GitHub repositories and for <a href="http://gitlab.com">gitlab.com</a>. Every other host gets a
+git source with no dist. The installer does not install such a package and reports it with the
+reason <code>no dist archive; source checkouts are not supported</code>.</p>
+<h2 id="composite-search" class="tsd-anchor-link">Composite Search<a href="#composite-search" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>compositeRepository(entries, { canonical? })</code> searches the entries in order. Each <code>RepositoryEntry</code>
+has the repository and optional <code>canonical</code>, <code>only</code> and <code>exclude</code> fields.</p>
+<ul>
+<li>An entry whose <code>only</code> does not match the package name, or whose <code>exclude</code> does, is skipped.</li>
+<li>The first canonical entry that has the name ends the search, so a later entry cannot add its
+versions. Set <code>canonical: false</code> on an entry to let later entries add versions of the same name.</li>
+<li>Versions from every entry searched are merged and sorted with Composer's version comparison,
+newest first. For a version that appears twice, the first entry's record is kept.</li>
+</ul>
+<p><code>compositeRepository</code> returns <code>null</code> for a name no entry holds.</p>
+<h2 id="from-composerjson" class="tsd-anchor-link">From composer.json<a href="#from-composerjson" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p><code>repositoriesWithWarnings(composerJson, deps)</code> returns <code>{ repositories, skipped, warnings }</code> in Composer's
+order. The declared <code>repositories</code> come first. Packagist comes last, unless the <code>repositories</code> value
+disables it with <code>&quot;packagist.org&quot;: false</code>. The array and object forms of <code>repositories</code> are both
+read.</p>
+<table>
+<thead>
+<tr>
+<th>Declared type</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>composer</code></td>
+<td>A <code>composerRepository</code> for its <code>url</code></td>
+</tr>
+<tr>
+<td><code>package</code></td>
+<td>A <code>packageRepository</code> for its <code>package</code> object</td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td>A <code>pathRepository</code> for the matching <code>deps.paths</code> entry</td>
+</tr>
+<tr>
+<td><code>vcs</code>, <code>github</code>, <code>git</code></td>
+<td>A <code>vcsRepository</code> for its <code>url</code></td>
+</tr>
+<tr>
+<td><code>artifact</code>, <code>svn</code>, <code>hg</code>, <code>pear</code>, or any other type</td>
+<td>Left out and listed in <code>skipped</code> with its type, its <code>url</code> and a reason</td>
+</tr>
+</tbody>
+</table>
+<p><code>skipped</code> holds one <code>SkippedRepository</code> for each left-out declaration, with <code>url</code>, <code>type</code> and
+<code>reason</code>. A repository that is skipped does not stop the others from being read.</p>
+<p><code>repositoriesFromComposerJson</code> returns the same list as <code>repositories</code>, with no <code>skipped</code> field.
+Use <code>repositoriesWithWarnings</code> when the caller reports what was left out.</p>
+<h2 id="errors" class="tsd-anchor-link">Errors<a href="#errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Raised</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NetworkFailure</code></td>
+<td><code>packages.json</code> is missing, or a document is malformed or not JSON. A minified version list that does not parse raises it too. A VCS remote answers neither protocol v2 nor v0, or has no default branch</td>
+</tr>
+<tr>
+<td><code>PolicyDenied</code></td>
+<td>A repository URL is not a URL, is not https, names a non-public host, or <code>allowRemote</code> refuses it. A VCS URL has credentials in it</td>
+</tr>
+<tr>
+<td><code>BudgetExhausted</code></td>
+<td>A document or index is larger than its size limit, a meter limit is passed, or a VCS remote has more refs than <code>maxRefs</code></td>
+</tr>
+<tr>
+<td><code>Unsatisfiable</code></td>
+<td>A package definition has no valid name, or no <code>dist</code> or <code>source</code>. A path entry has no match, a path package has no name or no version. A repository has no <code>type</code></td>
+</tr>
+</tbody>
+</table>
+</div><nav class="docs-pager" aria-label="Previous and next pages"><a rel="prev" class="docs-pager-prev" href="../documents/adapters_composer_composer.html"><span class="docs-pager-label">Previous</span><span class="docs-pager-title">Composer</span></a><a rel="next" class="docs-pager-next" href="../documents/adapters_composer_solver.html"><span class="docs-pager-label">Next</span><span class="docs-pager-title">Solver</span><span class="docs-pager-desc">Pick package versions, relax the requirements that block the target, and write the lock.</span></a></nav></main>
+<nav class="docs-toc" aria-labelledby="docs-toc-title"><p id="docs-toc-title">On this page</p><ul><li class="docs-toc-h2"><a href="#constructors">Constructors</a></li><li class="docs-toc-h2"><a href="#composer-http-repositories">Composer HTTP Repositories</a></li><li class="docs-toc-h3"><a href="#size-limits">Size Limits</a></li><li class="docs-toc-h2"><a href="#document-cache">Document Cache</a></li><li class="docs-toc-h2"><a href="#inline-and-path-packages">Inline and Path Packages</a></li><li class="docs-toc-h2"><a href="#vcs-repositories">VCS Repositories</a></li><li class="docs-toc-h2"><a href="#composite-search">Composite Search</a></li><li class="docs-toc-h2"><a href="#from-composerjson">From composer.json</a></li><li class="docs-toc-h2"><a href="#errors">Errors</a></li></ul></nav></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
