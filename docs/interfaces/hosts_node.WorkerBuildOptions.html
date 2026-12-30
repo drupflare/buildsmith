@@ -13,14 +13,14 @@
 <li><a href="" aria-current="page">WorkerBuildOptions</a></li></ul>
 <h1>Interface WorkerBuildOptions</h1></div>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">WorkerBuildOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#boot">boot</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#cache">cache</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#cms">cms</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> (<br/>        <span class="tsd-signature-type">&quot;drupal&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;wordpress&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;joomla&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;laravel&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;symfony&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;phpbb&quot;</span><br/>    )<span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#drivers">drivers</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">DriverDirs</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#log">log</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">line</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
-<section class="tsd-panel tsd-hierarchy" data-refl="7345">
+<section class="tsd-panel tsd-hierarchy" data-refl="7366">
 <h4>Hierarchy (<a href="../hierarchy.html#hosts/node.WorkerBuildOptions">View Summary</a>)</h4>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">WorkerBuildOptions</span>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><a href="hosts_node.WorkerHydrateOptions.html" class="tsd-signature-type tsd-kind-interface">WorkerHydrateOptions</a></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/hosts/node/worker-runtime.ts#L53">src/hosts/node/worker-runtime.ts:53</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/hosts/node/worker-runtime.ts#L53">src/hosts/node/worker-runtime.ts:53</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -43,31 +43,31 @@
 <div class="tsd-comment tsd-typography"><p>Whether to bake what only a running worker can. Default true.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/hosts/node/worker-runtime.ts#L57">src/hosts/node/worker-runtime.ts:57</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/hosts/node/worker-runtime.ts#L57">src/hosts/node/worker-runtime.ts:57</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="cache"><code class="tsd-tag">Optional</code><span>cache</span><a href="#cache" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">cache</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>Default <code>bake-cache</code> beside the checkout.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/hosts/node/worker-runtime.ts#L59">src/hosts/node/worker-runtime.ts:59</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/hosts/node/worker-runtime.ts#L59">src/hosts/node/worker-runtime.ts:59</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="cms"><code class="tsd-tag">Optional</code><span>cms</span><a href="#cms" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">cms</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> (<br/>    <span class="tsd-signature-type">&quot;drupal&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;wordpress&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;joomla&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;laravel&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;symfony&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;phpbb&quot;</span><br/>)<span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Default every CMS.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/hosts/node/worker-runtime.ts#L55">src/hosts/node/worker-runtime.ts:55</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/hosts/node/worker-runtime.ts#L55">src/hosts/node/worker-runtime.ts:55</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="drivers"><code class="tsd-tag">Optional</code><span>drivers</span><a href="#drivers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">drivers</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">DriverDirs</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/hosts/node/worker-runtime.ts#L60">src/hosts/node/worker-runtime.ts:60</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/hosts/node/worker-runtime.ts#L60">src/hosts/node/worker-runtime.ts:60</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="log"><code class="tsd-tag">Optional</code><span>log</span><a href="#log" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">log</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">line</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/hosts/node/worker-runtime.ts#L61">src/hosts/node/worker-runtime.ts:61</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/hosts/node/worker-runtime.ts#L61">src/hosts/node/worker-runtime.ts:61</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

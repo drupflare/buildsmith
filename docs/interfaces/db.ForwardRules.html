@@ -17,7 +17,7 @@
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">ForwardRules</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#counters">counters</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Readonly</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#rebuild">rebuild</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#derived-1">derived</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">table</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#merge-1">merge</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">table</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">base</span><span class="tsd-signature-symbol">:</span> <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">current</span><span class="tsd-signature-symbol">:</span> <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">lane</span><span class="tsd-signature-symbol">:</span> <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#native-1">native</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">table</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#rebuilt-1">rebuilt</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">table</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">row</span><span class="tsd-signature-symbol">:</span> <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#skip-1">skip</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">table</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L9">src/db/forward/capture.ts:9</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L9">src/db/forward/capture.ts:9</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -53,7 +53,7 @@
 <li><span><span class="tsd-kind-parameter">table</span>: <span class="tsd-signature-type">string</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L13">src/db/forward/capture.ts:13</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L13">src/db/forward/capture.ts:13</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="merge"><code class="tsd-tag">Optional</code><span>merge</span><a href="#merge" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -71,7 +71,7 @@
 <li><span><span class="tsd-kind-parameter">lane</span>: <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L26">src/db/forward/capture.ts:26</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L26">src/db/forward/capture.ts:26</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="native"><code class="tsd-tag">Optional</code><span>native</span><a href="#native" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -87,7 +87,7 @@ beside them, since a trigger cannot write across engines</p>
 <li><span><span class="tsd-kind-parameter">table</span>: <span class="tsd-signature-type">string</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L18">src/db/forward/capture.ts:18</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L18">src/db/forward/capture.ts:18</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="rebuilt"><code class="tsd-tag">Optional</code><span>rebuilt</span><a href="#rebuilt" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -103,7 +103,7 @@ beside them, since a trigger cannot write across engines</p>
 <li><span><span class="tsd-kind-parameter">row</span>: <a href="../types/db.ForwardRow.html" class="tsd-signature-type tsd-kind-type-alias">ForwardRow</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L20">src/db/forward/capture.ts:20</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L20">src/db/forward/capture.ts:20</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="skip"><code class="tsd-tag">Optional</code><span>skip</span><a href="#skip" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -118,7 +118,7 @@ beside them, since a trigger cannot write across engines</p>
 <li><span><span class="tsd-kind-parameter">table</span>: <span class="tsd-signature-type">string</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L11">src/db/forward/capture.ts:11</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L11">src/db/forward/capture.ts:11</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -128,14 +128,14 @@ beside them, since a trigger cannot write across engines</p>
 <div class="tsd-comment tsd-typography"><p>counter tables by name, with the column holding the highest id handed out</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L24">src/db/forward/capture.ts:24</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L24">src/db/forward/capture.ts:24</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="rebuild"><code class="tsd-tag">Optional</code><span>rebuild</span><a href="#rebuild" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">rebuild</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>skipped tables the primary has to rebuild after an apply</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/d6de4d34b7fe1d0ae18c02d9bf0d649c1fd24402/src/db/forward/capture.ts#L22">src/db/forward/capture.ts:22</a></li></ul></aside></section></section></details></main>
+<li>Defined in <a href="https://github.com/drupflare/buildsmith/blob/031b45b9ebb24c813ed8adbb7b477c8872737556/src/db/forward/capture.ts#L22">src/db/forward/capture.ts:22</a></li></ul></aside></section></section></details></main>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
