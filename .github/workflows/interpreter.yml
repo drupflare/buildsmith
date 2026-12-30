@@ -1,0 +1,70 @@
+name: Update the PHP Interpreter
+
+on:
+  repository_dispatch:
+    types: [phasm-interpreter-published]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'A phasm release tag'
+        type: string
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  pin:
+    name: Pin the phasm Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE: ${{ github.event.client_payload.tag || inputs.release }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 'latest'
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Download, Build and Pin
+        run: bun scripts/interp/repin.ts "$RELEASE" .interp-work
+
+      - name: Verify Build Provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for file in .interp-work/.interp/php*.wasm .interp-work/.interp/php*-worker.mjs; do
+            case "$file" in *.tuned.* | *.unified.*) continue ;; esac
+            gh attestation verify "$file" --repo drupflare/phasm \
+              --signer-workflow drupflare/phasm/.github/workflows/build.yml
+          done
+
+      - name: Test the Interpreter Build
+        run: bunx vitest run tests/interp tests/hosts/node/interp
+
+      - name: Open or Update the Pull Request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: interp/phasm
+          branch-token: ${{ secrets.PHASM_TOKEN || github.token }}
+          add-paths: src/interp/interpreter.lock.json
+          commit-message: 'chore(interp): pin phasm ${{ env.RELEASE }}'
+          title: 'chore(interp): pin phasm ${{ env.RELEASE }}'
+          body: |
+            Moves the PHP interpreter every consumer runs to phasm `${{ env.RELEASE }}`.
+            Both files passed provenance verification, and the unified module built from them.
+
+            Nothing has booted PHP on this build yet. Boot a consumer on it before merging.

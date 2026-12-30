@@ -2,7 +2,7 @@ name: Build Project
 
 on:
   push:
-    branches: [master, feat/*, ver/*, renovate/*]
+    branches: [master, feat/*, ver/*, renovate/*, interp/*]
   pull_request:
     branches: [master, feat/*, ver/*, renovate/*]
   workflow_dispatch:
