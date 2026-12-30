@@ -1,7 +1,7 @@
 import type { ParsedLock } from '../composer/lock';
 import type { BudgetMeter } from '../core/budget';
 import type { Host, TreeManifest } from '../core/types';
-import type { Detection } from '../project/detect';
+import type { Detection, UnrecognizedDetection } from '../project/detect';
 
 export type Stage = 'upload' | 'build' | 'preinstall';
 
@@ -76,7 +76,8 @@ export interface RepairResult {
 
 /** What a check reads. Reads are memoised per diagnose call. */
 export interface CheckContext extends DiagnoseInput {
-	detection: Detection;
+	/** Without a framework, only the fields of {@link UnrecognizedDetection}. */
+	detection: Detection | UnrecognizedDetection;
 	text(path: string): Promise<string | undefined>;
 	bytes(path: string): Promise<Uint8Array | undefined>;
 }

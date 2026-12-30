@@ -57,6 +57,14 @@ describe('diagnose', () => {
 		);
 	});
 
+	it('still runs the shared checks on a tree no framework is recognized in', async () => {
+		const { host, tree } = await setup({ 'loose/.env': 'DB_PASS=x' });
+		const { findings } = await run('upload', host, tree);
+		expect(findings.map((f) => f.code)).toEqual(
+			expect.arrayContaining(['no-cms', 'secret-file'])
+		);
+	});
+
 	it('runs a stage check only at its stage', async () => {
 		const { host, tree } = await setup({ ...PROJECT, 'site/web/modules/big/big.bin': 'x' }, [
 			'site/web/modules/big/big.bin'

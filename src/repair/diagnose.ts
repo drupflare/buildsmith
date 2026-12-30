@@ -1,7 +1,8 @@
 import { drupalChecks } from '../cms/drupal/diagnose';
 import type { TreeEntry, TreeManifest } from '../core/types';
+import type { Framework } from '../frameworks/index';
 import { isSecretPath } from '../migrate/collect';
-import { detect } from '../project/detect';
+import { detect, unrecognizedOf } from '../project/detect';
 import { readBytes } from '../storage/cas';
 import type {
 	Check,
@@ -138,7 +139,7 @@ const lockWithoutInstalled: Check = {
 
 const SHARED: Check[] = [detectProblems, secretFiles, oversizeFiles, lockWithoutInstalled];
 
-const CMS_CHECKS: Record<string, Check[]> = { drupal: drupalChecks };
+const CMS_CHECKS: Partial<Record<Framework, Check[]>> = { drupal: drupalChecks };
 
 /** Memoises text reads, so a marker file read by two checks is read once. */
 function readersOf(tree: TreeManifest, input: Pick<DiagnoseInput, 'host' | 'meter'>) {
@@ -170,14 +171,20 @@ function readersOf(tree: TreeManifest, input: Pick<DiagnoseInput, 'host' | 'mete
  */
 export async function diagnose(input: DiagnoseInput): Promise<DiagnoseResult> {
 	input.meter.checkDeadline();
-	const detection = await detect(input.tree, input.host);
+	// an unrecognized tree still runs the shared checks; its no-cms problem blocks
+	const detection = await detect(input.tree, input.host).catch((error: unknown) => {
+		const known = unrecognizedOf(error);
+		if (known === undefined) throw error;
+		return known.detection;
+	});
 	const { bytes, text } = readersOf(input.tree, input);
 	const ctx: CheckContext = { ...input, detection, bytes, text };
 
-	const checks = [...SHARED, ...(CMS_CHECKS[detection.cms] ?? [])];
+	const cms = 'cms' in detection ? detection.cms : undefined;
+	const checks = [...SHARED, ...(cms === undefined ? [] : (CMS_CHECKS[cms] ?? []))];
 	const unchecked: Unchecked[] = [];
-	if (detection.cms === 'wordpress' || detection.cms === 'joomla') {
-		unchecked.push({ id: 'cms-checks', needs: [`a check set for ${detection.cms}`] });
+	if (cms === 'wordpress' || cms === 'joomla') {
+		unchecked.push({ id: 'cms-checks', needs: [`a check set for ${cms}`] });
 	}
 
 	const findings: Finding[] = [];

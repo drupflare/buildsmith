@@ -2,6 +2,7 @@ export * from './cms/drupal/extensions';
 export * from './cms/wordpress/index';
 export * from './composer/index';
 export * from './engine/index';
+export * from './frameworks/index';
 export * from './git/index';
 export * from './npm/index';
 export * from './pip/metadata';

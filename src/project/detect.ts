@@ -1,7 +1,10 @@
 import { bytePair } from '../archive/gzip';
+import { BuildsmithError, isBuildsmithError } from '../core/errors';
 import type { BlobStore, Digest, Host, TreeEntry, TreeManifest } from '../core/types';
+import type { Framework } from '../frameworks/index';
 import { parseSitesPhp } from '../migrate/discover';
 import { readBytes } from '../storage/cas';
+import type { ArchiveReport } from './inspect';
 
 /** Something a person should check, with a code a program can switch on. */
 export interface DetectionProblem {
@@ -35,7 +38,7 @@ export interface DrupalSite {
 
 /** What a tree holds and where its project starts. Paths are tree-relative unless noted. */
 export interface Detection {
-	cms: 'drupal' | 'wordpress' | 'joomla' | 'unknown';
+	cms: Framework;
 	version?: string;
 	kind: 'site' | 'project' | 'profile' | 'module' | 'theme' | 'plugin' | 'unknown';
 	/** the directory the project starts at, '' for the tree root */
@@ -52,7 +55,13 @@ export interface Detection {
 	problems: DetectionProblem[];
 }
 
-type Cms = Detection['cms'];
+/** What a tree still says when no framework is recognized. */
+export type UnrecognizedDetection = Pick<
+	Detection,
+	'kind' | 'root' | 'webroot' | 'hasLock' | 'dbDumpPath' | 'problems'
+>;
+
+type Cms = Framework;
 type Kind = Detection['kind'];
 
 interface File {
@@ -61,10 +70,10 @@ interface File {
 	size: number;
 }
 
-/** A directory a CMS or extension marker sits in. */
+/** A directory a CMS or extension marker sits in. `cms` is unset for a composer.json naming no CMS. */
 interface Anchor {
 	dir: string;
-	cms: Cms;
+	cms?: Cms;
 	kind: Kind;
 	version?: string;
 	name?: string;
@@ -76,7 +85,13 @@ interface Ctx {
 	text(path: string): Promise<string | undefined>;
 }
 
-const CORE_MARKERS: { suffix: string; cms: Cms; version(source: string): string | undefined }[] = [
+const CORE_MARKERS: {
+	suffix: string;
+	cms: Cms;
+	/** a second file that must sit beside the marker */
+	also?: string;
+	version(source: string): string | undefined;
+}[] = [
 	{
 		suffix: 'core/lib/Drupal.php',
 		cms: 'drupal',
@@ -92,8 +107,23 @@ const CORE_MARKERS: { suffix: string; cms: Cms; version(source: string): string 
 		cms: 'wordpress',
 		version: (source) => source.match(/\$wp_version\s*=\s*'([^']+)'/)?.[1]
 	},
-	{ suffix: 'libraries/src/Version.php', cms: 'joomla', version: joomlaVersion }
+	{ suffix: 'libraries/src/Version.php', cms: 'joomla', version: joomlaVersion },
+	{
+		suffix: 'includes/constants.php',
+		cms: 'phpbb',
+		also: 'phpbb/di/container_builder.php',
+		version: (source) => source.match(/PHPBB_VERSION',\s*'([^']+)'/)?.[1]
+	}
 ];
+
+/**
+ * An application framework: the composer package it locks, and the file its stock install keeps at
+ * the root.
+ */
+const APP_PACKAGES: Record<string, { cms: Cms; marker: string }> = {
+	'laravel/framework': { cms: 'laravel', marker: 'artisan' },
+	'symfony/framework-bundle': { cms: 'symfony', marker: 'bin/console' }
+};
 
 const JOOMLA_KINDS: Record<string, Kind | undefined> = {
 	module: 'module',
@@ -103,7 +133,15 @@ const JOOMLA_KINDS: Record<string, Kind | undefined> = {
 
 const COMPOSER_CMS: [string[], Cms][] = [
 	[['drupal/core', 'drupal/core-recommended'], 'drupal'],
-	[['johnpbloch/wordpress-core', 'roots/wordpress-core', 'roots/wordpress'], 'wordpress']
+	[
+		[
+			'johnpbloch/wordpress-core',
+			'roots/wordpress-core',
+			'roots/wordpress',
+			'roots/wordpress-full'
+		],
+		'wordpress'
+	]
 ];
 
 const DUMP_EXCLUDED = new Set(['vendor', 'core', 'contrib', 'test', 'tests']);
@@ -118,12 +156,17 @@ const FILES_DIRS: Record<Cms, RegExp | undefined> = {
 	drupal: /^((?:.*\/)?sites\/[^/]+\/files)\//,
 	wordpress: /^((?:.*\/)?wp-content\/uploads)\//,
 	joomla: undefined,
-	unknown: undefined
+	laravel: undefined,
+	symfony: undefined,
+	phpbb: undefined
 };
 
 /**
  * Reads a project tree and says what it is, without running PHP. Reads only the marker files,
  * never the whole tree. Returns `problems` for anything a person should check.
+ *
+ * @throws {BuildsmithError} UnsupportedFeature with `detail.reason` `unrecognized-framework` when
+ *   no Drupal, WordPress or Joomla marker is found. {@link unrecognizedOf} reads it.
  */
 export async function detect(
 	manifest: TreeManifest,
@@ -143,24 +186,20 @@ export async function detect(
 		(await composerAnchor(ctx, problems));
 
 	const dbDumpPath = await findDump(ctx, host.blobs, problems);
-	if (anchor === undefined) {
-		problems.push({
-			code: 'no-cms',
-			message: 'No Drupal, WordPress or Joomla core, extension or composer.json was found.'
-		});
-		const none: Detection = {
-			cms: 'unknown',
-			kind: 'unknown',
-			root: '',
-			webroot: '',
-			hasLock: files.has('composer.lock'),
+	const root = anchor === undefined ? '' : rootOf(anchor.dir, files);
+	if (anchor?.cms === undefined) {
+		problems.push({ code: 'no-cms', message: NO_CMS_MESSAGE });
+		const found: UnrecognizedDetection = {
+			kind: anchor?.kind ?? 'unknown',
+			root,
+			webroot: anchor?.webRoot ?? '',
+			hasLock: files.has(join(root, 'composer.lock')),
 			problems
 		};
-		if (dbDumpPath !== undefined) none.dbDumpPath = dbDumpPath;
-		return none;
+		if (dbDumpPath !== undefined) found.dbDumpPath = dbDumpPath;
+		throw unrecognized(found);
 	}
 
-	const root = rootOf(anchor.dir, files);
 	const detection: Detection = {
 		cms: anchor.cms,
 		kind: anchor.kind,
@@ -191,6 +230,32 @@ export async function detect(
 	return detection;
 }
 
+const NO_CMS_MESSAGE = 'No Drupal, WordPress or Joomla core, extension or composer.json was found.';
+
+/** The error for a tree with no recognized framework. `report` is the archive report, when one was made. */
+export function unrecognized(
+	detection: UnrecognizedDetection,
+	report?: ArchiveReport
+): BuildsmithError {
+	return new BuildsmithError('UnsupportedFeature', NO_CMS_MESSAGE, {
+		stage: 'inspect',
+		remedy: 'point at the site root, or add the CMS core, an extension or a composer.json',
+		detail: { reason: 'unrecognized-framework', detection, ...(report ? { report } : {}) }
+	});
+}
+
+/** What an error from {@link detect} still knows, or undefined for any other error. */
+export function unrecognizedOf(
+	error: unknown
+): { detection: UnrecognizedDetection; report?: ArchiveReport | undefined } | undefined {
+	if (!isBuildsmithError(error, 'UnsupportedFeature')) return undefined;
+	if (error.detail?.['reason'] !== 'unrecognized-framework') return undefined;
+	return {
+		detection: error.detail['detection'] as UnrecognizedDetection,
+		report: error.detail['report'] as ArchiveReport | undefined
+	};
+}
+
 function isFile(entry: TreeEntry): entry is TreeEntry & { digest: Digest } {
 	return entry.digest !== undefined && (entry.mode === '100644' || entry.mode === '100755');
 }
@@ -207,6 +272,7 @@ async function coreAnchors(ctx: Ctx): Promise<Anchor[]> {
 		for (const marker of CORE_MARKERS) {
 			const dir = dirBefore(path, marker.suffix);
 			if (dir === undefined) continue;
+			if (marker.also !== undefined && !ctx.files.has(join(dir, marker.also))) continue;
 			const source = await ctx.text(path);
 			const version = source === undefined ? undefined : marker.version(source);
 			found.push(withVersion({ dir, cms: marker.cms, kind: 'site' }, version));
@@ -281,7 +347,6 @@ async function composerAnchor(ctx: Ctx, problems: DetectionProblem[]): Promise<A
 	const type = json?.type;
 	const anchor: Anchor = {
 		dir: best.dir,
-		cms: 'unknown',
 		kind: type === 'project' || type === 'drupal-project' ? 'project' : 'unknown'
 	};
 	const location = scaffoldWebRoot(json);
@@ -290,10 +355,12 @@ async function composerAnchor(ctx: Ctx, problems: DetectionProblem[]): Promise<A
 	const locked = [
 		...(Array.isArray(lock?.packages) ? lock.packages : []),
 		...(Array.isArray(lock?.['packages-dev']) ? lock['packages-dev'] : [])
-	].find((pkg: { name?: unknown }) => cmsOfPackage(String(pkg.name)) !== undefined) as
-		{ name: string; version?: unknown } | undefined;
+	].find(
+		(pkg: { name?: unknown }) =>
+			cmsOfPackage(String(pkg.name), best.dir, ctx.files) !== undefined
+	) as { name: string; version?: unknown } | undefined;
 	if (locked !== undefined) {
-		anchor.cms = cmsOfPackage(locked.name) ?? 'unknown';
+		anchor.cms = cmsOfPackage(locked.name, best.dir, ctx.files);
 		if (typeof locked.version === 'string') anchor.version = locked.version.replace(/^v/, '');
 		return anchor;
 	}
@@ -301,12 +368,18 @@ async function composerAnchor(ctx: Ctx, problems: DetectionProblem[]): Promise<A
 		...(json?.require as object | undefined),
 		...(json?.['require-dev'] as object | undefined)
 	});
-	const named = required.find((name) => cmsOfPackage(name) !== undefined);
-	if (named !== undefined) anchor.cms = cmsOfPackage(named) ?? 'unknown';
+	const named = required.find((name) => cmsOfPackage(name, best.dir, ctx.files) !== undefined);
+	if (named !== undefined) anchor.cms = cmsOfPackage(named, best.dir, ctx.files);
 	return anchor;
 }
 
-function cmsOfPackage(name: string): Cms | undefined {
+/**
+ * The CMS a composer package names. An application framework counts only when its marker file sits
+ * beside the composer.json.
+ */
+function cmsOfPackage(name: string, dir: string, files: Map<string, File>): Cms | undefined {
+	const app = APP_PACKAGES[name];
+	if (app !== undefined) return files.has(join(dir, app.marker)) ? app.cms : undefined;
 	return COMPOSER_CMS.find(([names]) => names.includes(name))?.[1];
 }
 

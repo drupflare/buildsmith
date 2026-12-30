@@ -1,7 +1,7 @@
 import { gzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createMemoryHost } from '../../src/hosts/memory';
-import { detect } from '../../src/project/detect';
+import { detect, unrecognizedOf } from '../../src/project/detect';
 import { makeTree } from '../utils/tree';
 
 const enc = (text: string) => new TextEncoder().encode(text);
@@ -150,12 +150,12 @@ describe('detect', () => {
 	});
 
 	it('skips dumps under vendor and in a dump without CREATE TABLE', async () => {
-		const found = await detectFiles({
+		const error = await detectFiles({
 			'vendor/lib/dump.sql': `CREATE TABLE v (x int);${'x'.repeat(500)}`,
 			'db/data.sql': `INSERT INTO t VALUES (1);${'y'.repeat(300)}`,
 			'db/schema.sql.gz': gzipSync(enc('CREATE TABLE s (id int);'))
-		});
-		expect(found.dbDumpPath).toBe('db/schema.sql.gz');
+		}).catch((e: unknown) => e);
+		expect(unrecognizedOf(error)?.detection.dbDumpPath).toBe('db/schema.sql.gz');
 	});
 
 	it('reads a WordPress plugin from its main file', async () => {
@@ -262,9 +262,48 @@ describe('detect', () => {
 		expect(found.problems).toEqual([]);
 	});
 
-	it('reports a tree with no CMS marker as unknown', async () => {
-		const found = await detectFiles({ 'README.md': 'hello' });
-		expect(found).toMatchObject({ cms: 'unknown', kind: 'unknown', root: '', webroot: '' });
-		expect(found.problems).toEqual([expect.objectContaining({ code: 'no-cms' })]);
+	it('throws unrecognized-framework for a tree with no CMS marker', async () => {
+		const error = await detectFiles({ 'README.md': 'hello' }).catch((e: unknown) => e);
+		expect(error).toMatchObject({ code: 'UnsupportedFeature', stage: 'inspect' });
+		expect(unrecognizedOf(error)?.detection).toMatchObject({
+			kind: 'unknown',
+			root: '',
+			webroot: '',
+			hasLock: false,
+			problems: [expect.objectContaining({ code: 'no-cms' })]
+		});
+		expect(unrecognizedOf(error)?.detection).not.toHaveProperty('cms');
+	});
+
+	it('throws for a composer.json that names no CMS, even with a lock', async () => {
+		const error = await detectFiles({
+			'site/composer.json': '{"type":"project","require":{"monolog/monolog":"^3"}}',
+			'site/composer.lock': '{"packages":[{"name":"monolog/monolog","version":"3.0.0"}]}'
+		}).catch((e: unknown) => e);
+		expect(unrecognizedOf(error)).toMatchObject({
+			detection: { kind: 'project', root: 'site', hasLock: true }
+		});
+	});
+
+	it('keeps the database dump a tree without a framework still holds', async () => {
+		const error = await detectFiles({
+			'dump/database.sql': 'CREATE TABLE t (i int);',
+			'loose/readme.txt': 'hello'
+		}).catch((e: unknown) => e);
+		expect(unrecognizedOf(error)?.detection).toMatchObject({
+			dbDumpPath: 'dump/database.sql'
+		});
+	});
+
+	it('returns undefined for an error without the unrecognized reason', () => {
+		expect(unrecognizedOf(new Error('boom'))).toBeUndefined();
+	});
+
+	it('recognizes a WordPress tree locked to roots/wordpress-full', async () => {
+		const found = await detectFiles({
+			'site/composer.json': '{"type":"project"}',
+			'site/composer.lock': '{"packages":[{"name":"roots/wordpress-full","version":"6.5.2"}]}'
+		});
+		expect(found).toMatchObject({ cms: 'wordpress', kind: 'project', root: 'site' });
 	});
 });

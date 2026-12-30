@@ -1,6 +1,7 @@
 import { tarStream, type TarWriteEntry } from '@drupflare/untarl';
 import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
+import { unrecognizedOf } from '../../src/project/detect';
 import { importArchive, type ImportState } from '../../src/project/import';
 import {
 	inspectArchive,
@@ -319,38 +320,41 @@ describe('inspectArchive', () => {
 
 	it('reports a bare dump, plain or gzipped, as one dump', async () => {
 		const sql = enc('-- MySQL dump\nCREATE TABLE users (uid int);\n');
-		const plain = await inspectAll(sql);
-		expect(plain.report).toMatchObject({
+		const plain = await inspectAll(sql).catch((e: unknown) => e);
+		const report = unrecognizedOf(plain)?.report;
+		expect(report).toMatchObject({
 			format: 'sql',
-			cms: 'unknown',
 			dumps: [{ path: 'database.sql', bytes: sql.byteLength }],
 			code: { entries: 0, bytes: 0 }
 		});
+		expect(report).not.toHaveProperty('cms');
 		const packed = new Uint8Array(
 			await new Response(
 				new Blob([sql]).stream().pipeThrough(new CompressionStream('gzip'))
 			).arrayBuffer()
 		);
-		const gzipped = await inspectAll(packed);
-		expect(gzipped.report).toMatchObject({
+		const gzipped = await inspectAll(packed).catch((e: unknown) => e);
+		expect(unrecognizedOf(gzipped)?.report).toMatchObject({
 			format: 'sql.gz',
 			dumps: [{ path: 'database.sql.gz', bytes: packed.byteLength }]
 		});
 	});
 
 	it('counts a files-only archive without inventing a site', async () => {
-		const { report } = await inspectAll(
+		const error = await inspectAll(
 			zipSync({ 'a.jpg': noise(10, 3), 'styles/b.jpg': noise(10, 4) })
-		);
+		).catch((e: unknown) => e);
+		expect(error).toMatchObject({ code: 'UnsupportedFeature' });
+		const report = unrecognizedOf(error)?.report;
 		expect(report).toMatchObject({
-			cms: 'unknown',
 			root: '',
 			composer: { json: false, lock: false, vendor: false, packages: null },
 			code: { entries: 2, bytes: 20 }
 		});
-		expect(report.problems.map((p) => p.code)).toContain('no-cms');
-		expect(report.version).toBeUndefined();
-		expect(report.database).toBeUndefined();
+		expect(report).not.toHaveProperty('cms');
+		expect(report?.problems.map((p) => p.code)).toContain('no-cms');
+		expect(report?.version).toBeUndefined();
+		expect(report?.database).toBeUndefined();
 	});
 
 	it('refuses an upload that is none of the formats', async () => {

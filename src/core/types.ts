@@ -1,3 +1,4 @@
+import type { Framework } from '../frameworks/index';
 import type { SerializedError, Stage } from './errors';
 import type { Digest } from './hash';
 
@@ -9,7 +10,7 @@ export interface Target {
 	arch: string;
 	abi?: string;
 	runtime: { name: string; version: string; extensions?: Record<string, string> };
-	cms?: { name: 'drupal' | 'wordpress' | 'joomla'; version: string };
+	cms?: { name: Framework; version: string };
 	features?: readonly string[];
 }
 

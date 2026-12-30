@@ -5,8 +5,15 @@ import { drain } from '../composer/http';
 import { BuildsmithError } from '../core/errors';
 import type { Digest } from '../core/hash';
 import type { Host, TreeEntry } from '../core/types';
+import type { Framework } from '../frameworks/index';
 import { putBytes, readBytes } from '../storage/cas';
-import { detect, type Detection } from './detect';
+import {
+	detect,
+	unrecognized,
+	unrecognizedOf,
+	type Detection,
+	type UnrecognizedDetection
+} from './detect';
 
 /** An archive read by range, such as an R2 object. */
 export interface ArchiveSource {
@@ -26,7 +33,8 @@ export interface Totals {
 /** What an archive holds. Paths are the archive's own. */
 export interface ArchiveReport extends Omit<Detection, 'dbDumpPath' | 'hasLock' | 'kind' | 'cms'> {
 	format: ArchiveFormat;
-	cms: Detection['cms'];
+	/** Unset when no framework was recognized. */
+	cms?: Framework;
 	kind: Detection['kind'];
 	entries: number;
 	/** Expanded bytes of every file. For `sql.gz`, the compressed size: the rest is not read. */
@@ -248,10 +256,29 @@ async function reportOf(
 	for (const [path, size, digest] of tally.markers) {
 		entries.set(path, { path, mode: '100644', size, digest });
 	}
-	const { dbDumpPath, hasLock, ...found } = await detect(
-		{ digest: empty, entries: [...entries.values()] },
-		host
-	);
+	const tree = { digest: empty, entries: [...entries.values()] };
+	let detected: Detection | UnrecognizedDetection;
+	try {
+		detected = await detect(tree, host);
+	} catch (error) {
+		const known = unrecognizedOf(error);
+		if (known === undefined) throw error;
+		// a dump or a files folder alone still gets its report
+		const report = await reportFrom(format, tally, host, entries, known.detection);
+		throw unrecognized(known.detection, report);
+	}
+	return reportFrom(format, tally, host, entries, detected);
+}
+
+async function reportFrom(
+	format: ArchiveFormat,
+	tally: Tally,
+	host: Pick<Host, 'blobs'>,
+	entries: Map<string, TreeEntry>,
+	detected: Detection | UnrecognizedDetection
+): Promise<ArchiveReport> {
+	const { dbDumpPath, hasLock, ...found } = detected;
+	const cms = 'cms' in found ? found.cms : undefined;
 
 	const lockPath = found.root === '' ? 'composer.lock' : `${found.root}/composer.lock`;
 	const lock = entries.get(lockPath)?.digest;
@@ -266,7 +293,7 @@ async function reportOf(
 		}
 	}
 
-	const uploads = found.cms === 'joomla' ? { ...tally.images } : { ...tally.uploads };
+	const uploads = cms === 'joomla' ? { ...tally.images } : { ...tally.uploads };
 	const dumped = tally.dumps.reduce((sum, dump) => sum + dump.bytes, 0);
 	// the dump detection chose goes first
 	const dumps = [...tally.dumps].sort(
