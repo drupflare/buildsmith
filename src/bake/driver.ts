@@ -1,10 +1,12 @@
 import { DRUPAL_MODULES } from '../cms/drupal/driver-modules';
 import { JOOMLA_MODULES } from '../cms/joomla/driver-modules';
+import { PHPBB_MODULES } from '../cms/phpbb/driver-modules';
 import { WORDPRESS_MODULES } from '../cms/wordpress/driver-modules';
 import { lockIndex, parseLock, type LockedPackage } from '../composer/lock';
 import { BuildsmithError } from '../core/errors';
 import { sha256Hex, type Digest } from '../core/hash';
 import type { TreeEntry } from '../core/types';
+import type { Framework } from '../frameworks/index';
 import { readBytes } from '../storage/cas';
 import { STRIPPABLE, stripPhpComments } from './strip-comments';
 import type { BakeInput, BakedFile } from './types';
@@ -17,7 +19,7 @@ export interface DriverSources {
 }
 
 /** A CMS that mounts a driver map. */
-export type DriverCms = 'drupal' | 'wordpress' | 'joomla';
+export type DriverCms = Framework;
 
 /** The composer packages the driver sources come from. */
 export const DRIVER_PACKAGES = [
@@ -46,10 +48,14 @@ export interface ModuleRow {
 
 const PACKED_FILE = /\.(php|yml|module|install|twig)$/;
 
-const CMS_MODULES: Record<DriverCms, readonly ModuleRow[]> = {
+/** @internal */
+export const CMS_MODULES: Record<DriverCms, readonly ModuleRow[]> = {
 	drupal: DRUPAL_MODULES,
 	wordpress: WORDPRESS_MODULES,
-	joomla: JOOMLA_MODULES
+	joomla: JOOMLA_MODULES,
+	laravel: [],
+	symfony: [],
+	phpbb: PHPBB_MODULES
 };
 
 /** What {@link driverIdentity} reads from a driver map. */
@@ -78,9 +84,9 @@ export interface DriverPin {
  */
 export async function bakeDriver(
 	sources: DriverSources,
-	options: { cms?: DriverCms; stripComments?: boolean } = {}
+	options: { cms: DriverCms; stripComments?: boolean }
 ): Promise<BakedFile[]> {
-	const cms = options.cms ?? 'drupal';
+	const cms = options.cms;
 	const files: Record<string, string> = {};
 	for (const row of CMS_MODULES[cms]) {
 		const input = sources[row.source];
@@ -129,7 +135,7 @@ export function driverIdentity(json: Uint8Array): DriverIdentity {
  */
 export function serialiseDriverDigest(
 	{ digest, routes, routePermissions }: DriverIdentity,
-	cms: DriverCms = 'drupal'
+	cms: DriverCms
 ): string {
 	if (cms !== 'drupal') {
 		return `/**

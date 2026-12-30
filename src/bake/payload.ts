@@ -3,6 +3,7 @@ import { inflateSync } from 'fflate';
 import { gunzip, gzip } from '../archive/gzip';
 import { BuildsmithError } from '../core/errors';
 import { sha256Hex } from '../core/hash';
+import type { Framework } from '../frameworks/index';
 import type { BakedFile } from './types';
 
 /** the manifest name every payload carries */
@@ -32,7 +33,7 @@ export interface PlanEntry {
 }
 
 /** the CMSes a payload can carry; each has its own plan */
-export type PayloadCms = 'drupal' | 'wordpress' | 'joomla';
+export type PayloadCms = Framework;
 
 /** the worker's own assets, shipped with every CMS */
 const SHARED_ASSETS: readonly PlanEntry[] = [
@@ -74,7 +75,18 @@ export const PAYLOAD_PLANS: Record<PayloadCms, readonly PlanEntry[]> = {
 		{ path: 'assets/joomla/pf/core.pf.bin' },
 		{ path: 'assets/joomla/sql', dir: true },
 		{ path: 'assets/joomla-site', dir: true, optional: true }
-	]
+	],
+	laravel: [
+		...SHARED_ASSETS,
+		{ path: 'assets/laravel/pf/core.pf.json' },
+		{ path: 'assets/laravel/pf/core.pf.bin' }
+	],
+	symfony: [
+		...SHARED_ASSETS,
+		{ path: 'assets/symfony/app/core.pf.json' },
+		{ path: 'assets/symfony/app/core.pf.bin' }
+	],
+	phpbb: []
 };
 
 /**
@@ -446,7 +458,7 @@ export function payloadOwnership(
  */
 export function selectPayloadFiles(
 	files: readonly BakedFile[],
-	plan: readonly PlanEntry[] = PAYLOAD_PLANS.drupal
+	plan: readonly PlanEntry[]
 ): Map<string, BakedFile> {
 	const byPath = new Map<string, BakedFile>();
 	for (const file of files) {

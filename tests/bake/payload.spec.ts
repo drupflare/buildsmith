@@ -184,7 +184,7 @@ describe('buildPayload', () => {
 	});
 
 	it('selects an optional directory that is absent without complaint', () => {
-		const picked = selectPayloadFiles(tree());
+		const picked = selectPayloadFiles(tree(), payloadPlanFor('drupal'));
 		expect(picked.has('assets/themes/x.css')).toBe(false);
 		expect(picked.has('assets/not-in-plan.txt')).toBe(false);
 		expect(picked.has('assets/driver.json')).toBe(true);

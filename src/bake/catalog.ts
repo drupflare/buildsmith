@@ -1,5 +1,6 @@
 import { BuildsmithError } from '../core/errors';
 import { sha256Hex } from '../core/hash';
+import { FRAMEWORKS } from '../frameworks/index';
 import {
 	openPayload,
 	PAYLOAD_DOWNLOAD_TIMEOUT_MS,
@@ -15,7 +16,7 @@ export const CATALOG_VERSION = 1;
 export const CATALOG_FILE = 'builds.json';
 export const CATALOG_PREFIX = 'builds';
 
-const CMSES = ['drupal', 'wordpress', 'joomla'] as const;
+const CMSES = FRAMEWORKS;
 const BUILD_FIELDS = [
 	'title',
 	'description',

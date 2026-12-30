@@ -92,7 +92,9 @@ export async function bakeDrupalRuntime(options: BakeDrupalRuntimeOptions): Prom
 	const twig = options.site.filter((file) => file.path.startsWith('sites/'));
 	const records = options.site.filter((file) => file.path === 'twig-bake.json');
 
-	const driver = await timedStage(options.onStage, 'driver', () => bakeDriver(options.driver));
+	const driver = await timedStage(options.onStage, 'driver', () =>
+		bakeDriver(options.driver, { cms: 'drupal' })
+	);
 	const driverJson = driver[0]!.bytes;
 	const driverMap = JSON.parse(new TextDecoder().decode(driverJson)) as Record<string, string>;
 	const encoder = new TextEncoder();

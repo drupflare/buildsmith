@@ -79,7 +79,7 @@ async function fixtureSources(): Promise<DriverSources> {
 }
 
 async function bakedMap(sources: DriverSources, cms?: 'wordpress' | 'joomla') {
-	const [file] = await bakeDriver(sources, cms === undefined ? {} : { cms });
+	const [file] = await bakeDriver(sources, { cms: cms ?? 'drupal' });
 	const map = JSON.parse(new TextDecoder().decode(file!.bytes)) as Record<string, string>;
 	return { file: file!, map };
 }
@@ -118,7 +118,7 @@ describe('bakeDriver', () => {
 		expect(map['modules/custom/drupflare/src/Foo.php']).toBe('<?php\n \nclass Foo {}\n');
 		expect(map['modules/custom/drupflare/drupflare.module']).toBe('<?php\n \n');
 		expect(map['modules/custom/drupflare/drupflare.routing.yml']).toBe(ROUTING);
-		const [raw] = await bakeDriver(sources, { stripComments: false });
+		const [raw] = await bakeDriver(sources, { cms: 'drupal', stripComments: false });
 		const rawMap = JSON.parse(new TextDecoder().decode(raw!.bytes)) as Record<string, string>;
 		expect(rawMap['modules/custom/drupflare/src/Foo.php']).toBe(
 			'<?php\n// gone\nclass Foo {}\n'
@@ -137,8 +137,8 @@ describe('bakeDriver', () => {
 
 	it('is byte-identical for the same input', async () => {
 		const sources = await fixtureSources();
-		const first = await bakeDriver(sources);
-		const second = await bakeDriver(sources);
+		const first = await bakeDriver(sources, { cms: 'drupal' });
+		const second = await bakeDriver(sources, { cms: 'drupal' });
 		expect(second[0]!.bytes).toEqual(first[0]!.bytes);
 	});
 
@@ -172,7 +172,9 @@ describe('bakeDriver', () => {
 	it('refuses a source with no module files under a row', async () => {
 		const sources = await fixtureSources();
 		sources.rom = await sourceOf({ 'README.md': 'nothing packed here' });
-		await expect(bakeDriver(sources)).rejects.toMatchObject({ code: 'Unsatisfiable' });
+		await expect(bakeDriver(sources, { cms: 'drupal' })).rejects.toMatchObject({
+			code: 'Unsatisfiable'
+		});
 	});
 
 	it('refuses a symlink where a module file should be', async () => {
@@ -183,7 +185,7 @@ describe('bakeDriver', () => {
 			]),
 			blobs: createMemoryBlobStore()
 		};
-		const failure = await bakeDriver(sources).catch((e: unknown) => e);
+		const failure = await bakeDriver(sources, { cms: 'drupal' }).catch((e: unknown) => e);
 		expect(failure).toBeInstanceOf(BuildsmithError);
 		expect((failure as BuildsmithError).code).toBe('UnsupportedFeature');
 	});
@@ -193,13 +195,15 @@ describe('bakeDriver', () => {
 		sources.drupflare = await sourceOf(
 			drupflareFiles({ 'src/Foo.php': new Uint8Array([0xff, 0xfe, 0xfd]) })
 		);
-		await expect(bakeDriver(sources)).rejects.toMatchObject({ code: 'UnsupportedFeature' });
+		await expect(bakeDriver(sources, { cms: 'drupal' })).rejects.toMatchObject({
+			code: 'UnsupportedFeature'
+		});
 	});
 });
 
 describe('driverIdentity', () => {
 	it('digests the bytes and reads the declared routes and their permissions', async () => {
-		const [file] = await bakeDriver(await fixtureSources());
+		const [file] = await bakeDriver(await fixtureSources(), { cms: 'drupal' });
 		const identity = driverIdentity(file!.bytes);
 		expect(identity.digest).toBe(sha256Hex(file!.bytes).slice(0, 16));
 		expect(identity.routes).toEqual(['drupflare.admin', 'drupflare.status']);
@@ -218,7 +222,7 @@ describe('serialiseDriverDigest', () => {
 	};
 
 	it('writes the digest, routes and permissions the drupal worker compiles in', () => {
-		const source = serialiseDriverDigest(identity);
+		const source = serialiseDriverDigest(identity, 'drupal');
 		expect(source).toContain("export const DRIVER_DIGEST = '990503da8a75b380';");
 		expect(source).toContain("\t'drupflare.admin',\n\t'drupflare.status'\n];");
 		expect(source).toContain("\t'drupflare.admin': 'administer drupflare site'\n};\n");
