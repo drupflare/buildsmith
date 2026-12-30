@@ -3,7 +3,14 @@ export * from './checkout';
 export * from './db-exporter';
 export * from './git-worktree';
 export * from './interp-bundle';
-export { restoreInterpreter } from './interp/restore';
+export {
+	INTERPRETER_LOCK_PATH,
+	interpreterLock,
+	repinInterpreter,
+	restoreInterpreter,
+	type InterpreterFile,
+	type InterpreterLock
+} from './interp/restore';
 export * from './load-runtime';
 export * from './release-build';
 export { checkoutSource, hydrateWorker, parseSourceSpec } from './resolve-source';

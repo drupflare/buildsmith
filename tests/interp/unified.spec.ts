@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { interpreterLock } from '../../src/hosts/node/interp/restore';
 import {
 	exportNames,
 	lockMismatch,
@@ -16,15 +17,13 @@ const digest = (name: string) =>
 		.update(readFileSync(join(dir, name)))
 		.digest('hex');
 
-/** The pass files are copies of the worker's, and the worker's lock hashes their exact bytes. */
-describe('the pass files the unified lock pins', () => {
-	it('match the digests config/unified.lock.json records for them', () => {
-		expect(digest('unified-pass.ts')).toBe(
-			'5ca6afd2ed14aaea69eb4a1c7aab97982575ecaa1e60de631fbe5a1069beadbd'
-		);
-		expect(digest('unified-walk.ts')).toBe(
-			'967d0e924ff78248d4ec0140590c1d1efed2c4bce5d1312402356e5a408dbb07'
-		);
+/** An edit to the pass or the clone list changes what every consumer builds, so it needs a re-pin. */
+describe('the committed interpreter lock', () => {
+	it('names the pass and clone files as this package holds them', () => {
+		const { unified } = interpreterLock();
+		expect(unified.pass.files.length).toBeGreaterThan(0);
+		for (const file of unified.pass.files) expect(digest(file.name)).toBe(file.sha256);
+		expect(digest('unified-clone.json')).toBe(unified.clones.sha256);
 	});
 });
 

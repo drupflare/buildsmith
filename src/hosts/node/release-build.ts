@@ -38,6 +38,7 @@ import type { BakedFile } from '../../bake/types';
 import { BuildsmithError } from '../../core/errors';
 import { sha256Hex } from '../../core/hash';
 import { FRAMEWORKS } from '../../frameworks/index';
+import { interpreterLock } from './interp/restore';
 
 /** the CMSes a release payload carries, one tarball for all three */
 export const RELEASE_CMSES: readonly PayloadCms[] = FRAMEWORKS;
@@ -133,14 +134,10 @@ export function interpreterFiles(root: string): string[] {
 		.sort();
 }
 
-/** the unified module, its glue and its layout, as `config/unified.lock.json` names them */
-export function unifiedFiles(root: string): string[] {
-	const lock = JSON.parse(readFileSync(join(root, 'config/unified.lock.json'), 'utf8')) as {
-		module: { path: string };
-		glue: { path: string };
-		layout: { path: string };
-	};
-	return [lock.module.path, lock.glue.path, lock.layout.path];
+/** the unified module, its glue and its layout, as the interpreter lock names them */
+export function unifiedFiles(): string[] {
+	const { module, glue, layout } = interpreterLock().unified;
+	return [module.path, glue.path, layout.path];
 }
 
 /** the files `assets/.assetsignore` serves, repo-relative (`assets/...`) and sorted */
@@ -267,7 +264,7 @@ export interface PayloadWriteReport {
 export async function writePayloadFiles(input: PayloadWriteInput): Promise<PayloadWriteReport> {
 	const cms = input.cms ?? RELEASE_CMSES;
 	const interpreter = [
-		...new Set([...interpreterFiles(input.checkout), ...unifiedFiles(input.checkout)])
+		...new Set([...interpreterFiles(input.checkout), ...unifiedFiles()])
 	].sort();
 	assertPlanMatchesAssetsIgnore(input.checkout, cms);
 	const problems = assetProblems(input.checkout, shippedFiles(input.checkout));

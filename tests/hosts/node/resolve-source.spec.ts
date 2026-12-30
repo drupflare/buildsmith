@@ -205,16 +205,11 @@ describe('bunPatchFiles', () => {
 });
 
 describe('hydrateWorker', () => {
-	it('restores nothing for a checkout without an interpreter lock, and fails a restore that cannot fetch', async () => {
+	it('restores nothing for a directory without the seam, and fails a restore that cannot fetch', async () => {
 		const dir = tmp();
 		await restoreArtifacts(dir);
-		writeFileSync(
-			join(dir, 'interp.lock.json'),
-			JSON.stringify({
-				variant: 'long64',
-				files: [{ path: '.interp/a.mjs', bytes: 1, sha256: '0'.repeat(64) }]
-			})
-		);
+		mkdirSync(join(dir, 'src/runtime'), { recursive: true });
+		writeFileSync(join(dir, 'src/runtime/php-binary-raw.ts'), '');
 		vi.stubGlobal('fetch', async () => new Response('', { status: 404 }));
 		await expect(restoreArtifacts(dir)).rejects.toMatchObject({ code: 'NetworkFailure' });
 		vi.unstubAllGlobals();

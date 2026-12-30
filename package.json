@@ -15,6 +15,7 @@
 		"./bake": "./src/bake/index.ts",
 		"./db": "./src/db/index.ts",
 		"./migrate": "./src/migrate/index.ts",
+		"./interp/interpreter.lock.json": "./src/interp/interpreter.lock.json",
 		"./hosts/memory": "./src/hosts/memory/index.ts",
 		"./hosts/node": "./src/hosts/node/index.ts",
 		"./hosts/node/bake-runtime": "./src/hosts/node/bake-runtime.ts",

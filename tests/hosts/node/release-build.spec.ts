@@ -153,16 +153,12 @@ describe('payload inputs read from a checkout', () => {
 		expect(() => interpreterFiles(root)).toThrow('vendor/');
 	});
 
-	it('reads the unified module, glue and layout from its lock', () => {
-		write(
-			'config/unified.lock.json',
-			JSON.stringify({
-				module: { path: '.interp/m.wasm' },
-				glue: { path: '.interp/g.mjs' },
-				layout: { path: '.interp/l.json' }
-			})
-		);
-		expect(unifiedFiles(root)).toEqual(['.interp/m.wasm', '.interp/g.mjs', '.interp/l.json']);
+	it('names the unified module, glue and layout the interpreter lock records', () => {
+		expect(unifiedFiles()).toEqual([
+			'.interp/php8.5.unified.wasm',
+			'.interp/php8.5-worker.unified.mjs',
+			'.interp/php8.5.unified.json'
+		]);
 	});
 
 	it('accepts a plan that matches the ignore file and names a served path it lacks', () => {

@@ -153,9 +153,9 @@ export interface HydrateOptions {
 }
 
 /**
- * Fills in what a git checkout of the worker lacks, from the files it does carry: the interpreter
- * named by `interp.lock.json` (fetched from the CDN and checked against the pin), `node_modules`
- * replayed from `bun.lock`, and each override package. The Drupal tree is not part of this step.
+ * Fills in what a git checkout of the worker lacks: the interpreter this package pins (from its
+ * phasm release, checked against the lock), `node_modules` replayed from `bun.lock`, and each
+ * override package. The Drupal tree is not part of this step.
  */
 export async function hydrateWorker(dir: string, options: HydrateOptions): Promise<void> {
 	const log = options.log ?? (() => {});

@@ -39,7 +39,7 @@ export interface LockedFile {
 	sha256: string;
 }
 
-/** The pin `config/unified.lock.json` holds: what a build read, what it wrote and the pass between. */
+/** The `unified` part of `interpreter.lock.json`: what a build read, wrote and the pass between. */
 export interface UnifiedLock {
 	name: 'drupflare-unified-pin';
 	version: 1;
@@ -239,7 +239,7 @@ export function lockFor(inputs: UnifiedInputs, built: UnifiedBuild): UnifiedLock
 		shape: 'call',
 		cloneShape: 'inline',
 		clones: {
-			...locked('config/unified-clone.json', inputs.clones),
+			...locked('unified-clone.json', inputs.clones),
 			count: inputs.names.length
 		},
 		source: locked('.interp/php8.5.tuned.wasm', inputs.source),

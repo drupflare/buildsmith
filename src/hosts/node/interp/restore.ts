@@ -14,46 +14,58 @@ import {
 } from '../../../interp/unified';
 import { tunedWasm } from '../../../interp/wasm-memory';
 
-/** The bucket under each origin that serves it, tried in order. Nothing else is fetched. */
-const ORIGINS = [
-	'https://cdn.drupflare.com',
-	'https://cdn.drupflare.app',
-	'https://drupflare-cdn.gmitch215.dev',
-	'https://drupflare-cdn.gmitch215.xyz'
-];
-
-/** The interpreter lock: size and digest of each file the checkout runs. */
-const PIN_PATH = 'interp.lock.json';
-const CLONES_PATH = 'config/unified-clone.json';
-const LOCK_PATH = 'config/unified.lock.json';
-const PRISTINE_WASM = '.interp/php8.5.wasm';
-const FRAME = `${PRISTINE_WASM}.br`;
-const TUNED_WASM = '.interp/php8.5.tuned.wasm';
+/** The one PHP build every consumer runs; `repinInterpreter` is what moves it. */
+export const INTERPRETER_LOCK_PATH = join(
+	import.meta.dirname,
+	'../../../interp/interpreter.lock.json'
+);
+const CLONES_PATH = join(import.meta.dirname, '../../../interp/unified-clone.json');
+/** the file that imports `.interp/`; a checkout without it has no interpreter to restore */
+const SEAM = 'src/runtime/php-binary-raw.ts';
 const TUNED_GLUE = tunedGlueFor(null);
 const FOLIO_CODEC_OUT = '.interp/folio-codec.wasm';
 
-interface Pin {
+export interface InterpreterFile {
 	path: string;
 	bytes: number;
 	sha256: string;
 }
 
-/** The pinned files with the bucket key of each, which the variant and file name fix. */
-function pinned(lockText: string): (Pin & { key: string })[] {
-	const lock = JSON.parse(lockText) as { variant?: unknown; files?: Pin[] };
-	const variant = String(lock.variant ?? '');
-	if (!/^[a-z0-9]+$/.test(variant) || !Array.isArray(lock.files) || lock.files.length === 0) {
-		throw new Error(`${PIN_PATH} names no variant and files`);
-	}
-	return lock.files.map(({ path, bytes, sha256 }) => {
-		const name = /^\.interp\/([\w.-]+\.(?:wasm|mjs))$/.exec(String(path))?.[1];
-		if (!name || !Number.isInteger(bytes) || !/^[0-9a-f]{64}$/.test(String(sha256))) {
-			throw new Error(`${PIN_PATH} has a bad entry for ${String(path)}`);
-		}
-		// the binary is published beside its glue, under the glue's name
-		const file = name.replace(/\.wasm$/, '-worker.mjs.wasm');
-		return { path, bytes, sha256, key: `vendor/static-${variant}/${file}` };
-	});
+/** `src/interp/interpreter.lock.json`: a phasm release, its two files and what they build. */
+export interface InterpreterLock {
+	name: 'drupflare-interpreter';
+	version: 1;
+	repo: string;
+	/** a phasm release tag; a pinned release must never be deleted */
+	release: string;
+	/** the phasm rc name, e.g. `long64` */
+	variant: string;
+	phpVersion: string;
+	/** the release assets, by the path each takes in a checkout */
+	files: InterpreterFile[];
+	unified: UnifiedLock;
+}
+
+/** The lock this package ships. */
+export function interpreterLock(): InterpreterLock {
+	return JSON.parse(readFileSync(INTERPRETER_LOCK_PATH, 'utf8')) as InterpreterLock;
+}
+
+const wasmPath = (lock: InterpreterLock) => `.interp/php${lock.phpVersion}.wasm`;
+const gluePath = (lock: InterpreterLock) => `.interp/php${lock.phpVersion}-worker.mjs`;
+const tunedPath = (lock: InterpreterLock) => `.interp/php${lock.phpVersion}.tuned.wasm`;
+
+/** phasm mirrors each release here, under its tag; tried when the release cannot be read */
+const MIRROR = 'https://cdn.drupflare.com/interp';
+
+/** where the file that lands at `path` is served, the release first */
+function assetUrls(lock: InterpreterLock, path: string): string[] {
+	const suffix = path.endsWith('.wasm') ? '.wasm' : '';
+	const asset = `phasm-${lock.variant}-php${lock.phpVersion}-worker.mjs${suffix}`;
+	return [
+		`https://github.com/${lock.repo}/releases/download/${lock.release}/${asset}`,
+		`${MIRROR}/${lock.release}/${asset}`
+	];
 }
 
 /** Refuses a path whose existing parts, from the root down, include a symbolic link. */
@@ -87,38 +99,39 @@ function current(path: string, sha256: string, bytes: number): boolean {
 	return body.length === bytes && digest(body) === sha256;
 }
 
-/** Fetches one key from the first origin that answers. Redirects are refused. */
-async function fetchFromCdn(key: string): Promise<Response> {
-	let last: unknown;
-	for (const origin of ORIGINS) {
+/** the first copy that answers; the caller checks what came back */
+async function download(urls: string[]): Promise<Uint8Array> {
+	const failed: string[] = [];
+	for (const url of urls) {
 		try {
-			return await fetch(`${origin}/${key}`, {
-				headers: { 'accept-encoding': 'identity' },
-				redirect: 'error'
-			});
+			const res = await fetch(url, { headers: { 'accept-encoding': 'identity' } });
+			if (res.ok) return new Uint8Array(await res.arrayBuffer());
+			failed.push(`${url}: HTTP ${res.status}`);
 		} catch (cause) {
-			last = cause;
+			failed.push(`${url}: ${cause instanceof Error ? cause.message : String(cause)}`);
 		}
 	}
-	throw new Error(
-		`no CDN origin answered for ${key}: ${last instanceof Error ? last.message : String(last)}`
-	);
+	throw new Error(failed.join('; '));
 }
 
-async function restoreEntry(root: string, entry: Pin & { key: string }): Promise<void> {
+async function restoreEntry(
+	root: string,
+	lock: InterpreterLock,
+	entry: InterpreterFile
+): Promise<void> {
+	if (!/^\.interp\/[\w.-]+\.(?:wasm|mjs)$/.test(entry.path)) {
+		throw new Error(`the lock has a bad entry for ${entry.path}`);
+	}
 	assertNoSymlink(root, entry.path);
-	const target = resolve(root, entry.path);
-	if (current(target, entry.sha256, entry.bytes)) return;
+	if (current(resolve(root, entry.path), entry.sha256, entry.bytes)) return;
 
-	const res = await fetchFromCdn(entry.key);
-	if (!res.ok) throw new Error(`${entry.key}: HTTP ${res.status}`);
-	const body = new Uint8Array(await res.arrayBuffer());
+	const body = await download(assetUrls(lock, entry.path));
 	if (body.length !== entry.bytes) {
-		throw new Error(`${entry.key}: got ${body.length} bytes, the lock says ${entry.bytes}`);
+		throw new Error(`${entry.path}: got ${body.length} bytes, the lock says ${entry.bytes}`);
 	}
 	const sha = digest(body);
 	if (sha !== entry.sha256) {
-		throw new Error(`${entry.key}: sha256 ${sha}, the lock says ${entry.sha256}`);
+		throw new Error(`${entry.path}: sha256 ${sha}, the lock says ${entry.sha256}`);
 	}
 	writeInside(root, entry.path, body);
 }
@@ -130,16 +143,17 @@ function emitTunedGlue(root: string, abi: GlueAbi): void {
 	writeInside(root, tunedGlueFor(abi), tunedGlueSource(readFileSync(source, 'utf8'), abi));
 }
 
-function emitTunedInterpreter(root: string): void {
-	const source = join(root, PRISTINE_WASM);
-	if (!existsSync(source)) throw new Error(`no interpreter at ${PRISTINE_WASM}`);
-	writeInside(root, TUNED_WASM, tunedWasm(new Uint8Array(readFileSync(source))));
+function emitTunedInterpreter(root: string, lock: InterpreterLock): void {
+	const source = join(root, wasmPath(lock));
+	if (!existsSync(source)) throw new Error(`no interpreter at ${wasmPath(lock)}`);
+	writeInside(root, tunedPath(lock), tunedWasm(new Uint8Array(readFileSync(source))));
 }
 
-function emitUnified(root: string): void {
-	const clonesBytes = readFileSync(join(root, CLONES_PATH));
+/** builds the unified files and returns the lock they earn; the caller checks or records it */
+function emitUnified(root: string, lock: InterpreterLock): UnifiedLock {
+	const clonesBytes = readFileSync(CLONES_PATH);
 	const names = JSON.parse(clonesBytes.toString('utf8')) as string[];
-	const source = new Uint8Array(readFileSync(join(root, TUNED_WASM)));
+	const source = new Uint8Array(readFileSync(join(root, tunedPath(lock))));
 	const glueSource = readFileSync(join(root, TUNED_GLUE), 'utf8');
 	const built = buildUnified(source, glueSource, names);
 	const { missing, absent } = missingExports(source, built.wasm);
@@ -148,17 +162,10 @@ function emitUnified(root: string): void {
 			`the unified module drops exports (${missing}) or lacks mode globals (${absent})`
 		);
 	}
-	const lockFile = join(root, LOCK_PATH);
-	if (!existsSync(lockFile)) throw new Error(`${LOCK_PATH} is missing from the checkout`);
-	const earned = lockFor({ clones: clonesBytes, names, source, glueSource }, built);
-	const mismatch = lockMismatch(
-		earned,
-		JSON.parse(readFileSync(lockFile, 'utf8')) as UnifiedLock
-	);
-	if (mismatch) throw new Error(`the build does not reproduce ${LOCK_PATH}: ${mismatch}`);
 	writeInside(root, UNIFIED_OUT.wasm, built.wasm);
 	writeInside(root, UNIFIED_OUT.layout, JSON.stringify(built.layout, null, '\t') + '\n');
 	writeInside(root, UNIFIED_OUT.glue, built.glue);
+	return lockFor({ clones: clonesBytes, names, source, glueSource }, built);
 }
 
 /**
@@ -178,9 +185,10 @@ export function codecBytes(source: string): Uint8Array {
 }
 
 /** The brotli frame the Worker's bundle imports and inflates at module scope. */
-function emitFrame(root: string): void {
-	const raw = readFileSync(join(root, PRISTINE_WASM));
-	const out = join(root, FRAME);
+function emitFrame(root: string, lock: InterpreterLock): void {
+	const raw = readFileSync(join(root, wasmPath(lock)));
+	const frame = `${wasmPath(lock)}.br`;
+	const out = join(root, frame);
 	// quality 11 takes seconds on this binary, so a frame that already holds it is kept
 	if (existsSync(out) && holds(out, raw)) return;
 	const params = {
@@ -189,7 +197,7 @@ function emitFrame(root: string): void {
 		[constants.BROTLI_PARAM_LGWIN]: 22,
 		[constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_GENERIC
 	};
-	writeInside(root, FRAME, brotliCompressSync(raw, { params }));
+	writeInside(root, frame, brotliCompressSync(raw, { params }));
 }
 
 function holds(frame: string, raw: Buffer): boolean {
@@ -208,24 +216,18 @@ function emitFolioCodec(root: string): void {
 	writeInside(root, FOLIO_CODEC_OUT, codecBytes(readFileSync(join(root, FOLIO_MODULE), 'utf8')));
 }
 
-/** Whether every file a restore writes already is what the checkout's locks name. */
-function restored(root: string): boolean {
+/** Whether every file a restore writes already is what the lock names. */
+function restored(root: string, lock: InterpreterLock): boolean {
 	const at = (path: string) => join(root, path);
-	if (![LOCK_PATH, FOLIO_MODULE, FRAME, FOLIO_CODEC_OUT].every((path) => existsSync(at(path)))) {
+	const frame = `${wasmPath(lock)}.br`;
+	if (![FOLIO_MODULE, frame, FOLIO_CODEC_OUT].every((path) => existsSync(at(path)))) {
 		return false;
 	}
-	const lock = JSON.parse(readFileSync(at(LOCK_PATH), 'utf8')) as UnifiedLock;
-	const files = [
-		...pinned(readFileSync(at(PIN_PATH), 'utf8')),
-		lock.source,
-		lock.glueSource,
-		lock.module,
-		lock.glue,
-		lock.layout
-	];
+	const { source, glueSource, module, glue, layout } = lock.unified;
+	const files = [...lock.files, source, glueSource, module, glue, layout];
 	return (
 		files.every((file) => current(at(file.path), file.sha256, file.bytes)) &&
-		holds(at(FRAME), readFileSync(at(PRISTINE_WASM))) &&
+		holds(at(frame), readFileSync(at(wasmPath(lock)))) &&
 		Buffer.from(codecBytes(readFileSync(at(FOLIO_MODULE), 'utf8'))).equals(
 			readFileSync(at(FOLIO_CODEC_OUT))
 		)
@@ -233,26 +235,28 @@ function restored(root: string): boolean {
 }
 
 /**
- * Populates the interpreter a checkout needs: downloads the pinned PHP binary and its glue from the
- * CDN, checks each against `interp.lock.json`, and builds the tuned and unified files from them.
- * A checkout that already holds what its locks name is left alone.
+ * Populates the interpreter a checkout needs: downloads the two files of the pinned phasm release,
+ * checks each against the lock, and builds the tuned and unified files from them. A checkout that
+ * already holds what the lock names is left alone.
  *
  * Set `DRUPFLARE_SKIP_RESTORE` to skip the whole step.
  *
  * @throws {BuildsmithError} `NetworkFailure` when a download, a digest or a build step fails.
  */
-export async function restoreInterpreter(root: string): Promise<void> {
+export async function restoreInterpreter(
+	root: string,
+	lock: InterpreterLock = interpreterLock()
+): Promise<void> {
 	if (process.env.DRUPFLARE_SKIP_RESTORE) return;
-	// a checkout without the lock has no interpreter to restore
-	if (!existsSync(join(root, PIN_PATH))) return;
+	if (!existsSync(join(root, SEAM))) return;
 	try {
-		if (restored(root)) return;
-		const entries = pinned(readFileSync(join(root, PIN_PATH), 'utf8'));
-		await Promise.all(entries.map((entry) => restoreEntry(root, entry)));
-		if (existsSync(join(root, PRISTINE_WASM))) emitFrame(root);
+		if (restored(root, lock)) return;
+		await Promise.all(lock.files.map((entry) => restoreEntry(root, lock, entry)));
+		emitFrame(root, lock);
 		emitTunedGlue(root, null);
-		emitTunedInterpreter(root);
-		emitUnified(root);
+		emitTunedInterpreter(root, lock);
+		const mismatch = lockMismatch(emitUnified(root, lock), lock.unified);
+		if (mismatch) throw new Error(`the build does not reproduce the lock: ${mismatch}`);
 		emitFolioCodec(root);
 		if (existsSync(join(root, glueFor('wasm64')))) emitTunedGlue(root, 'wasm64');
 	} catch (cause) {
@@ -261,8 +265,37 @@ export async function restoreInterpreter(root: string): Promise<void> {
 			`restore of the interpreter failed: ${cause instanceof Error ? cause.message : String(cause)}`,
 			{
 				stage: 'fetch',
-				remedy: 'check the network and the CDN, then run the checkout again'
+				remedy: 'check the network and the release, then run the checkout again'
 			}
 		);
 	}
+}
+
+/**
+ * The lock for another phasm release: downloads its files into `work`, builds the unified module
+ * from them and records every digest. It writes no lock; the caller decides where that goes.
+ *
+ * @throws {Error} when the release lacks the files or the pass cannot clone a named function.
+ */
+export async function repinInterpreter(
+	release: string,
+	work: string,
+	held: InterpreterLock = interpreterLock()
+): Promise<InterpreterLock> {
+	// the tag arrives in a webhook payload and becomes part of a url
+	if (!/^[\w.-]+$/.test(release)) {
+		throw new BuildsmithError('PolicyDenied', `${JSON.stringify(release)} is not a tag`, {
+			stage: 'inspect'
+		});
+	}
+	const next: InterpreterLock = { ...held, release, files: [] };
+	for (const path of [gluePath(held), wasmPath(held)]) {
+		const body = await download(assetUrls(next, path));
+		writeInside(work, path, body);
+		next.files.push({ path, bytes: body.length, sha256: digest(body) });
+	}
+	emitTunedGlue(work, null);
+	emitTunedInterpreter(work, next);
+	next.unified = emitUnified(work, next);
+	return next;
 }
