@@ -384,8 +384,9 @@ await bakeRuntime(root, { cms: 'drupal', log: (line) => console.log(line) });
 await bakeBooted(root, { cms: 'drupal' });
 ```
 
-`restoreInterpreter` downloads the interpreter files the checkout's `interp.lock.json` pins, checks
-each size and digest against it, and builds the variants the runtime imports.
+`restoreInterpreter` downloads the two files of the phasm release this package pins, checks each
+size and digest, and builds the variants the runtime imports. A checkout has nothing to configure;
+see [The PHP Interpreter](#the-php-interpreter) for how the pin moves.
 `bakeBooted` starts the worker under `wrangler dev` and adds the prefill pages and boot images.
 
 The options are:
@@ -468,3 +469,23 @@ opens the tarball.
 - A payload expands to at most 512 MiB and 100,000 entries.
 - Driver map sources must hold regular UTF-8 files. A symlink or a non-UTF-8 file raises
   `UnsupportedFeature`.
+
+## The PHP Interpreter
+
+Every consumer runs one PHP build, and `src/interp/interpreter.lock.json` in this package names it: a
+phasm release tag, the size and digest of its wasm and glue, and the digests of the unified module
+built from them. Upgrading Buildsmith is how a consumer gets a new interpreter.
+
+Publishing from phasm starts the `Update the PHP Interpreter` workflow here, which re-pins the lock
+and opens a pull request on `interp/phasm`. To pin a release by hand:
+
+```sh
+bun scripts/interp/repin.ts snapshot-3b56c2b
+```
+
+The command downloads the release into `.interp-work/`, builds the unified module and rewrites the
+lock. Boot a consumer on the result before merging it, since the build step starts no PHP.
+
+A fresh install downloads from the release, then from the copy phasm puts at
+`cdn.drupflare.com/interp/<tag>/`. Keep any release that a published Buildsmith version pins. Editing the unified pass or `src/interp/unified-clone.json` changes the built
+module, so it needs a re-pin in the same change.
