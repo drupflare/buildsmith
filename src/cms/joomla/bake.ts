@@ -1,5 +1,6 @@
 import { holdsText, requireOk, type MysqlDatabase, type MysqlReply } from '../../bake/mysql';
 import { overlayFiles } from '../../bake/overlay';
+import { UNUSABLE_PASSWORD } from '../../bake/sql';
 import type { BakedFile } from '../../bake/types';
 import type { BudgetMeter } from '../../core/budget';
 import { BuildsmithError } from '../../core/errors';
@@ -8,7 +9,6 @@ import { storedTree } from '../../php/job';
 import { Vfs } from '../../storage/vfs';
 import type { ExtensionPackage } from './extension';
 import { installJoomla, type JoomlaDatabase, type JoomlaSite } from './install';
-import { UNUSABLE_PASSWORD } from './sql-rules';
 
 /** The installer SQL files a bake edits, relative to the Joomla root. */
 export const INSTALLER_SQL = {

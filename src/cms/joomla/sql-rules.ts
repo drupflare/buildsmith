@@ -1,7 +1,4 @@
-import type { PackedParam, SqlRules } from '../../bake/sql';
-
-/** The value that can never match a password hash, so the shipped administrator cannot sign in. */
-export const UNUSABLE_PASSWORD = '!';
+import { UNUSABLE_PASSWORD, type PackedParam, type SqlRules } from '../../bake/sql';
 
 /**
  * The rules that turn a baked Joomla database into a replayable pack. The Drupal-only steps of the

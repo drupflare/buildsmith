@@ -4,9 +4,10 @@ import {
 	bakeSql,
 	type PackedStatement,
 	type SqlReader,
-	type SqlValue
+	type SqlValue,
+	UNUSABLE_PASSWORD
 } from '../../../src/bake/sql';
-import { joomlaSqlRules, UNUSABLE_PASSWORD } from '../../../src/cms/joomla/sql-rules';
+import { joomlaSqlRules } from '../../../src/cms/joomla/sql-rules';
 
 const PLANTED_HASH = '$2y$10$planted-password-hash';
 

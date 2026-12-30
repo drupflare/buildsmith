@@ -5,6 +5,9 @@ import type { BakedFile } from './types';
 /** A SQLite value as a reader returns it. Text and blobs come back as bytes, so a NUL cannot cut them short. */
 export type SqlValue = null | number | bigint | string | Uint8Array;
 
+/** The value that can never match a password hash, so a shipped administrator cannot sign in. */
+export const UNUSABLE_PASSWORD = '!';
+
 /**
  * A read-only connection to the database being packed. Integers wider than a double come back as
  * bigint; any engine that cannot do that must refuse rather than round.

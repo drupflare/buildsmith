@@ -1,10 +1,7 @@
-import type { PackedParam, SqlRules } from '../../bake/sql';
+import { UNUSABLE_PASSWORD, type PackedParam, type SqlRules } from '../../bake/sql';
 
 /** The table prefix the bake installs with, which every chunk names. */
 export const WORDPRESS_PREFIX = 'wp_';
-
-/** The value that replaces a password hash. No hash starts with it, so the baked administrator cannot sign in. */
-export const UNUSABLE_PASSWORD = '!';
 
 /** usermeta keys that hold a session credential; their rows stay out of the pack. */
 const WITHHELD_META = ['session_tokens'];
