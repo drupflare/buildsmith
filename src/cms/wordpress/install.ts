@@ -99,16 +99,19 @@ async function projectTheme(
 }
 
 /**
- * Loads core from the layout's directory. Each name in `input.env` is set from its secret first,
- * since a project's config reads the environment when wp-config loads.
+ * Each name in `input.env` is set from its secret first, since a project's config reads the
+ * environment when wp-config loads.
  */
-const LOAD_WORDPRESS = String.raw`foreach ($input['env'] ?? [] as $name) {
+export const LOAD_ENV = String.raw`foreach ($input['env'] ?? [] as $name) {
 	$value = $input['secrets'][$name];
 	putenv("$name=$value");
 	$_ENV[$name] = $value;
 	$_SERVER[$name] = $value;
 }
-foreach ($input['server'] ?? [] as $name => $value) {
+`;
+
+/** Loads core from the layout's directory, after the environment is set. */
+const LOAD_WORDPRESS = String.raw`${LOAD_ENV}foreach ($input['server'] ?? [] as $name => $value) {
 	$_SERVER[$name] = $value;
 }
 $core = $input['core'] ?? '';

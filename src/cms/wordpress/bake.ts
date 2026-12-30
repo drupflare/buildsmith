@@ -1,15 +1,16 @@
 import { entryBytes } from '../../bake/assets';
 import { holdsText, requireOk, type MysqlDatabase } from '../../bake/mysql';
+import { UNUSABLE_PASSWORD } from '../../bake/sql';
 import type { BakedFile } from '../../bake/types';
 import type { BudgetMeter } from '../../core/budget';
 import { BuildsmithError } from '../../core/errors';
 import type { Host, Runner, TreeEntry, TreeHandle, TreeManifest } from '../../core/types';
 import { overlayOutputs, randomSecret, runPhp, storedTree, type PhpRun } from '../../php/job';
 import { putBytes, readBytes } from '../../storage/cas';
-import { installWordPress } from './install';
+import { installWordPress, LOAD_ENV } from './install';
 import { isProject, STOCK_LAYOUT, type WordPressLayout } from './layout';
 import { WORDPRESS_SALT_NAMES } from './runtime';
-import { UNUSABLE_PASSWORD, WORDPRESS_PREFIX } from './sql-rules';
+import { WORDPRESS_PREFIX } from './sql-rules';
 import { installStatistics, modelStatistics, type StatsHost } from './statistics';
 
 /** The origin every baked row names; provisioning replaces `siteurl` and `home` with the real one. */
@@ -48,13 +49,7 @@ export const SCRUB_OPERATION = 'bake-wordpress-scrub';
  * Loads core in a job, with the environment a project's config reads (`env` names, values under
  * `secrets`). `core` is the directory core sits in, empty for the stock layout.
  */
-const LOAD_CORE = String.raw`foreach ($input['env'] ?? [] as $name) {
-	$value = $input['secrets'][$name];
-	putenv("$name=$value");
-	$_ENV[$name] = $value;
-	$_SERVER[$name] = $value;
-}
-require_once getcwd() . '/' . ($input['core'] === '' ? '' : $input['core'] . '/') . 'wp-load.php';
+const LOAD_CORE = String.raw`${LOAD_ENV}require_once getcwd() . '/' . ($input['core'] === '' ? '' : $input['core'] . '/') . 'wp-load.php';
 `;
 
 /**
