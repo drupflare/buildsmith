@@ -2,19 +2,19 @@
 	"name": "drupflare-interpreter",
 	"version": 1,
 	"repo": "drupflare/phasm",
-	"release": "snapshot-3b56c2b",
+	"release": "snapshot-0856820",
 	"variant": "long64",
 	"phpVersion": "8.5",
 	"files": [
 		{
 			"path": ".interp/php8.5-worker.mjs",
-			"bytes": 1036229,
-			"sha256": "97024f2dcc53f0bf013e40268fe4bad6a4a91aba8d969c995f6502cd073e58b1"
+			"bytes": 1036227,
+			"sha256": "050fb140dcee8cd5dd42d3327db85d405d02e025afa8f5e399b17aa0a844b9bd"
 		},
 		{
 			"path": ".interp/php8.5.wasm",
-			"bytes": 14110714,
-			"sha256": "c97090d7c68f73445b715a0974be7a9fb82ff6a36c15c59c153f2b612152657c"
+			"bytes": 14110718,
+			"sha256": "47a4b2af3c797a46e6b98604c2c592938e0e5a07eb152a98ef90780288ef9085"
 		}
 	],
 	"unified": {
@@ -30,13 +30,13 @@
 		},
 		"source": {
 			"path": ".interp/php8.5.tuned.wasm",
-			"bytes": 14110723,
-			"sha256": "185221159270cbda6b064d5605241959bc9f4c4baad6ba26919b452a5e2c320c"
+			"bytes": 14110727,
+			"sha256": "559e2330bb7419e47b98bc49dc21fc3b3ca2dd53434b6205d6aece0dccd9f81c"
 		},
 		"glueSource": {
 			"path": ".interp/php8.5-worker.tuned.mjs",
-			"bytes": 434487,
-			"sha256": "dd1460b2e9de3e91ad7f8cb86979aefe373a76ee820927d8d8554fcee76a7244"
+			"bytes": 434485,
+			"sha256": "045a3ad9b882f4053f15f74d8b1a43249f9c07064ba288071f3544d7198e8932"
 		},
 		"pass": {
 			"files": [
@@ -53,18 +53,18 @@
 		},
 		"module": {
 			"path": ".interp/php8.5.unified.wasm",
-			"bytes": 19228794,
-			"sha256": "c391062bc26552c01031a2a0e636d98e683b34c541d273a355c4082dc28e9489"
+			"bytes": 19228798,
+			"sha256": "60eb6b0ebb85911eb67094d7964eff837cf2f00ffef153bb7fce74dcc9a62970"
 		},
 		"glue": {
 			"path": ".interp/php8.5-worker.unified.mjs",
-			"bytes": 435211,
-			"sha256": "3d54d88c4ac6b27584b2672526893f5cb528a8c8711b905cfe3152e49552a3f7"
+			"bytes": 435209,
+			"sha256": "c0ac54b32c07084ceed5f4ac496d52196e3dfc42b1c93363e87c4fab6b3cb1ca"
 		},
 		"layout": {
 			"path": ".interp/php8.5.unified.json",
 			"bytes": 524,
-			"sha256": "74a5e5330f47c0617197c912880412b464dde025932c7e630734992bcf1adfda"
+			"sha256": "42b5ee65a8cd2932042201efab77708c0cfacdf8b8892263c14e19bd43428c46"
 		},
 		"exports": 4880
 	}
