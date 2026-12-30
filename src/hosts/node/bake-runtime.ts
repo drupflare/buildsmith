@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { defaultLimits } from '../../archive/limits';
-import { bakeDriver, driverIdentity, serialiseDriverDigest } from '../../bake/driver';
+import { bakeDriver, CMS_MODULES, driverIdentity, serialiseDriverDigest } from '../../bake/driver';
 import type { BakedFile, BakeInput } from '../../bake/types';
 import {
 	anachronLoadPhp,
@@ -43,16 +43,18 @@ import { BudgetMeter, defaultBudget } from '../../core/budget';
 import { BuildsmithError } from '../../core/errors';
 import type { Digest } from '../../core/hash';
 import type { Host, Policy, Runner, TreeEntry, TreeManifest } from '../../core/types';
+import { FRAMEWORKS, type Framework } from '../../frameworks/index';
 import { publicHttpsRemote } from '../../git/transport/http';
 import type { PhpInterpreter } from '../../php/runner';
 import { putBytes, readBytes } from '../../storage/cas';
 import { buildManifest } from '../../storage/manifest';
+import { bakeAppStatic, writeAppStaticBlock } from './app-static';
 import { checkoutSource, type SourceInput } from './resolve-source';
 import { type RuntimeWriteReport } from './runtime-dir';
 import { createNodeHost } from './store';
 import { readTree, writeTree } from './tree-dir';
 
-export type Cms = 'drupal' | 'wordpress' | 'joomla';
+export type Cms = Framework;
 
 /** The sibling checkouts the driver is packed from; each defaults to a directory beside the worker. */
 export interface DriverDirs {
@@ -134,7 +136,7 @@ export interface BakeRuntimeResult {
 	anachron?: AnachronRow;
 }
 
-const CMSES: readonly Cms[] = ['drupal', 'wordpress', 'joomla'];
+const CMSES: readonly Cms[] = FRAMEWORKS;
 const DRIVER_KEYS = ['drupflare', 'rom', 'streamHttp'] as const;
 type DriverKey = (typeof DRIVER_KEYS)[number];
 /** The composer package each driver key is fetched as, and the checkout directory beside the worker. */
@@ -220,6 +222,12 @@ export const OWNED: Record<Cms, { path: string; dir?: boolean }[]> = {
 	joomla: [
 		{ path: 'assets/joomla', dir: true },
 		{ path: 'assets/joomla-site', dir: true }
+	],
+	laravel: [{ path: 'assets/laravel', dir: true }],
+	symfony: [{ path: 'assets/symfony', dir: true }],
+	phpbb: [
+		{ path: 'assets/phpbb', dir: true },
+		{ path: 'assets/phpbb-site', dir: true }
 	]
 };
 
@@ -376,6 +384,8 @@ export async function resolveDrivers(
 
 /** Packs the driver map and pins its digest in the checkout, as the worker's generator does. */
 async function writeDriver(args: BakeArgs, host: Host): Promise<void> {
+	// an app framework has no driver; a digest file here would land in the worker's own src/<cms>/
+	if (CMS_MODULES[args.cms].length === 0) return;
 	const input = async (dir: string) => ({ tree: await readTree(dir, host), blobs: host.blobs });
 	const [map] = await bakeDriver(
 		{
@@ -1253,6 +1263,175 @@ async function bakeJoomla(args: BakeArgs, timer: Timer, cache: string): Promise<
 }
 
 /**
+ * Installs phpBB through the bridge on the worker's interpreter, then packs the tree the installer
+ * left. Every bake installs; a snapshot would keep the database and not the rewritten tree.
+ */
+async function bakePhpbb(args: BakeArgs, timer: Timer, cache: string): Promise<Outcome> {
+	const { readTree } = await import('./tree-dir');
+	const { createNodeHost } = await import('./store');
+	const { writeRuntime } = await import('./runtime-dir');
+	const { openSqliteReader } = await import('./sqlite-reader');
+	const { createWasmRunner } = await import('../../php/runner');
+	const { overlayFiles } = await import('../../bake/overlay');
+	const { bakePhpbbRuntime, bakePhpbbSite, PHPBB_PREFIX } = await import('../../cms/phpbb/bake');
+	const { PHPBB_REWRITER_ROOT } = await import('../../cms/phpbb/install');
+	const { storedTree } = await import('../../php/job');
+	const { workerIni, workerInterpreter, standIns, fiberShim, workerTranslator } =
+		await import('./worker');
+	const worker = args.worker;
+	const host = createNodeHost({ root: join(cache, 'store') });
+	const input = async (dir: string) => ({ tree: await readTree(dir, host), blobs: host.blobs });
+	const phpbb = await timer.timed('read phpbb tree', () => input(args.src));
+	const driver = await timer.timed('read driver sibling trees', async () => ({
+		drupflare: await input(args.drivers.drupflare),
+		rom: await input(args.drivers.rom),
+		streamHttp: await input(args.drivers.streamHttp)
+	}));
+	const driverMap = JSON.parse(
+		new TextDecoder().decode((await bakeDriver(driver, { cms: 'phpbb' }))[0]!.bytes)
+	) as Record<string, string>;
+	const encoder = new TextEncoder();
+	const withDriver = await overlayFiles(
+		phpbb,
+		Object.entries(driverMap).map(([path, text]) => ({ path, bytes: encoder.encode(text) }))
+	);
+	const rewriter = await joomlaRewriter(worker, host, PHPBB_REWRITER_ROOT);
+	const tree = await host.trees.put([
+		...withDriver.tree.entries.filter((e) => !e.path.startsWith(`${PHPBB_REWRITER_ROOT}/`)),
+		...rewriter
+	]);
+
+	const translator = await workerTranslator(
+		worker,
+		join(cache, `translator-${Date.now()}.sqlite`)
+	);
+	const { shims, disabled } = await standIns(worker, { hostHelpers: true });
+	const connection = {
+		host: 'bridge',
+		name: 'phpbb',
+		user: 'bridge',
+		password: randomBytes(16).toString('hex'),
+		prefix: PHPBB_PREFIX
+	};
+	const interpreter: PhpInterpreter = await workerInterpreter(worker, {
+		postMountShims: shims,
+		shims: [await fiberShim(worker)],
+		ini: await workerIni(worker, disabled),
+		setup: translator.setup
+	});
+	const native = createWasmRunner({
+		interpreter,
+		host,
+		clock: Date.now,
+		sliceMs: RUN_MS,
+		carryRoots: []
+	});
+	const baked = await timer.timed('site bake (install, scrub)', () =>
+		bakePhpbbSite({
+			tree,
+			runner: timer.runner(native),
+			host,
+			meter: new BudgetMeter(defaultBudget('latency')),
+			site: {
+				name: 'phpBB Board',
+				description: '',
+				adminName: 'admin',
+				adminEmail: 'admin@phpbb.invalid'
+			},
+			translator: translator.database,
+			database: connection,
+			limits: { memoryBytes: MEMORY, deadlineMs: RUN_MS }
+		})
+	);
+	translator.close();
+
+	const installed = await storedTree(host, baked.tree);
+	const files = await timer.timed('runtime bake (total)', () =>
+		bakePhpbbRuntime({
+			tree: { tree: installed, blobs: host.blobs },
+			driver,
+			database: baked.files[0]!.bytes,
+			openDatabase: openSqliteReader,
+			prefix: PHPBB_PREFIX
+		})
+	);
+	const report = await timer.timed('write runtime into checkout', async () =>
+		writeRuntime(args.worker, files, { owned: OWNED.phpbb })
+	);
+	return {
+		files,
+		report,
+		pins: {},
+		extra: { siteBytes: baked.files[0]?.bytes.byteLength ?? 0 }
+	};
+}
+
+/** Packs a Laravel application with `vendor/`; no interpreter runs at bake time. */
+async function bakeLaravel(args: BakeArgs, timer: Timer, cache: string): Promise<Outcome> {
+	const { laravelPack } = await import('../../cms/laravel/bake');
+	const { writeRuntime } = await import('./runtime-dir');
+	const host = createNodeHost({ root: join(cache, 'store') });
+	const tree = await timer.timed('read laravel tree', () => readTree(args.src, host));
+	const packed = await timer.timed('laravel pack', () =>
+		laravelPack({ tree, blobs: host.blobs })
+	);
+	const statics = await bakeAppStatic({ tree, blobs: host.blobs });
+	const files = [
+		...packed.map((file) => ({ ...file, path: `assets/${file.path}` })),
+		...statics.files
+	];
+	const report = await timer.timed('write runtime into checkout', async () =>
+		writeRuntime(args.worker, files, { owned: [...OWNED.laravel, ...statics.owned] })
+	);
+	writeAppStaticBlock(args.worker, statics.roots);
+	return { files, report, pins: {}, extra: {} };
+}
+
+/** Bakes a Symfony application: `cache:warmup` compiles its container, and the pack carries `vendor/`. */
+async function bakeSymfony(args: BakeArgs, timer: Timer, cache: string): Promise<Outcome> {
+	const { bakeSymfonyApp } = await import('../../cms/symfony/bake');
+	const { workerIni, workerInterpreter, standIns, fiberShim } = await import('./worker');
+	const { createWasmRunner } = await import('../../php/runner');
+	const { writeRuntime } = await import('./runtime-dir');
+	const host = createNodeHost({ root: join(cache, 'store') });
+	const tree = await timer.timed('read symfony tree', () => readTree(args.src, host));
+	const lockPath = join(args.src, 'composer.lock');
+	const lock = existsSync(lockPath) ? parseLock(readFileSync(lockPath, 'utf8')) : undefined;
+	const { shims, disabled } = await standIns(args.worker, { hostHelpers: true });
+	const interpreter = await workerInterpreter(args.worker, {
+		postMountShims: shims,
+		shims: [await fiberShim(args.worker)],
+		ini: await workerIni(args.worker, disabled)
+	});
+	const native = createWasmRunner({
+		interpreter,
+		host,
+		clock: Date.now,
+		sliceMs: RUN_MS,
+		carryRoots: []
+	});
+	const packed = await timer.timed('symfony warmup and pack', () =>
+		bakeSymfonyApp({
+			host,
+			runner: timer.runner(native),
+			meter: new BudgetMeter(defaultBudget('latency')),
+			tree,
+			...(lock ? { lock } : {})
+		})
+	);
+	const statics = await bakeAppStatic({ tree, blobs: host.blobs });
+	const files = [
+		...packed.map((file) => ({ ...file, path: `assets/${file.path}` })),
+		...statics.files
+	];
+	const report = await timer.timed('write runtime into checkout', async () =>
+		writeRuntime(args.worker, files, { owned: [...OWNED.symfony, ...statics.owned] })
+	);
+	writeAppStaticBlock(args.worker, statics.roots);
+	return { files, report, pins: {}, extra: {} };
+}
+
+/**
  * Bakes the runtime of one CMS into a worker checkout and returns the stage rows, the operations
  * the PHP runner served, and the paths written. Throws when no source tree can be named or fetched,
  * when a driver directory does not exist, or when a fetched archive is not the package its lock
@@ -1276,7 +1455,20 @@ export async function bakeRuntime(
 	);
 	const args: BakeArgs = { ...resolved, src };
 	await timer.timed('write driver map and digest', () => writeDriver(args, host));
-	const bake = { drupal: bakeDrupal, wordpress: bakeWordPress, joomla: bakeJoomla }[args.cms];
+	const bakes: Partial<Record<Cms, typeof bakeDrupal>> = {
+		drupal: bakeDrupal,
+		wordpress: bakeWordPress,
+		joomla: bakeJoomla,
+		laravel: bakeLaravel,
+		symfony: bakeSymfony,
+		phpbb: bakePhpbb
+	};
+	const bake = bakes[args.cms];
+	if (bake === undefined)
+		throw new BuildsmithError('UnsupportedFeature', `no runtime bake for ${args.cms} yet`, {
+			stage: 'inspect',
+			remedy: 'bake drupal, wordpress or joomla'
+		});
 	const outcome = await bake(args, timer, args.cache);
 	const anachron = outcome.extra.anachron;
 	if (anachron !== undefined) {

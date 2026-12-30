@@ -5,6 +5,7 @@ import { driverIdentity, serialiseDriverDigest } from '../../bake/driver';
 import { openPayload, payloadName } from '../../bake/payload';
 import { layoutModule, STOCK_LAYOUT } from '../../cms/wordpress/layout';
 import { BuildsmithError, isBuildsmithError } from '../../core/errors';
+import { FRAMEWORKS, type Framework } from '../../frameworks/index';
 import { assetsModule } from '../../worker/assets';
 import { modulesModule } from '../../worker/modules';
 import { packagesModule } from '../../worker/packages';
@@ -16,19 +17,38 @@ import { createNodeHost } from './store';
 
 /** wrangler runs the hydrate as its build command, and a booted bake spawns wrangler */
 const REENTRY_VAR = 'DRUPFLARE_HYDRATING';
-const ALL: readonly Cms[] = ['drupal', 'wordpress', 'joomla'];
+const ALL: readonly Cms[] = FRAMEWORKS;
 
-/** what a deployable checkout holds; a complete one is left alone unless `force` says otherwise */
-const MARKERS = [
-	'assets/driver.json',
-	'assets/prefill.json',
-	'assets/core',
-	'assets/drupal-pf/core.pf.json',
-	'assets/drupal-pf/core.pf.bin',
-	'assets/drupal-sql/manifest.json',
-	'assets/drupal/twig-bake.json',
-	'.interp/php8.5.unified.wasm'
-];
+/** what a deployable checkout holds, per CMS; one complete set leaves the checkout alone unless forced */
+const MARKERS: Record<Framework, string[]> = {
+	drupal: [
+		'assets/driver.json',
+		'assets/prefill.json',
+		'assets/core',
+		'assets/drupal-pf/core.pf.json',
+		'assets/drupal-pf/core.pf.bin',
+		'assets/drupal-sql/manifest.json',
+		'assets/drupal/twig-bake.json',
+		'.interp/php8.5.unified.wasm'
+	],
+	wordpress: [
+		'assets/wordpress/driver.json',
+		'assets/wordpress/pf/core.pf.json',
+		'assets/wordpress/pf/core.pf.bin',
+		'assets/wordpress/sql/manifest.json',
+		'.interp/php8.5.unified.wasm'
+	],
+	joomla: [
+		'assets/joomla/driver.json',
+		'assets/joomla/pf/core.pf.json',
+		'assets/joomla/pf/core.pf.bin',
+		'assets/joomla/sql/manifest.json',
+		'.interp/php8.5.unified.wasm'
+	],
+	laravel: ['assets/laravel/pf/core.pf.json', 'assets/laravel/pf/core.pf.bin'],
+	symfony: ['assets/symfony/app/core.pf.json', 'assets/symfony/app/core.pf.bin'],
+	phpbb: []
+};
 
 export interface WorkerBuildOptions {
 	/** Default every CMS. */
@@ -264,7 +284,11 @@ export async function hydrateWorkerRuntime(
 			remedy: 'drop fromSource, from and tag'
 		});
 	}
-	if (!force && !fromSource && MARKERS.every((p) => existsSync(join(worker, p)))) {
+	const ready = (cms: Framework) =>
+		MARKERS[cms].length > 0 && MARKERS[cms].every((p) => existsSync(join(worker, p)));
+	// named CMSs all have to be there; with none named, one complete CMS is a usable checkout
+	const complete = options.cms ? options.cms.every(ready) : FRAMEWORKS.some(ready);
+	if (!force && !fromSource && complete) {
 		// a pulled pin makes the interpreter on disk stale
 		await restoreInterpreter(worker);
 		writeGeneratedSources(worker);

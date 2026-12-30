@@ -178,11 +178,14 @@ describe('payload inputs read from a checkout', () => {
 					].includes(p)
 			);
 		const lines = planned.map((p) => `!/${p.slice('assets/'.length)}`);
+		const cms = ['drupal', 'wordpress', 'joomla'] as const;
 		write('assets/.assetsignore', ['*', ...lines].join('\n') + '\n');
-		expect(() => assertPlanMatchesAssetsIgnore(root)).not.toThrow();
+		expect(() => assertPlanMatchesAssetsIgnore(root, cms)).not.toThrow();
 
 		write('assets/.assetsignore', ['*', ...lines, '!/extra.txt'].join('\n') + '\n');
-		expect(() => assertPlanMatchesAssetsIgnore(root)).toThrow('assets/extra.txt is served');
+		expect(() => assertPlanMatchesAssetsIgnore(root, cms)).toThrow(
+			'assets/extra.txt is served'
+		);
 	});
 
 	it('refuses a served asset over the per-file limit', () => {

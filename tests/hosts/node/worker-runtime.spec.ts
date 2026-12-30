@@ -110,6 +110,48 @@ describe('hydrateWorkerRuntime', () => {
 		expect(log.mock.calls[0]![0]).toContain('already producing');
 	});
 
+	const built = (cms: string): Record<string, string> => ({
+		[`assets/${cms}/driver.json`]: '{}',
+		[`assets/${cms}/pf/core.pf.json`]: '{}',
+		[`assets/${cms}/pf/core.pf.bin`]: 'p',
+		[`assets/${cms}/sql/manifest.json`]: '{}',
+		'.interp/php8.5.unified.wasm': 'w'
+	});
+
+	it('leaves a complete WordPress or Joomla checkout alone', async () => {
+		vi.stubEnv('DRUPFLARE_HYDRATING', '');
+		for (const cms of ['wordpress', 'joomla'] as const) {
+			for (const options of [{}, { cms: [cms] }]) {
+				const log = vi.fn();
+				await hydrateWorkerRuntime(checkout(built(cms)), { ...options, log });
+				expect(log.mock.calls.at(-1)![0]).toContain('already hydrated');
+			}
+		}
+	});
+
+	it.each([
+		['laravel', 'laravel/pf'],
+		['symfony', 'symfony/app']
+	] as const)('leaves a complete %s checkout alone', async (cms, prefix) => {
+		vi.stubEnv('DRUPFLARE_HYDRATING', '');
+		const log = vi.fn();
+		const dir = checkout({
+			[`assets/${prefix}/core.pf.json`]: '{}',
+			[`assets/${prefix}/core.pf.bin`]: 'p'
+		});
+		await hydrateWorkerRuntime(dir, { cms: [cms], log });
+		expect(log.mock.calls.at(-1)![0]).toContain('already hydrated');
+	});
+
+	it('hydrates a named CMS when only another one is built', async () => {
+		vi.stubEnv('DRUPFLARE_HYDRATING', '');
+		const dir = checkout({ ...built('joomla'), 'package.json': '{"version":"1.0.0"}' });
+		// the missing payload shows it went past the complete-checkout return
+		await expect(
+			hydrateWorkerRuntime(dir, { cms: ['drupal'], from: join(dir, 'missing.tar.gz') })
+		).rejects.toThrow('ENOENT');
+	});
+
 	it('refuses options that contradict each other', async () => {
 		await expect(
 			hydrateWorkerRuntime(checkout(), { fromSource: true, payloadOnly: true })

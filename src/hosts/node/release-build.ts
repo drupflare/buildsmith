@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { appStaticPlan } from '../../apps/static';
 import { gzip } from '../../archive/gzip';
 import {
 	buildPayload,
@@ -36,9 +37,10 @@ import {
 import type { BakedFile } from '../../bake/types';
 import { BuildsmithError } from '../../core/errors';
 import { sha256Hex } from '../../core/hash';
+import { FRAMEWORKS } from '../../frameworks/index';
 
 /** the CMSes a release payload carries, one tarball for all three */
-export const RELEASE_CMSES: readonly PayloadCms[] = ['drupal', 'wordpress', 'joomla'];
+export const RELEASE_CMSES: readonly PayloadCms[] = FRAMEWORKS;
 
 const CANONICAL_CONFIG = 'wrangler.jsonc';
 const MANAGED_CONFIG = 'wrangler.managed.jsonc';
@@ -176,7 +178,7 @@ export function assertPlanMatchesAssetsIgnore(
 	const ignore = readFileSync(join(root, 'assets/.assetsignore'), 'utf8');
 	const served = new Set(shippedAssetPaths(ignore).map((p) => posix.join('assets', p)));
 	const planned = new Set(
-		payloadPlanFor(cms)
+		[...payloadPlanFor(cms), ...appStaticPlan(ignore)]
 			.map((e) => e.path)
 			.filter((p) => p.startsWith('assets/') && !RECORDS.includes(p))
 	);
@@ -226,7 +228,8 @@ function planFiles(
 	interpreter: readonly string[]
 ): BakedFile[] {
 	const paths = new Set(interpreter);
-	for (const entry of payloadPlanFor(cms)) {
+	const ignore = readFileSync(join(root, 'assets/.assetsignore'), 'utf8');
+	for (const entry of [...payloadPlanFor(cms), ...appStaticPlan(ignore)]) {
 		if (!existsSync(join(root, entry.path))) continue;
 		if (entry.dir) for (const file of walkFiles(root, entry.path)) paths.add(file);
 		else paths.add(entry.path);
