@@ -168,11 +168,21 @@ export function secretValues(job: ExecutionJob): Record<string, string> {
 	return out;
 }
 
-/** Replaces every secret value in `text` with its name in brackets. */
+/**
+ * Replaces every secret value in `text` with its name in brackets. The JSON-escaped form of each
+ * value is replaced too, since a value that holds a quote or a backslash prints that way in JSON
+ * and YAML output. The longest form goes first, so a value inside a longer secret is not split.
+ */
 export function redact(text: string, secrets: Record<string, string>): string {
 	let out = text;
-	const entries = Object.entries(secrets).sort((a, b) => b[1].length - a[1].length);
-	for (const [name, value] of entries) out = out.split(value).join(`[redacted:${name}]`);
+	const forms = Object.entries(secrets)
+		.flatMap(([name, value]) => [
+			{ form: value, name },
+			{ form: JSON.stringify(value).slice(1, -1), name }
+		])
+		.filter(({ form }) => form !== '')
+		.sort((a, b) => b.form.length - a.form.length);
+	for (const { form, name } of forms) out = out.split(form).join(`[redacted:${name}]`);
 	return out;
 }
 

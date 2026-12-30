@@ -582,6 +582,13 @@ describe('secrets', () => {
 			'[redacted:long] [redacted:short]'
 		);
 	});
+
+	it('redact also replaces the JSON-escaped form of a value', () => {
+		const secret = 'a"b\\c';
+		const echoed = JSON.stringify({ password: secret });
+		expect(redact(echoed, { pw: secret })).toBe('{"password":"[redacted:pw]"}');
+		expect(redact('password: "a\\"b\\\\c"', { pw: secret })).toBe('password: "[redacted:pw]"');
+	});
 });
 
 describe('prelude', () => {
