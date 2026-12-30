@@ -32,7 +32,7 @@ console.log(tree.stats.protocol, tree.stats.blobsStored, tree.stats.blobsSkipped
 | `ref`            | Required            | A branch, a tag, `HEAD`, a full commit ID, or a hex prefix of 4 or more digits |
 | `host`           | Required            | Supplies `fetch`, `blobs` and `credentials`                                    |
 | `meter`          | Required            | The job's budget meter                                                         |
-| `allowRemote`    | `publicHttpsRemote` | The host policy. See [Security](../security.md)                                |
+| `allowRemote`    | `publicHttpsRemote` | The host policy. See [Security](../../security.md)                             |
 | `paths`          | Whole tree          | Keeps only the files under these paths. See [How It Reads](#how-it-reads)      |
 | `depth`          | 1                   | Commits to fetch                                                               |
 | `version`        | Try 2, then 0       | Forces one protocol version                                                    |

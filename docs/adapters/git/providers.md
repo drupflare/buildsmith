@@ -5,7 +5,7 @@ provider checks the expected head as part of its write, so a commit made against
 fails instead of overwriting it. Four providers ship: GitHub, GitLab, Cloudflare Artifacts and a
 generic provider for any other https remote. `providerFor` picks one from the remote URL.
 
-Each provider implements `CommitProvider`. [Git Edits](git-edits.md) covers the change sets and
+Each provider implements `CommitProvider`. [Git Edits](edits.md) covers the change sets and
 the push path that `commitChanges` uses directly.
 
 ## The Interface

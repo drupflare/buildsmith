@@ -110,7 +110,7 @@ long installer step is not silent.
 For a progress bar, draw one row for each entry of `plan.tasks` and fill the bar from `progress`.
 The engine weights each task by its usual share of a build's wall time, so the fraction is an
 estimate. A PHP install moves `progress` only when the interpreter slices it (see
-[PHP](adapters/php.md)); otherwise it holds still until the call returns.
+[PHP](adapters/build/php.md)); otherwise it holds still until the call returns.
 
 ## Errors
 

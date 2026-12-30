@@ -7,8 +7,8 @@ one DFTB1 bundle:
 - `provisionDrupal` installs a site, and `updateDrupal` runs its updates, config import and deploy hooks.
 - `exportBundle` packs an installed site; `encodeBundle` and `decodeBundle` read the format.
 
-The tree comes from [Composer Projects](composer-project.md) and the scripts run on a
-[PHP Runner](php.md).
+The tree comes from [Composer Projects](../composer/project.md) and the scripts run on a
+[PHP Runner](../build/php.md).
 
 ## Planning a Build
 

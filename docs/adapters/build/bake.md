@@ -60,7 +60,7 @@ const shipped = await bakeAssets(drupal, {
 	serve: /\.(css|js|svg)$/,
 	skip: [/\/tests\//]
 });
-const [driver] = await bakeDriver(sources);
+const [driver] = await bakeDriver(sources, { cms: 'drupal' });
 const pins = driverPins(lock);
 
 console.log(shipped.length, driverIdentity(driver!.bytes).digest, Object.keys(pins));

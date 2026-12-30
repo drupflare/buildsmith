@@ -21,7 +21,7 @@ malformed input and for a package listed twice, and `UnsupportedFeature` for a C
 ## Installing a Lock
 
 `installLock` downloads each package archive, checks its digest, extracts it to the install path,
-applies that package's patches and returns the tree. [Getting Started](../getting-started.md) has a
+applies that package's patches and returns the tree. [Getting Started](../../getting-started.md) has a
 working call.
 
 | Option        | Meaning                                                                                |
@@ -110,7 +110,7 @@ the file named by `patches-file`, each dependency's `extra.patches`, and the fil
 `ignore-dependency-patches`, `allowed-dependency-patches` and `patches-ignore`. A
 `patches.lock.json` you supply is the whole answer.
 
-`checkPatchSet` checks a set against a policy's caps and its frozen-lock rule. [Security](../security.md)
+`checkPatchSet` checks a set against a policy's caps and its frozen-lock rule. [Security](../../security.md)
 lists the patch refusals.
 
 ## Merge Plugin
@@ -145,7 +145,7 @@ const merged = mergeIncludes(root, files);
 console.log(merged.composerJson, merged.merged, merged.warnings);
 ```
 
-[Composer Projects](composer-project.md) runs this merge against the installed tree and installs what it adds.
+[Composer Projects](project.md) runs this merge against the installed tree and installs what it adds.
 
 ## Loose JSON
 

@@ -3,7 +3,7 @@
 The archive module reads zip archives, compresses and decompresses gzip streams, and applies
 unified diffs. Every reader runs under an `ArchiveLimits` value, and `defaultLimits(budget)`
 derives one from a job's budget. A refusal throws `ArchiveRefused`, a `PolicyDenied` error whose
-`detail.rule` names the rule. [Security](../security.md) lists each rule.
+`detail.rule` names the rule. [Security](../../security.md) lists each rule.
 
 ## Zip
 
@@ -86,5 +86,5 @@ if (result.ok) console.log(result.files.get('src/index.ts'));
 else console.error(result.reason);
 ```
 
-`installLock` applies Composer patches with these same functions. The [Composer](composer.md) and
-[Security](../security.md) pages cover the patch limits and refusals.
+`installLock` applies Composer patches with these same functions. The [Composer](../composer/composer.md) and
+[Security](../../security.md) pages cover the patch limits and refusals.

@@ -34,7 +34,7 @@ passes it fails with `BudgetExhausted`.
 
 For a git fetch, `maxTransferBytes` counts every response byte as it is read from the remote.
 `fetchTree` takes two more limits that are not budget fields: `maxObjectBytes` and `baseCacheBytes`.
-[Git over HTTP](adapters/git-http.md) describes both.
+[Git over HTTP](adapters/git/http.md) describes both.
 
 Copy the defaults and override the field you want to change:
 

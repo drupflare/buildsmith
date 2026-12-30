@@ -41,10 +41,11 @@ function extractFences(markdown: string, file: string): Fence[] {
 /** The published pages, read from the nav so an unlisted page is not checked by accident. */
 function navPages(): string[] {
 	const manifest = JSON.parse(readFileSync(join(root, 'docs/nav.json'), 'utf8')) as {
-		groups: { pages: { path?: string }[] }[];
+		groups: { pages: { path?: string }[]; sections?: { pages: { path?: string }[] }[] }[];
 	};
 	return manifest.groups
-		.flatMap((group) => group.pages.map((page) => page.path ?? ''))
+		.flatMap((group) => [group, ...(group.sections ?? [])])
+		.flatMap((block) => block.pages.map((page) => page.path ?? ''))
 		.filter((path) => path.endsWith('.md'));
 }
 

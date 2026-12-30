@@ -22,150 +22,194 @@
 					"title": "All Adapters",
 					"path": "docs/adapters/README.md",
 					"description": "The modules that hold trees, read git and archives, resolve and install Composer packages, and provision sites."
-				},
-				{ "title": "Memory Host", "path": "docs/adapters/memory-host.md" },
+				}
+			],
+			"sections": [
 				{
-					"title": "Site Access",
-					"path": "docs/adapters/site-access.md",
-					"description": "Rotate or recover a site's owner token and set a new admin password."
-				},
-				{
-					"title": "Persistent Hosts",
-					"path": "docs/adapters/hosts.md",
-					"description": "Keep blobs and trees on disk, in R2 or in a Durable Object."
-				},
-				{ "title": "Git over HTTP", "path": "docs/adapters/git-http.md" },
-				{ "title": "Composer", "path": "docs/adapters/composer.md" },
-				{ "title": "Archives", "path": "docs/adapters/archives.md" },
-				{
-					"title": "Database Dumps",
-					"path": "docs/adapters/database.md",
-					"description": "Convert MySQL, MariaDB and PostgreSQL dumps to SQLite, and MySQL dumps back to SQLite."
-				},
-				{
-					"title": "Git Edits",
-					"path": "docs/adapters/git-edits.md",
-					"description": "Apply file changes to a branch, commit them and push the commit."
-				},
-				{
-					"title": "Git Providers",
-					"path": "docs/adapters/git-providers.md",
-					"description": "Commit through GitHub, GitLab, Cloudflare Artifacts or any https remote."
+					"title": "Hosts",
+					"pages": [
+						{
+							"title": "Memory Host",
+							"path": "docs/adapters/hosts/memory.md"
+						},
+						{
+							"title": "Persistent Hosts",
+							"path": "docs/adapters/hosts/persistent.md",
+							"description": "Keep blobs and trees on disk, in R2 or in a Durable Object."
+						},
+						{
+							"title": "Isolate Runner",
+							"path": "docs/adapters/hosts/isolate.md",
+							"description": "Run a project's JavaScript in a Worker Loader isolate or a local Node child, with no outbound network."
+						},
+						{
+							"title": "Compression",
+							"path": "docs/adapters/hosts/compression.md",
+							"description": "Compress stored files by policy, and keep many small files in one indexed pack."
+						}
+					]
 				},
 				{
-					"title": "Repositories",
-					"path": "docs/adapters/repositories.md",
-					"description": "Composer, Packagist, path, inline and Git package sources, and the repositories skipped."
+					"title": "Git",
+					"pages": [
+						{
+							"title": "Git over HTTP",
+							"path": "docs/adapters/git/http.md"
+						},
+						{
+							"title": "Git Edits",
+							"path": "docs/adapters/git/edits.md",
+							"description": "Apply file changes to a branch, commit them and push the commit."
+						},
+						{
+							"title": "Git Providers",
+							"path": "docs/adapters/git/providers.md",
+							"description": "Commit through GitHub, GitLab, Cloudflare Artifacts or any https remote."
+						},
+						{
+							"title": "Working Copies",
+							"path": "docs/adapters/git/worktree.md",
+							"description": "Write trees to disk, and clone, fetch and update a git checkout without native git."
+						}
+					]
 				},
 				{
-					"title": "Solver",
-					"path": "docs/adapters/solver.md",
-					"description": "Pick package versions, relax the requirements that block the target, and write the lock."
+					"title": "Composer",
+					"pages": [
+						{
+							"title": "Composer",
+							"path": "docs/adapters/composer/composer.md"
+						},
+						{
+							"title": "Repositories",
+							"path": "docs/adapters/composer/repositories.md",
+							"description": "Composer, Packagist, path, inline and Git package sources, and the repositories skipped."
+						},
+						{
+							"title": "Solver",
+							"path": "docs/adapters/composer/solver.md",
+							"description": "Pick package versions, relax the requirements that block the target, and write the lock."
+						},
+						{
+							"title": "Make and Patches",
+							"path": "docs/adapters/composer/make-and-patches.md",
+							"description": "Repair and read Drush Make files, and read the patch declarations of Composer, npm, Bun and Yarn."
+						},
+						{
+							"title": "Composer Projects",
+							"path": "docs/adapters/composer/project.md",
+							"description": "Install a Composer project into a tree and check it for advisories."
+						},
+						{
+							"title": "Add Packages",
+							"path": "docs/adapters/composer/add-packages.md",
+							"description": "Add packages to a Drupal site with its lock kept, and deliver only the new and changed ones."
+						}
+					]
 				},
 				{
-					"title": "Make and Patches",
-					"path": "docs/adapters/make-and-patches.md",
-					"description": "Repair and read Drush Make files, and read the patch declarations of Composer, npm, Bun and Yarn."
+					"title": "CMS",
+					"pages": [
+						{
+							"title": "Drupal",
+							"path": "docs/adapters/cms/drupal.md",
+							"description": "Install, update and bundle a Drupal site."
+						},
+						{
+							"title": "Split Installs",
+							"path": "docs/adapters/cms/split-install.md",
+							"description": "Install a large Drupal site's modules in batches on several objects at once."
+						},
+						{
+							"title": "WordPress",
+							"path": "docs/adapters/cms/wordpress.md",
+							"description": "Prepare a WordPress site with pinned releases, then install it and activate its plugins."
+						},
+						{
+							"title": "Joomla",
+							"path": "docs/adapters/cms/joomla.md",
+							"description": "Fetch a Joomla release, install a site on MySQL and install its extensions."
+						},
+						{
+							"title": "Drupal Projects",
+							"path": "docs/adapters/cms/projects.md",
+							"description": "Build a stock profile, a profile repository or a project repository."
+						}
+					]
 				},
 				{
-					"title": "Composer Projects",
-					"path": "docs/adapters/composer-project.md",
-					"description": "Install a Composer project into a tree and check it for advisories."
+					"title": "Build",
+					"pages": [
+						{
+							"title": "PHP Runner",
+							"path": "docs/adapters/build/php.md",
+							"description": "Run install scripts through a PHP interpreter in resumable slices."
+						},
+						{
+							"title": "npm",
+							"path": "docs/adapters/build/npm.md",
+							"description": "Install a package-lock.json or bun.lock into a tree, and resolve a package.json from the npm registry."
+						},
+						{
+							"title": "Build Script",
+							"path": "docs/adapters/build/build-script.md",
+							"description": "Run a package's build script without a shell: vite build and file commands as Buildsmith tasks."
+						},
+						{
+							"title": "Bake",
+							"path": "docs/adapters/build/bake.md",
+							"description": "Build the site database, the packed code and the database chunks a worker loads, and fetch and write a payload."
+						},
+						{
+							"title": "Vite Themes",
+							"path": "docs/adapters/build/vite.md",
+							"description": "Build a theme from its Vite config without running the project's own code."
+						},
+						{
+							"title": "Reuse",
+							"path": "docs/adapters/build/reuse.md",
+							"description": "Skip work for an identical install, and rebuild only the packages that changed."
+						},
+						{
+							"title": "Libraries",
+							"path": "docs/adapters/build/libraries.md",
+							"description": "Find and fetch the frontend files a site refers to and no package ships."
+						}
+					]
 				},
 				{
-					"title": "Add Packages",
-					"path": "docs/adapters/add-packages.md",
-					"description": "Add packages to a Drupal site with its lock kept, and deliver only the new and changed ones."
-				},
-				{
-					"title": "PHP Runner",
-					"path": "docs/adapters/php.md",
-					"description": "Run install scripts through a PHP interpreter in resumable slices."
-				},
-				{
-					"title": "Drupal",
-					"path": "docs/adapters/drupal.md",
-					"description": "Install, update and bundle a Drupal site."
-				},
-				{
-					"title": "Split Installs",
-					"path": "docs/adapters/split-install.md",
-					"description": "Install a large Drupal site's modules in batches on several objects at once."
-				},
-				{
-					"title": "WordPress",
-					"path": "docs/adapters/wordpress.md",
-					"description": "Prepare a WordPress site with pinned releases, then install it and activate its plugins."
-				},
-				{
-					"title": "Joomla",
-					"path": "docs/adapters/joomla.md",
-					"description": "Fetch a Joomla release, install a site on MySQL and install its extensions."
-				},
-				{
-					"title": "npm",
-					"path": "docs/adapters/npm.md",
-					"description": "Install a package-lock.json or bun.lock into a tree, and resolve a package.json from the npm registry."
-				},
-				{
-					"title": "Build Script",
-					"path": "docs/adapters/build-script.md",
-					"description": "Run a package's build script without a shell: vite build and file commands as Buildsmith tasks."
-				},
-				{
-					"title": "Drupal Projects",
-					"path": "docs/adapters/projects.md",
-					"description": "Build a stock profile, a profile repository or a project repository."
-				},
-				{
-					"title": "Detection and Site Archives",
-					"path": "docs/adapters/detect.md",
-					"description": "Name the CMS and layout of a tree, and read an uploaded site archive."
-				},
-				{
-					"title": "Bake",
-					"path": "docs/adapters/bake.md",
-					"description": "Build the site database, the packed code and the database chunks a worker loads, and fetch and write a payload."
-				},
-				{
-					"title": "Repair",
-					"path": "docs/repair.md",
-					"description": "Find what a tree needs before it is built, installed or delivered, and apply the fixes that need no judgment."
-				},
-				{
-					"title": "Migrate",
-					"path": "docs/migrate.md",
-					"description": "Plan the archive of a source site's code and files, and the read-only commands that reach its host."
-				},
-				{
-					"title": "Working Copies",
-					"path": "docs/adapters/worktree.md",
-					"description": "Write trees to disk, and clone, fetch and update a git checkout without native git."
-				},
-				{
-					"title": "Vite Themes",
-					"path": "docs/adapters/vite.md",
-					"description": "Build a theme from its Vite config without running the project's own code."
-				},
-				{
-					"title": "Isolate Runner",
-					"path": "docs/adapters/isolate.md",
-					"description": "Run a project's JavaScript in a Worker Loader isolate or a local Node child, with no outbound network."
-				},
-				{
-					"title": "Reuse",
-					"path": "docs/adapters/reuse.md",
-					"description": "Skip work for an identical install, and rebuild only the packages that changed."
-				},
-				{
-					"title": "Compression",
-					"path": "docs/adapters/compression.md",
-					"description": "Compress stored files by policy, and keep many small files in one indexed pack."
-				},
-				{
-					"title": "Libraries",
-					"path": "docs/adapters/libraries.md",
-					"description": "Find and fetch the frontend files a site refers to and no package ships."
+					"title": "Sites",
+					"pages": [
+						{
+							"title": "Site Access",
+							"path": "docs/adapters/site/site-access.md",
+							"description": "Rotate or recover a site's owner token and set a new admin password."
+						},
+						{
+							"title": "Archives",
+							"path": "docs/adapters/site/archives.md"
+						},
+						{
+							"title": "Database Dumps",
+							"path": "docs/adapters/site/database.md",
+							"description": "Convert MySQL, MariaDB and PostgreSQL dumps to SQLite, and MySQL dumps back to SQLite."
+						},
+						{
+							"title": "Detection and Site Archives",
+							"path": "docs/adapters/site/detect.md",
+							"description": "Name the CMS and layout of a tree, and read an uploaded site archive."
+						},
+						{
+							"title": "Repair",
+							"path": "docs/adapters/site/repair.md",
+							"description": "Find what a tree needs before it is built, installed or delivered, and apply the fixes that need no judgment."
+						},
+						{
+							"title": "Migrate",
+							"path": "docs/adapters/site/migrate.md",
+							"description": "Plan the archive of a source site's code and files, and the read-only commands that reach its host."
+						}
+					]
 				}
 			]
 		},

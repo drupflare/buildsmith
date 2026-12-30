@@ -103,16 +103,16 @@ patch (`patches`).
 ## Write the Vendor Files
 
 An install produces the package files. The `vendor/composer/` files that make them loadable come
-from the generators on the [Composer](adapters/composer.md) page: `generateAutoload`,
+from the generators on the [Composer](adapters/composer/composer.md) page: `generateAutoload`,
 `generateInstalled` and `generatePlatformCheck`. Each returns file text for you to add to the tree.
 
 To prepare a whole project in one call, `prepareProject` installs the lock and writes these files.
-It is described on the [Composer Projects](adapters/composer-project.md) page.
+It is described on the [Composer Projects](adapters/composer/project.md) page.
 
 ## Next Steps
 
 - [Configuration](configuration.md) covers budgets, policy and hosts.
-- [Solver](adapters/solver.md) picks package versions when a project has no lock yet.
-- [Git Edits](adapters/git-edits.md) commits file changes to a branch.
+- [Solver](adapters/composer/solver.md) picks package versions when a project has no lock yet.
+- [Git Edits](adapters/git/edits.md) commits file changes to a branch.
 - [Security](security.md) lists what each check refuses and the error it raises.
 - [Adapters](adapters/README.md) has one page per part of the package.
